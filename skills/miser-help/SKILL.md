@@ -57,4 +57,4 @@ Per-turn cost = always-on context (CLAUDE.md + skills + tools + MCP) + conversat
 
 ## Cost of this toolkit
 
-Each installed skill advertises ~100 tokens of name and description every session. 15 skills ~= 1.5k tokens. Uninstall the ones you never fire (delete the directory or disable the plugin); the catalog in `reference/techniques.md` stays readable either way.
+Each installed skill advertises ~100 tokens of name and description every session. The 14 `miser-*` skills ~= 1.4k tokens. Uninstall the ones you never fire (delete the directory or disable the plugin); the catalog in `reference/techniques.md` stays readable either way.

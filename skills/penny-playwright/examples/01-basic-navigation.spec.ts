@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 test.describe('Basic Navigation @example', () => {
   test('navigate to page and verify title', async ({ page }) => {
     await page.goto('https://example.com');
-    expect(page).toHaveTitle(/example/i);
+    await expect(page).toHaveTitle(/example/i);
   });
 
   test('click and navigate', async ({ page }) => {
@@ -13,7 +13,7 @@ test.describe('Basic Navigation @example', () => {
     await page.click('text=More information');
 
     // Verify navigation
-    expect(page).toHaveURL(/details/);
+    await expect(page).toHaveURL(/details/);
   });
 
   test('fill input and submit', async ({ page }) => {
@@ -27,7 +27,7 @@ test.describe('Basic Navigation @example', () => {
 
     // Wait for navigation
     await page.waitForURL(/search/);
-    expect(page).toHaveURL(/\?q=playwright/);
+    await expect(page).toHaveURL(/\?q=playwright/);
   });
 
   test('wait for element and interact', async ({ page }) => {

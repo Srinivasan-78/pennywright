@@ -24,7 +24,7 @@ Tokenizers differ across model families: the same text can tokenize ~35% larger 
 ## Thinking budget
 
 - `/effort low|medium|high` is the primary control. Drop to low for mechanical work. Current models show the active effort level in the statusline (Claude Code 2.1.119+).
-- `MAX_THINKING_TOKENS=8000` caps fixed-budget models. Adaptive-reasoning models ignore a nonzero budget — use effort there.
+- Do not set `MAX_THINKING_TOKENS`: adaptive-reasoning models ignore it, so it reads as a budget cap while capping nothing, and `/penny-doctor` warns on it. Effort is the control.
 - Turn thinking off in `/config` for repetitive edit loops (not available on models that always think).
 - Reported: dynamic thinking budgets cut thinking spend 50-75% with little quality loss on routine tasks.
 

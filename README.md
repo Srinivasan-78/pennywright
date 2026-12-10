@@ -1,6 +1,6 @@
 # Pennywright
 
-**The utility belt for coding agents.** One tool, one front door. It reads what you asked for, works out what kind of work it actually is, and hands it to the right tool. No dependencies, no build step, no tests to run.
+**The utility belt for coding agents.** One tool, one front door. It reads what you asked for, works out what kind of work it actually is, and hands it to the right tool. The plugin has no dependencies and no build step.
 
 Works on **Claude Code** and **Codex**, from the same repo.
 
@@ -264,7 +264,7 @@ Checks:
 
 ### Agents (14 total)
 
-Each runs at its tier (Opus/Sonnet/Haiku) with bounded tools and context.
+Each runs at its tier (Sonnet or Haiku — never Opus) with bounded tools and context.
 
 | Phase | Agent | Tier |
 |-------|-------|------|
@@ -275,17 +275,20 @@ Each runs at its tier (Opus/Sonnet/Haiku) with bounded tools and context.
 | VERIFY | verify-agent | Sonnet/medium |
 | REMEMBER | remember-agent | Haiku |
 | IMPROVE | improve-agent | Sonnet/medium |
-| COUNCIL | 5 role agents + referee | Sonnet/high |
+| COUNCIL | architect, skeptic, referee | Sonnet/high |
+| COUNCIL | pragmatist | Sonnet/medium |
+| COUNCIL | operator, economist | Haiku |
+| SCOUT | scout-agent | Haiku |
 
 ### Examples (7 Playwright)
 
-1. **01-basic-navigation.ts** — Click, type, navigate, assert
-2. **02-form-submission.ts** — Login, validation, multi-step
-3. **03-web-scraping.ts** — Extract data, pagination, tables
-4. **04-api-intercept.ts** — Mock APIs, intercept requests
-5. **05-mobile-testing.ts** — Responsive, touch, gestures
-6. **06-visual-regression.ts** — Screenshots, comparisons
-7. **07-performance.ts** — Load times, Core Web Vitals
+1. **01-basic-navigation.spec.ts** — Click, type, navigate, assert
+2. **02-form-submission.spec.ts** — Login, validation, multi-step
+3. **03-web-scraping.spec.ts** — Extract data, pagination, tables
+4. **04-api-intercept.spec.ts** — Mock APIs, intercept requests
+5. **05-mobile-testing.spec.ts** — Responsive, touch, gestures
+6. **06-visual-regression.spec.ts** — Screenshots, comparisons
+7. **07-performance.spec.ts** — Load times, Core Web Vitals
 
 Copy any to your project and customize.
 
@@ -326,7 +329,7 @@ Copy any to your project and customize.
 - **Hook safety** — `hooks/filter-tool-output.py` filters *output* only, never changes which command runs
 - **Spawn depth capped** — No subagent can spawn its own (prevents bill surprises)
 
-Read `hooks/filter-tool-output.py` before installing it. It's 177 lines and worth the 5 minutes.
+Read `hooks/filter-tool-output.py` before installing it. It's under 200 lines and worth the 5 minutes.
 
 ---
 
@@ -468,7 +471,7 @@ it is a well-worded request with the boilerplate pre-written.
 harness obeys** (hard layer); the body is that agent's system prompt (soft
 layer).
 
-**`scripts/`, `hooks/`** — the only executable code in the repo, and the only
+**`scripts/`, `hooks/`** — the only executable code the plugin ships, and the only
 parts invoked *by* skills rather than being instructions themselves.
 
 ---
@@ -775,14 +778,14 @@ cost less than one Opus subagent carrying a cold context.
 
 ### Frontmatter that is pure savings
 
-Every agent sets these, and none of them is decoration:
+These bound the agents, and none of them is decoration:
 
 | Field | Why |
 |---|---|
-| `omitClaudeMd: true` | starts the agent without your CLAUDE.md. A bounded agent gets everything from its brief; loading CLAUDE.md into 14 agents pays for the same tokens 14 times. Kept only on the phase agents that must follow repo conventions. |
+| `omitClaudeMd: true` | starts the agent without your CLAUDE.md. A bounded agent gets everything from its brief; loading CLAUDE.md into 14 agents pays for the same tokens 14 times. Set on the council agents and scout; the build-phase agents keep CLAUDE.md because they follow repo conventions. |
 | `maxTurns` | a hard stop. An agent that has not finished in its budget is looping, and a looping agent bills every turn at full context. |
 | `tools` | **the allowlist is the token budget.** An agent without `Write` cannot write, so it also cannot be asked to. |
-| `disallowedTools` | removes inherited tools you forgot to think about. |
+| `disallowedTools` | (scout-agent only) removes inherited tools you forgot to think about. |
 
 ### Escalation
 
@@ -1171,15 +1174,16 @@ likely cause of the last miss) — those see live state the scripts cannot.
 - **Model names drift.** The Codex model strings in `config.toml.sample` are
   examples — verify them against what your plan actually serves. `/penny-doctor`
   reads back what is configured rather than assuming.
-- **No tests ship with this repo.** It is prose; `AGENTS.md` carries the manual
-  consistency checks to run before committing a change.
+- **Nothing tests whether an agent follows the prose.** `node tools/audit.mjs`
+  checks the repo's consistency, and CI runs it with the hook selftest and the
+  script smoke tests.
 
 ---
 
 ## 16. Security
 
 **`hooks/filter-tool-output.py` executes shell commands with your permissions.
-Read it before installing it.** It is 177 lines and worth the five minutes. The
+Read it before installing it.** It is under 200 lines and worth the five minutes. The
 invariant it holds: a rewrite may filter **output**; it may never change **which
 command runs**. Anything else is a bug.
 

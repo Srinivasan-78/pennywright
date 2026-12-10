@@ -34,6 +34,13 @@ jobs:
           python-version: '3.12'
       - name: Run tokenmiser smoke tests
         run: node --test tokenmiser/test/smoke.test.mjs
+      # The smoke tests run the tokenmiser/ copies, so they only cover what the
+      # plugin ships while the two trees are byte-identical.
+      - name: Check shipped scripts match the tokenmiser copies
+        run: |
+          for f in hooks/filter-tool-output.py scripts/context-report.sh scripts/miser-bench.mjs scripts/rates.json; do
+            diff "$f" "tokenmiser/$f"
+          done
       - name: Run repo audit
         run: node tools/audit.mjs
       - name: Run filter-tool-output selftest

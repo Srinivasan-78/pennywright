@@ -31,9 +31,9 @@ Level sticks until changed or session end.
 | **ponytail-gain** | `/ponytail-gain` | Measured-impact scoreboard: less code, less cost, more speed. |
 | **ponytail-help** | `/ponytail-help` | This card. |
 
-In Codex CLI and the IDE extension, invoke skills with `$ponytail:ponytail`,
-`$ponytail:ponytail-review`, or `$ponytail:ponytail-help`. Claude Code and OpenCode use the
-slash-command forms above (OpenCode ships all six as slash commands).
+These are Claude Code slash commands. Pennywright's Codex setup copies only the
+`miser-*` skills, so Ponytail is not available in Codex unless you copy
+`skills/ponytail*` into `~/.agents/skills/` yourself.
 
 ## Deactivate
 
@@ -42,13 +42,17 @@ Say "stop ponytail" or "normal mode". Resume anytime with `/ponytail`.
 
 ## Band (Claude Code)
 
+Requires the opt-in hooks in `hooks/ponytail-hooks.json`; without them there is no band.
+
 `/ponytail band` hides the band above the prompt, the same command brings it back.
 `/ponytail band on` and `/ponytail band off` set it directly. The level stays.
 `/ponytail band import` adds your past Claude Code sessions (cost, agent time, tokens) to the board.
 
 ## Configure Default Mode
 
-Default mode = `full`, auto-active every session. Change it:
+With the opt-in hooks in `hooks/ponytail-hooks.json` enabled, default mode = `full`,
+auto-active every session. Without them Ponytail is active only after `/ponytail`, and
+the settings below are never read. Change the default:
 
 **Environment variable** (highest priority):
 ```bash

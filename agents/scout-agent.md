@@ -5,7 +5,7 @@ description: >-
   files. Use for "where is X", "every caller of Y", "does this repo do Z",
   "which files touch W" — anything that would otherwise cost several speculative
   file reads in the main context. Read-only: it cannot edit, write, or install.
-  Spawned by the orchestrator or by /scout.
+  Spawned by the orchestrator or by /penny-scout.
 tools: Read, Grep, Glob, Bash
 disallowedTools: Write, Edit, NotebookEdit
 model: haiku

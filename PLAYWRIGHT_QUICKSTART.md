@@ -36,7 +36,7 @@ import { test, expect } from '@playwright/test';
 
 test('homepage loads', async ({ page }) => {
   await page.goto('https://example.com');
-  expect(page).toHaveTitle(/example/i);
+  await expect(page).toHaveTitle(/example/i);
 });
 ```
 
@@ -73,9 +73,9 @@ The agent will generate production-ready test code.
 Copy any to your project:
 
 ```bash
-cp skills/penny-playwright/examples/01-basic-navigation.ts tests/
-cp skills/penny-playwright/examples/02-form-submission.ts tests/
-cp skills/penny-playwright/examples/03-web-scraping.ts tests/
+cp skills/penny-playwright/examples/01-basic-navigation.spec.ts tests/
+cp skills/penny-playwright/examples/02-form-submission.spec.ts tests/
+cp skills/penny-playwright/examples/03-web-scraping.spec.ts tests/
 # ... and 4 more
 ```
 
@@ -83,13 +83,13 @@ cp skills/penny-playwright/examples/03-web-scraping.ts tests/
 
 | File | Purpose |
 |------|---------|
-| `01-basic-navigation.ts` | Click, navigate, assert basics |
-| `02-form-submission.ts` | Login, validation, multi-step forms |
-| `03-web-scraping.ts` | Extract data, pagination, tables |
-| `04-api-intercept.ts` | Mock APIs, intercept requests |
-| `05-mobile-testing.ts` | Responsive, touch, gestures |
-| `06-visual-regression.ts` | Screenshots, visual comparisons |
-| `07-performance.ts` | Load times, Core Web Vitals |
+| `01-basic-navigation.spec.ts` | Click, navigate, assert basics |
+| `02-form-submission.spec.ts` | Login, validation, multi-step forms |
+| `03-web-scraping.spec.ts` | Extract data, pagination, tables |
+| `04-api-intercept.spec.ts` | Mock APIs, intercept requests |
+| `05-mobile-testing.spec.ts` | Responsive, touch, gestures |
+| `06-visual-regression.spec.ts` | Screenshots, visual comparisons |
+| `07-performance.spec.ts` | Load times, Core Web Vitals |
 
 ## Common Commands
 
@@ -98,7 +98,7 @@ cp skills/penny-playwright/examples/03-web-scraping.ts tests/
 npx playwright test --grep "button click"
 
 # Run specific file
-npx playwright test tests/01-basic-navigation.ts
+npx playwright test tests/01-basic-navigation.spec.ts
 
 # Run with debugging
 npx playwright test --debug
@@ -107,7 +107,7 @@ npx playwright test --debug
 npx playwright test --update-snapshots
 
 # Run headful (see the browser)
-PLAYWRIGHT_HEADLESS=false npx playwright test
+npx playwright test --headed
 
 # Record a new test
 npx playwright codegen http://example.com

@@ -5,6 +5,10 @@ customize for your project.
 
 ## Running Examples
 
+Copy the examples into your project's `testDir` first. The runner only picks up
+`*.spec.ts` / `*.test.ts` files under it, so running them from the plugin
+directory finds no tests.
+
 ### Run all examples
 
 ```bash
@@ -14,7 +18,7 @@ npx playwright test --grep @example
 ### Run specific example
 
 ```bash
-npx playwright test examples/01-basic-navigation.ts
+npx playwright test 01-basic-navigation
 npx playwright test --grep "navigate to page and verify title"
 ```
 
@@ -28,12 +32,12 @@ npx playwright show-report
 ### Debug a test
 
 ```bash
-npx playwright test --debug examples/01-basic-navigation.ts
+npx playwright test --debug 01-basic-navigation
 ```
 
 ## Examples Overview
 
-### 1. Basic Navigation (`01-basic-navigation.ts`)
+### 1. Basic Navigation (`01-basic-navigation.spec.ts`)
 
 Learn the fundamentals: navigate, click, type, wait, assert.
 
@@ -55,13 +59,13 @@ Learn the fundamentals: navigate, click, type, wait, assert.
 test('click and navigate', async ({ page }) => {
   await page.goto('https://example.com');
   await page.click('text=More information');
-  expect(page).toHaveURL(/details/);
+  await expect(page).toHaveURL(/details/);
 });
 ```
 
 ---
 
-### 2. Form Submission (`02-form-submission.ts`)
+### 2. Form Submission (`02-form-submission.spec.ts`)
 
 Fill forms, validate, handle errors, test multi-step flows.
 
@@ -88,13 +92,13 @@ test('login with valid credentials', async ({ page }) => {
   await page.fill('input[name="password"]', 'SecurePassword123!');
   await page.click('button[type="submit"]');
   await page.waitForURL('**/dashboard');
-  expect(page).toHaveURL(/dashboard/);
+  await expect(page).toHaveURL(/dashboard/);
 });
 ```
 
 ---
 
-### 3. Web Scraping (`03-web-scraping.ts`)
+### 3. Web Scraping (`03-web-scraping.spec.ts`)
 
 Extract data from pages: products, listings, tables, articles.
 
@@ -130,7 +134,7 @@ test('scrape product listings', async ({ page }) => {
 
 ---
 
-### 4. API Interception (`04-api-intercept.ts`)
+### 4. API Interception (`04-api-intercept.spec.ts`)
 
 Mock APIs, intercept requests, verify payloads, simulate network conditions.
 
@@ -173,7 +177,7 @@ test('provide custom API response', async ({ page }) => {
 
 ---
 
-### 5. Mobile Testing (`05-mobile-testing.ts`)
+### 5. Mobile Testing (`05-mobile-testing.spec.ts`)
 
 Test responsive design, touch interactions, mobile viewports.
 
@@ -207,7 +211,7 @@ test('mobile viewport test', async ({ page }) => {
 
 ---
 
-### 6. Visual Regression (`06-visual-regression.ts`)
+### 6. Visual Regression (`06-visual-regression.spec.ts`)
 
 Screenshot comparisons, detect visual regressions, compare across states.
 
@@ -253,7 +257,7 @@ npx playwright test --update-snapshots
 
 ---
 
-### 7. Performance (`07-performance.ts`)
+### 7. Performance (`07-performance.spec.ts`)
 
 Measure load times, Core Web Vitals, resource timing, API response times.
 
@@ -262,7 +266,6 @@ Measure load times, Core Web Vitals, resource timing, API response times.
 - Time to Interactive (TTI)
 - Largest Contentful Paint (LCP)
 - Cumulative Layout Shift (CLS)
-- First Input Delay (FID)
 - Resource timing
 - API response times
 - Memory usage
@@ -288,6 +291,7 @@ test('measure page load time', async ({ page }) => {
 });
 
 test('measure Largest Contentful Paint (LCP)', async ({ page }) => {
+  await page.goto('https://example.com');
   const lcp = await page.evaluate(() => {
     return new Promise<number>(resolve => {
       const observer = new PerformanceObserver(list => {
@@ -295,7 +299,7 @@ test('measure Largest Contentful Paint (LCP)', async ({ page }) => {
         const lastEntry = entries[entries.length - 1];
         resolve(lastEntry.startTime);
       });
-      observer.observe({ entryTypes: ['largest-contentful-paint'] });
+      observer.observe({ type: 'largest-contentful-paint', buffered: true });
       setTimeout(() => resolve(0), 25000);
     });
   });
@@ -386,7 +390,7 @@ Write a Playwright test for:
 - Submit form
 - Verify order confirmation
 
-Use patterns from penny-playwright examples/02-form-submission.ts
+Use patterns from penny-playwright examples/02-form-submission.spec.ts
 Reference selectors: [data-testid="email"], [data-testid="submit"]
 ```
 

@@ -51,7 +51,8 @@ const fail = (msg) => { console.error('miser-bench: ' + msg); process.exit(2); }
 
 function slugForCwd() {
   // Claude Code stores each project under a slug of its absolute path.
-  return process.cwd().replace(/[/\\:]/g, '-');
+  // Every non-alphanumeric character becomes '-', spaces and dots included.
+  return process.cwd().replace(/[^A-Za-z0-9]/g, '-');
 }
 
 function parseSince(s) {
@@ -96,8 +97,10 @@ function emptyAcc() {
  */
 function scan(file, { mainOnly = false } = {}) {
   const acc = emptyAcc();
-  let raw;
-  try { raw = fs.readFileSync(file, 'utf8'); } catch { return acc; }
+  // Subagent turns live in <session>/subagents/*.jsonl, not in the main log.
+  const subDir = path.join(file.slice(0, -'.jsonl'.length), 'subagents');
+  const files = [file, ...safeReaddir(subDir).filter((f) => f.endsWith('.jsonl')).map((f) => path.join(subDir, f))];
+  const raw = files.map((f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return ''; } }).join('\n');
 
   const seen = new Set();
   for (const line of raw.split('\n')) {
@@ -405,6 +408,6 @@ The number that matters is eff input/turn: the context sent with every request.`
 }
 
 const table = { report, session: sessionCmd, compare, baseline, help };
-if (has('help') || cmd === 'help' || cmd === '-h') { help(); process.exit(0); }
+if (has('help') || cmd === 'help' || args.includes('-h')) { help(); process.exit(0); }
 if (!table[cmd]) fail(`unknown command: ${cmd} (try --help)`);
 table[cmd]();

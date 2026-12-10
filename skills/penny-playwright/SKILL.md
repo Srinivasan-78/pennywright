@@ -26,7 +26,6 @@ handles setup, verification, and provides working examples for common use cases.
 
 ```bash
 npm install -D @playwright/test
-npm install @playwright/test  # or globally
 ```
 
 ### Install browsers
@@ -46,20 +45,22 @@ npx playwright test --version
 
 ### In Claude Code settings
 
-Add Playwright to your project's `.claude/settings.json`:
+Allow the Playwright commands in your project's `.claude/settings.json`:
 
 ```json
 {
-  "env": {
-    "PLAYWRIGHT_HEADLESS": "true",
-    "BROWSER_TIMEOUT": "30000"
-  },
-  "allowedCommands": [
-    "npx playwright",
-    "npm run test:playwright"
-  ]
+  "permissions": {
+    "allow": [
+      "Bash(npx playwright:*)",
+      "Bash(npm run test:playwright:*)"
+    ]
+  }
 }
 ```
+
+Headless mode and timeouts are set in `playwright.config.ts` (`use.headless`,
+`timeout`), not through environment variables — the test runner reads none for
+them.
 
 ### Create a config file
 
@@ -99,19 +100,21 @@ export default defineConfig({
 
 See `examples/` directory for working code:
 
-- **01-basic-navigation.ts** — navigate, click, type, assert
-- **02-form-submission.ts** — login, form filling, validation
-- **03-api-intercept.ts** — intercept network requests
-- **04-web-scraping.ts** — extract data from pages
-- **05-mobile-testing.ts** — test on mobile viewports
-- **06-visual-regression.ts** — screenshot comparisons
-- **07-performance.ts** — measure page load metrics
+- **01-basic-navigation.spec.ts** — navigate, click, type, assert
+- **02-form-submission.spec.ts** — login, form filling, validation
+- **03-web-scraping.spec.ts** — extract data from pages
+- **04-api-intercept.spec.ts** — intercept network requests
+- **05-mobile-testing.spec.ts** — test on mobile viewports
+- **06-visual-regression.spec.ts** — screenshot comparisons
+- **07-performance.spec.ts** — measure page load metrics
 
-Run examples:
+Run examples. Copy them into your `testDir` first — the runner only picks up
+`*.spec.ts` / `*.test.ts` files under it:
 
 ```bash
+cp "$AGENT_KIT"/skills/penny-playwright/examples/*.spec.ts e2e/
 npx playwright test --grep @example
-npx playwright test examples/01-basic-navigation.ts
+npx playwright test 01-basic-navigation
 ```
 
 View test results:
@@ -161,7 +164,7 @@ Opens the inspector to step through tests line by line.
 ### Run headful (see the browser)
 
 ```bash
-PLAYWRIGHT_HEADLESS=false npx playwright test
+npx playwright test --headed
 ```
 
 ### Run specific test

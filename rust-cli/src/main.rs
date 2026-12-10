@@ -105,7 +105,18 @@ fn count_mcp_servers(paths: &[PathBuf]) -> Vec<(String, String)> {
     out
 }
 
-fn build_report(cwd: &Path, home: &Path, claude_home: &Path) -> ContextReport {
+/// Claude Code's per-project directory name: every non-alphanumeric character becomes '-'.
+fn project_slug(cwd: &Path) -> String {
+    cwd.to_string_lossy()
+        .replace(|c: char| !c.is_ascii_alphanumeric(), "-")
+}
+
+fn build_report(
+    cwd: &Path,
+    home: &Path,
+    claude_home: &Path,
+    claude_json_path: &Path,
+) -> ContextReport {
     let mut rows = Vec::new();
     let mut total = 0usize;
     let mut add = |tokens: usize, source: String, note: String| {
@@ -144,6 +155,44 @@ fn build_report(cwd: &Path, home: &Path, claude_home: &Path) -> ContextReport {
             format!("{lines} lines")
         };
         add(tokens, p.to_string_lossy().into_owned(), note);
+    }
+
+    // @path imports pulled in by a CLAUDE.md
+    for parent in [claude_home.join("CLAUDE.md"), cwd.join("CLAUDE.md")] {
+        let Ok(content) = fs::read_to_string(&parent) else {
+            continue;
+        };
+        for line in content.lines() {
+            let Some(rest) = line.strip_prefix('@') else {
+                continue;
+            };
+            let imp = rest.split(' ').next().unwrap_or("");
+            let p = match imp.strip_prefix('~') {
+                Some(tail) => PathBuf::from(format!("{}{tail}", home.display())),
+                None => PathBuf::from(imp),
+            };
+            if p.is_file() {
+                add(
+                    estimate_tokens(&p),
+                    format!("  import: {imp}"),
+                    "loaded with its parent".into(),
+                );
+            }
+        }
+    }
+
+    // per-project memory index
+    let mem = claude_home
+        .join("projects")
+        .join(project_slug(cwd))
+        .join("memory")
+        .join("MEMORY.md");
+    if mem.is_file() {
+        add(
+            estimate_tokens(&mem),
+            "memory/MEMORY.md (index, always loaded)".into(),
+            String::new(),
+        );
     }
 
     for p in [
@@ -191,7 +240,22 @@ fn build_report(cwd: &Path, home: &Path, claude_home: &Path) -> ContextReport {
         );
     }
 
-    let mcp = count_mcp_servers(&[home.join(".claude.json"), cwd.join(".mcp.json")]);
+    let (cmd_n, _) = count_frontmatter(
+        &[
+            claude_home.join("commands"),
+            cwd.join(".claude").join("commands"),
+        ],
+        None,
+    );
+    if cmd_n > 0 {
+        add(
+            cmd_n * 15,
+            format!("{cmd_n} slash commands"),
+            "rough estimate, ~15 tokens of listing each".into(),
+        );
+    }
+
+    let mcp = count_mcp_servers(&[claude_json_path.into(), cwd.join(".mcp.json")]);
     ContextReport {
         estimated_always_on_tokens: total,
         mcp_servers: mcp.len(),
@@ -206,10 +270,12 @@ fn main() {
         .or_else(|_| env::var("USERPROFILE"))
         .map(PathBuf::from)
         .unwrap_or_else(|_| PathBuf::from("."));
-    let claude_home = env::var("CLAUDE_CONFIG_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| home.join(".claude"));
-    let report = build_report(&cwd, &home, &claude_home);
+    let config_dir = env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from);
+    // .claude.json lives in CLAUDE_CONFIG_DIR when that is set, else in the home dir
+    let json_dir = config_dir.as_ref().unwrap_or(&home);
+    let claude_json_path = json_dir.join(".claude.json");
+    let claude_home = config_dir.unwrap_or_else(|| home.join(".claude"));
+    let report = build_report(&cwd, &home, &claude_home, &claude_json_path);
 
     if cli.json {
         println!(
@@ -254,10 +320,22 @@ mod tests {
             "---\nname: demo\ndescription: hi\n---\nbody\n",
         )
         .unwrap();
+        fs::create_dir_all(dir.join(".claude/commands")).unwrap();
+        fs::write(dir.join(".claude/commands/x.md"), "x").unwrap();
+        let mem_dir = dir
+            .join(".claude/projects")
+            .join(project_slug(&dir))
+            .join("memory");
+        fs::create_dir_all(&mem_dir).unwrap();
+        fs::write(mem_dir.join("MEMORY.md"), "x\n").unwrap();
 
-        let report = build_report(&dir, &dir, &dir.join(".claude"));
+        let claude_json = dir.join(".claude.json");
+        let report = build_report(&dir, &dir, &dir.join(".claude"), &claude_json);
+        let has_row = |text: &str| report.rows.iter().any(|r| r.source.contains(text));
         assert_eq!(report.mcp_servers, 1);
         assert!(report.estimated_always_on_tokens > 0);
+        assert!(has_row("slash commands"));
+        assert!(has_row("memory/MEMORY.md"));
         let _ = fs::remove_dir_all(&dir);
     }
 }

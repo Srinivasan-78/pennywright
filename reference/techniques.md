@@ -42,7 +42,7 @@ Every technique found in research, sorted by lever. Column `skill` = which token
 | 21 | Terse response style (caveman) | Drop articles/filler/hedging, keep technical substance | 69 -> 19 tokens on sample answer | miser-speak |
 | 22 | Explicit length caps | max_tokens + "answer in <= N bullets" | 50-80% output cut on structured tasks | miser-prompt, miser-api |
 | 23 | Structured output / JSON schema | Forces fields, kills prose | shorter, predictable | miser-api |
-| 24 | Thinking budget control | Thinking billed as output; /effort, MAX_THINKING_TOKENS | 50-75% thinking-token cut reported | miser-model, penny-kit |
+| 24 | Thinking budget control | Thinking billed as output; /effort (adaptive-reasoning models ignore MAX_THINKING_TOKENS) | 50-75% thinking-token cut reported | miser-model, penny-kit |
 | 25 | No restated diffs / no narration | Do not echo code just written | removes duplicate payloads | miser-speak |
 | 26 | Bounded subagent return contract | "return max 15 bullets, file:line only" | verbose work stays out of main context | miser-delegate |
 

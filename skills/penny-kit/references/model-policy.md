@@ -7,8 +7,8 @@ The one rule this whole kit is built on:
 > never enters the orchestrator's context.
 
 Everything below is the concrete form of that rule, per agent runtime. The tiers
-are deliberately coarse — three of them. A fourth tier is a decision you have to
-make every time, and that costs more than it saves.
+are deliberately coarse — four of them, three for subagents. A fifth tier is a
+decision you have to make every time, and that costs more than it saves.
 
 ---
 
@@ -61,18 +61,20 @@ treatment.
 
 ### 1.3 Frontmatter fields that are pure savings
 
-Every agent in this kit sets these. They are not decoration:
+The agents in this kit use these. They are not decoration:
 
 - **`omitClaudeMd: true`** — starts the agent without the user/project CLAUDE.md
   files. A bounded agent gets everything it needs from its brief; loading
-  CLAUDE.md on 14 agents pays for the same tokens 14 times. Only the phase
-  agents that must follow repo conventions (implement, test, review) keep
-  CLAUDE.md. Requires v2.1.271+; harmless on older versions.
+  CLAUDE.md on 14 agents pays for the same tokens 14 times. The six council
+  agents and scout-agent set it; the seven build-phase agents keep CLAUDE.md
+  because they work inside the repo's conventions. Requires v2.1.271+; harmless
+  on older versions.
 - **`maxTurns`** — a hard stop. An agent that has not finished in its budget is
   looping, and a looping agent bills every turn at full context.
 - **`tools`** — the allowlist *is* the token budget. An agent without `Write`
   cannot write, so it also cannot be asked to.
-- **`disallowedTools`** — removes inherited tools you forgot to think about.
+- **`disallowedTools`** (scout-agent only) — removes inherited tools you forgot
+  to think about.
 
 ### 1.4 Escalating
 

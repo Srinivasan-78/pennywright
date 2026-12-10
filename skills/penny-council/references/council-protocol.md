@@ -99,9 +99,10 @@ VERDICT: <option> — <8 words why>
 One round. The chair sends a digest of all five positions; each member revises.
 
 ```
+Working repo: <abs path>
 Round: 2
 Your file:  <same path — append to it>
-Protocol:   section 2
+Protocol:   <abs path of this file>   (your contract is section 2)
 
 Digest of round 1:
 <one sentence per member + its strongest claim. ~40 lines.>
@@ -145,7 +146,7 @@ for nothing.
 Working repo:  <abs path>
 Member files:  <abs path>/.council/01-architect.md ... 05-economist.md
 State file:    <abs path>/.council/COUNCIL.md
-Protocol:      section 3
+Protocol:      <abs path of this file>   (your contract is section 3)
 
 Read all five member files in full. Write only `## Adjudication` in COUNCIL.md.
 You do not decide — the chair does.

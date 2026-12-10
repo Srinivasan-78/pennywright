@@ -52,7 +52,8 @@ for f in "$CLAUDE_HOME/CLAUDE.md" "$PWD/CLAUDE.md"; do
 done
 
 # per-project memory index
-SLUG=$(printf '%s' "$PWD" | tr '/\\:' '---')
+# every non-alphanumeric character becomes '-'; pwd -W gives the C:/ form on Git Bash
+SLUG=$(printf '%s' "$(pwd -W 2>/dev/null || pwd)" | tr -c 'A-Za-z0-9' '-')
 MEM="$CLAUDE_HOME/projects/$SLUG/memory"
 if [ -f "$MEM/MEMORY.md" ]; then
   files=$(find "$MEM" -maxdepth 1 -name '*.md' 2>/dev/null | wc -l)
@@ -90,7 +91,8 @@ CMD_N=$(find "$CLAUDE_HOME/commands" "$PWD/.claude/commands" -name '*.md' 2>/dev
 # ------------------------------------------------------------------ mcp servers
 
 PY_BIN=$(command -v python3 || command -v python || true)
-MCP_LIST=$(for f in "$HOME/.claude.json" "$PWD/.mcp.json"; do
+# .claude.json lives in CLAUDE_CONFIG_DIR when that is set, else in $HOME
+MCP_LIST=$(for f in "${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json" "$PWD/.mcp.json"; do
   [ -f "$f" ] || continue
   [ -n "$PY_BIN" ] || continue
   "$PY_BIN" - "$f" <<'PY' 2>/dev/null
@@ -111,7 +113,7 @@ MCP_N=$(printf '%s' "$MCP_LIST" | grep -c . || true)
 if [ "$JSON" -eq 1 ]; then
   printf '{\n  "estimatedAlwaysOnTokens": %s,\n  "mcpServers": %s,\n  "rows": [\n' "$TOTAL" "${MCP_N:-0}"
   first=1
-  for r in "${ROWS[@]}"; do
+  for r in ${ROWS[@]+"${ROWS[@]}"}; do
     IFS=$'\t' read -r t l note <<<"$r"
     l="${l//\\/\\\\}"; l="${l//\"/\\\"}"
     note="${note//\\/\\\\}"; note="${note//\"/\\\"}"
@@ -148,4 +150,4 @@ printf '%8s  %s\n' "$TOTAL" "ESTIMATED ALWAYS-ON TOKENS (excludes the system pro
 echo
 echo "Cross-check in session with /context and /usage."
 echo "Per-turn cost = this + conversation history + tool results + output."
-echo "Next: node \"\${AGENT_KIT:-.}/scripts/miser-bench.mjs\" report --since 7d"
+echo "Next: node \"\${AGENT_KIT:-\${MISER:-.}}/scripts/miser-bench.mjs\" report --since 7d"

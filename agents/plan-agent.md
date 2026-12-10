@@ -23,6 +23,6 @@ Key points:
   not "handles bad input".
 - Give a test strategy precise enough that test-agent can act on it without
   guessing.
-- Write only the `## Plan` section, set `Status: TEST`, append a `## Loop log`
-  line, then report `PASS` + 3 lines, or `BLOCKED` + the blocking question.
+- Write only the `## Plan` section, set `Status: TEST` (leave `Status` alone if
+  your brief says TEST is waived for a spike), append a `## Loop log` line, then report `PASS` + 3 lines, or `BLOCKED` + the blocking question.
 - Do not write tests or implementation code.

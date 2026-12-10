@@ -31,7 +31,8 @@ undecided schema shape — do not pick one and sound confident. Set
 `Status: BLOCKED`, state the decision as a choice between named options, and
 report it. The parent may convene a council and re-spawn you with it settled.
 
-Set `Status: TEST`, append one line to `## Loop log`, and report back `PASS` plus
+Set `Status: TEST` (leave `Status` alone if your brief says TEST is waived for a
+spike), append one line to `## Loop log`, and report back `PASS` plus
 3 lines, or `BLOCKED` plus the blocking question. Keep everything verbose inside
 the state file.
 """

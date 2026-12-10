@@ -7,7 +7,7 @@ filtered command can never look like it passed when it did not.
 
 Install:   copy to ~/.claude/hooks/, then add the PreToolUse/Bash entry to
            settings.json -- copying alone does nothing. See
-           skills/miser-hooks/SKILL.md or skills/penny-kit/references/claude-setup.md
+           skills/miser-hooks/SKILL.md
 Selftest:  python3 filter-tool-output.py --selftest
 Disable:   export TOKENMISER_FILTER_OFF=1
 Extend:    ~/.claude/tokenmiser-filter.json  ->  {"rules": [["^my-runner\\b", "{cmd} 2>&1 | tail -40"]]}
@@ -56,7 +56,7 @@ RULES: list[tuple[str, str]] = [
     (r"^(npm (run )?test|npx jest|jest|yarn test|pnpm test|pytest|py\.test|go test|cargo test|mvn test|gradle test|rspec|vitest)\b",
      "{cmd} 2>&1 | grep -E -A5 '(FAIL|FAILED|ERROR|error:|panic:|AssertionError|Traceback|✗|✘| failed)' | head -120" + STATUS),
     # builds and type checks: errors only
-    (r"^(npm run build|npx tsc|tsc|yarn build|pnpm build|cargo build|cargo check|go build|make|mvn -q? ?package|gradle build)\b",
+    (r"^(npm run build|npx tsc|tsc|yarn build|pnpm build|cargo build|cargo check|go build|make|mvn (-q )?package|gradle build)\b",
      "{cmd} 2>&1 | grep -E -A3 '(error|Error|ERROR|warning TS|failed|undefined reference)' | head -80" + STATUS),
     # installers: only the tail matters
     (r"^(npm (install|ci|i)|pnpm (install|i)|yarn( install)?$|yarn install|pip install|pip3 install|uv (pip )?install|bundle install|go mod download)\b",
@@ -131,7 +131,10 @@ def main() -> None:
     except (ValueError, OSError):
         print("{}")
         return
-    cmd = ((payload.get("tool_input") or {}).get("command")) or ""
+    tool_input = payload.get("tool_input") if isinstance(payload, dict) else None
+    cmd = tool_input.get("command") if isinstance(tool_input, dict) else ""
+    if not isinstance(cmd, str):
+        cmd = ""
     new = rewrite(cmd)
     if new is None:
         print("{}")

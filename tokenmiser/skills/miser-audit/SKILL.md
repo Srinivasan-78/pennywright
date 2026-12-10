@@ -47,7 +47,7 @@ python3 - <<'PY'
 import json,glob,os
 f=max(glob.glob(os.path.expanduser('~/.claude/projects/*/*.jsonl')),key=os.path.getmtime)
 rows=[]
-for line in open(f):
+for line in open(f, encoding='utf-8', errors='replace'):
     try: o=json.loads(line)
     except: continue
     c=(o.get('message') or {}).get('content')
@@ -56,7 +56,7 @@ for line in open(f):
             if b.get('type')=='tool_result':
                 t=b.get('content')
                 s=t if isinstance(t,str) else json.dumps(t)
-                rows.append((len(s)//4,(b.get('tool_use_id') or '')[:8]))
+                rows.append((len(s)//4,(b.get('tool_use_id') or '')[-8:]))
 rows.sort(reverse=True)
 print(f"{sum(r[0] for r in rows):,} est tokens in tool results; top 10:")
 for t,i in rows[:10]: print(f"  ~{t:>7,} tok  {i}")

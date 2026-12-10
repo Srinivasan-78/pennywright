@@ -25,7 +25,7 @@ These make the kit look installed while doing nothing. Check them first.
 | A1 | `CLAUDE_CODE_EFFORT_LEVEL` | set to anything other than `auto`/`unset` | Overrides every agent's own `effort:`. Four tiers collapse into one and every Haiku agent bills at the forced level. |
 | A2 | `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` | `=1` | Same, for models. Every agent's `model:` is ignored. |
 | A3 | Filter hook wiring | file exists but no `PreToolUse` entry references it, **or** an entry references a path that does not exist | Either way the filter is inert and nothing tells you. |
-| A4 | `$AGENT_KIT` / `$MISER` | both unset and `~/.claude/pennywright` absent | Every script path in every skill breaks. |
+| A4 | `$AGENT_KIT` / `$MISER` | both unset, `~/.claude/pennywright` absent, and no `scripts/` directory two levels above the skill's own `references/` | Every script path in every skill breaks. |
 | A5 | Half-pinned agents | any agent file with `model:` and no `effort:` (Claude), or `model` without `model_reasoning_effort` (Codex) | The unset half resolves from a lower-priority source — usually the parent's expensive value. |
 | A6 | Duplicate skills | the same skill `name` in two of `~/.claude/skills`, `.claude/skills`, `~/.agents/skills` | Both are advertised every session; you pay twice for one skill. |
 

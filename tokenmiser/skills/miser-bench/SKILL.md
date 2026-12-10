@@ -21,7 +21,7 @@ node "$B" report --main-only             # exclude subagent (sidechain) turns
 node "$B" baseline list                  # what snapshots exist
 node "$B" report --json                  # machine-readable
 ```
-No `MISER` set? `npx tokenmiser report --since 7d` runs the same script.
+No `MISER` set? `npx github:Srinivasan-78/tokenmiser report --since 7d` runs the same script.
 
 Usage records are deduplicated by request id — Claude Code writes several log lines per assistant response, and counting them all inflates a session by 2-3x. `session <id>` prints how many were skipped.
 In session: `/usage` (attribution to skills, subagents, plugins, MCP; behavior flags), `/context` (live breakdown), `/insights` (habits report), `/cost` (prompt-cache hit ratio, misses, re-cached tokens, warm/cold, and the likely cause of the last miss — Claude Code 2.1.251+ / 2.1.260+).

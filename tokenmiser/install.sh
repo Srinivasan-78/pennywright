@@ -88,6 +88,7 @@ if [ "$HOOK" -eq 1 ] && [ "$DRY" -eq 0 ]; then
     ]
   }
 JSON
+  echo "(on Windows, where python3 is usually missing, use python in that command)"
 fi
 
 cat <<EOF

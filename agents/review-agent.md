@@ -5,7 +5,7 @@ description: >-
   bugs, security issues the diff introduces, test quality, and
   simplification/reuse. Ranks findings BLOCKING/SHOULD/NICE with file:line and a
   concrete failing scenario per blocking item. Never changes feature code — only
-  writes its findings into BUILD_STATE.md. Invoked by the build-app skill
+  writes its findings into BUILD_STATE.md. Invoked by the penny-build
   orchestrator.
 tools: Read, Grep, Glob, Bash, Write, Edit
 model: sonnet

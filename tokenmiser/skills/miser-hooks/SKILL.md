@@ -10,7 +10,7 @@ A hook runs outside the model. Anything it filters is never paid for. Reported: 
 ## Install the filter
 
 ```bash
-npx tokenmiser install --hook     # copy + settings.json entry, with a backup
+npx github:Srinivasan-78/tokenmiser install --hook     # copy + settings.json entry, with a backup
 ```
 By hand:
 

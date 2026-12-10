@@ -43,7 +43,7 @@
   <text x="402" y="222" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="20" fill="#aeb6c2">15 skills for Claude Code. One lever each. All measurable.</text>
 
   <g font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="15" fill="#8e97a4">
-    <rect x="402" y="244" width="212" height="34" rx="8" fill="#ffffff" opacity="0.07"/>
-    <text x="418" y="266" fill="#e6e9ee">npx tokenmiser install</text>
+    <rect x="298" y="244" width="420" height="34" rx="8" fill="#ffffff" opacity="0.07"/>
+    <text x="314" y="266" fill="#e6e9ee">npx github:Srinivasan-78/tokenmiser install</text>
   </g>
 </svg>

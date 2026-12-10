@@ -17,7 +17,7 @@ test.describe('Form Submission @example', () => {
 
     // Wait for navigation and verify
     await page.waitForURL('**/dashboard');
-    expect(page).toHaveURL(/dashboard/);
+    await expect(page).toHaveURL(/dashboard/);
   });
 
   test('login validation error', async ({ page }) => {

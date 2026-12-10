@@ -10,12 +10,12 @@ description: Index of the tokenmiser skills — what each one does, which token 
 ## Install / manage
 
 ```bash
-npx tokenmiser@latest install          # all skills into ~/.claude/skills
-npx tokenmiser install --project       # or into ./.claude/skills for this repo
-npx tokenmiser install --hook          # plus the tool-output filter hook
-npx tokenmiser status                  # what is installed, and its token cost
+npx github:Srinivasan-78/tokenmiser install            # all skills into ~/.claude/skills
+npx github:Srinivasan-78/tokenmiser install --project  # or into ./.claude/skills for this repo
+npx github:Srinivasan-78/tokenmiser install --hook     # plus the tool-output filter hook
+npx github:Srinivasan-78/tokenmiser status             # what is installed, and its token cost
 ```
-Set `MISER` to the package root so the skills can call the scripts (`npx tokenmiser install` prints the line).
+Set `MISER` to the package root so the skills can call the scripts (the install command prints the line).
 
 ## Skills
 

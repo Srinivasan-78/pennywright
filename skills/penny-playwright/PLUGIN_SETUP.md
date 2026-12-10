@@ -17,7 +17,7 @@ This guide explains how to install and use the Playwright plugin with Pennywrigh
 Then run setup:
 
 ```bash
-/penny-setup     # Configures all skills including Playwright
+/penny-setup     # Configures model tiers and hooks (Playwright is installed per project, below)
 /penny-doctor    # Verifies installation
 ```
 
@@ -59,7 +59,7 @@ import { test, expect } from '@playwright/test';
 
 test('homepage loads', async ({ page }) => {
   await page.goto('https://example.com');
-  expect(page).toHaveTitle(/example/i);
+  await expect(page).toHaveTitle(/example/i);
 });
 ```
 
@@ -99,19 +99,19 @@ The plugin includes these integrated skills:
 
 Seven production-ready example files demonstrating:
 
-1. **01-basic-navigation.ts** — Click, type, navigate, assert
-2. **02-form-submission.ts** — Login, validation, multi-step forms
-3. **03-web-scraping.ts** — Extract data, pagination, tables
-4. **04-api-intercept.ts** — Mock APIs, intercept requests
-5. **05-mobile-testing.ts** — Responsive, touch, gestures
-6. **06-visual-regression.ts** — Screenshots, comparisons
-7. **07-performance.ts** — Metrics, timing, memory
+1. **01-basic-navigation.spec.ts** — Click, type, navigate, assert
+2. **02-form-submission.spec.ts** — Login, validation, multi-step forms
+3. **03-web-scraping.spec.ts** — Extract data, pagination, tables
+4. **04-api-intercept.spec.ts** — Mock APIs, intercept requests
+5. **05-mobile-testing.spec.ts** — Responsive, touch, gestures
+6. **06-visual-regression.spec.ts** — Screenshots, comparisons
+7. **07-performance.spec.ts** — Metrics, timing, memory
 
 Copy any example to your test directory:
 
 ```bash
-cp skills/penny-playwright/examples/01-basic-navigation.ts tests/
-npx playwright test tests/01-basic-navigation.ts
+cp skills/penny-playwright/examples/01-basic-navigation.spec.ts tests/
+npx playwright test tests/01-basic-navigation.spec.ts
 ```
 
 ## Configuration
@@ -122,17 +122,17 @@ Add to your `.claude/settings.json`:
 
 ```json
 {
-  "allowedCommands": [
-    "npx playwright",
-    "npm run test"
-  ],
-  "env": {
-    "PLAYWRIGHT_HEADLESS": "true",
-    "BROWSER_TIMEOUT": "30000",
-    "PLAYWRIGHT_DEBUG": "false"
+  "permissions": {
+    "allow": [
+      "Bash(npx playwright:*)",
+      "Bash(npm run test:*)"
+    ]
   }
 }
 ```
+
+Headless mode and timeouts are set in `playwright.config.ts` (`use.headless`,
+`timeout`), not through environment variables.
 
 ### playwright.config.ts
 
@@ -211,7 +211,7 @@ npx playwright test --list
 npx playwright test --grep "button click"
 
 # Run specific file
-npx playwright test tests/01-basic-navigation.ts
+npx playwright test tests/01-basic-navigation.spec.ts
 
 # Run with debugging
 npx playwright test --debug
@@ -220,7 +220,7 @@ npx playwright test --debug
 npx playwright test --update-snapshots
 
 # Run headful (see the browser)
-PLAYWRIGHT_HEADLESS=false npx playwright test
+npx playwright test --headed
 
 # View HTML report
 npx playwright show-report
@@ -236,8 +236,8 @@ Recommended layout:
 ```
 my-project/
 ├── tests/
-│   ├── 01-basic-navigation.ts
-│   ├── 02-form-submission.ts
+│   ├── 01-basic-navigation.spec.ts
+│   ├── 02-form-submission.spec.ts
 │   └── fixtures/
 │       └── auth.ts
 ├── playwright.config.ts

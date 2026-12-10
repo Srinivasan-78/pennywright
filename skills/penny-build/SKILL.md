@@ -63,6 +63,8 @@ Phases, in order:
    not stop to wait for an answer.
 5. Fill the `## Request` section with the user's ask, verbatim, plus one line on
    why you chose that scenario.
+6. Decide whether `BUILD_STATE.md` is committed or gitignored (see "Committing
+   it" in `references/state-schema.md`) and say which in one line.
 
 ### Step 1..7 — run each phase
 

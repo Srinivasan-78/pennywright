@@ -30,6 +30,8 @@ test.describe('Performance @example', () => {
   });
 
   test('measure Largest Contentful Paint (LCP)', async ({ page }) => {
+    await page.goto('https://example.com');
+
     const lcp = await page.evaluate(() => {
       return new Promise<number>(resolve => {
         const observer = new PerformanceObserver(list => {
@@ -38,7 +40,8 @@ test.describe('Performance @example', () => {
           resolve(lastEntry.startTime);
         });
 
-        observer.observe({ entryTypes: ['largest-contentful-paint'] });
+        // buffered: the paint happened during goto, before this observer existed
+        observer.observe({ type: 'largest-contentful-paint', buffered: true });
 
         // Stop observing after 25s
         setTimeout(() => resolve(0), 25000);
@@ -52,7 +55,9 @@ test.describe('Performance @example', () => {
   test('measure Cumulative Layout Shift (CLS)', async ({ page }) => {
     let cls = 0;
 
-    await page.evaluate(() => {
+    // addInitScript, not evaluate: an observer installed before goto is
+    // destroyed by the navigation and would always report 0
+    await page.addInitScript(() => {
       const observer = new PerformanceObserver(list => {
         for (const entry of list.getEntries()) {
           if (!(entry as any).hadRecentInput) {
@@ -70,26 +75,6 @@ test.describe('Performance @example', () => {
 
     console.log(`Cumulative Layout Shift: ${cls.toFixed(3)}`);
     expect(cls).toBeLessThan(0.1); // Google recommends < 0.1
-  });
-
-  test('measure First Input Delay (FID)', async ({ page }) => {
-    const fid = await page.evaluate(() => {
-      return new Promise<number>(resolve => {
-        const observer = new PerformanceObserver(list => {
-          const entries = list.getEntries();
-          const firstInputEntry = entries[0];
-          resolve(firstInputEntry.processingStart - firstInputEntry.startTime);
-        });
-
-        observer.observe({ entryTypes: ['first-input'] });
-
-        // Stop after 30s
-        setTimeout(() => resolve(0), 30000);
-      });
-    });
-
-    console.log(`First Input Delay: ${fid.toFixed(2)}ms`);
-    expect(fid).toBeLessThan(100); // Google recommends < 100ms
   });
 
   test('measure resource timing', async ({ page }) => {

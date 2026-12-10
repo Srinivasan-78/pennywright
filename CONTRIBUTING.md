@@ -6,8 +6,10 @@ Thank you for considering contributing!
 
 1. Fork the repository and create a feature branch from `main`.
 2. Keep changes focused and well-tested.
-3. Run the test suite locally before opening a PR: `pytest`.
-4. Ensure CI checks (linting, tests, CodeQL, secret scanning, and dependency review) pass.
+3. Run the checks locally before opening a PR: `node tools/audit.mjs`,
+   `node --test tokenmiser/test/smoke.test.mjs`,
+   `python hooks/filter-tool-output.py --selftest`, and `cargo test` in `rust-cli/`.
+4. Ensure the CI, Secret Scan and CodeQL checks pass.
 
 ## Pull Request Guidelines
 

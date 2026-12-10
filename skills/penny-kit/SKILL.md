@@ -64,7 +64,7 @@ export it for the rest of the session:
 
 1. `$AGENT_KIT`
 2. `$MISER` (the name the standalone tokenmiser release used — still honoured)
-3. `~/.claude/pennywright` (where the installer copies the scripts)
+3. `~/.claude/pennywright`, if the user keeps a checkout there
 4. this skill's own base directory, two levels up from `references/`
 
 Report two numbers back and keep them: **always-on tokens** and **eff
@@ -112,7 +112,7 @@ claude:  settings.json (model=opus, effortLevel=xhigh, subagent=sonnet/medium)
          14 agents + 31 skills available after restart
 codex:   config.toml ([agents] sol/xhigh parent, luna/high hands)
          14 agent files -> ~/.codex/agents/
-         31 skills -> ~/.agents/skills/
+         14 miser-* skills -> ~/.agents/skills/
 
 skipped: MCP prune (user declined)
 next:    restart the agent, then /penny-doctor
@@ -229,6 +229,7 @@ know what exists:
 | `miser-hooks` | pre-context filtering, deterministic checks |
 | `miser-git` | terse commits and review comments |
 | `miser-api` | token levers in code you write against an LLM API |
+| `miser-help` | index of the token skills |
 
 ### Order that pays
 
@@ -238,7 +239,8 @@ know what exists:
    keeps verbose work out of your main context, and that isolation is where the
    savings actually are.
 4. `/miser-audit` when a session still feels expensive.
-5. `miser-bench baseline diff pre post` after a week — prove it or revert it.
+5. `miser-bench baseline save post`, then `miser-bench baseline diff pre post`,
+   after a week — prove it or revert it.
 
 ### What this kit costs
 

@@ -84,8 +84,11 @@ reason each, the green test output, and notes on any deviation from the plan.
 ## 4. REVIEW — `review-agent`
 
 **Read:** `## Plan`, `## Tests`, `## Implement`. Inspect the actual diff
-(`git diff <Baseline>...` using the `Baseline` sha from the state header, or
-`git diff` if it was an empty repo) — do not review from the summary.
+(`git diff <Baseline>` using the `Baseline` sha from the state header — no
+`...`, which compares commits only and shows nothing because IMPLEMENT does not
+commit) — do not review from the summary. New files are untracked and missing
+from that diff: list them with `git status --porcelain` and read them. In an
+empty repo every file is untracked.
 
 **Do:** Read-only. Look for:
 - Correctness bugs: edge cases, off-by-one, error paths, concurrency, resource

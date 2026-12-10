@@ -94,8 +94,8 @@ saved.
 ## The build loop
 
 When asked to build a feature, fix a bug, or refactor properly — or on "run the
-build loop" — run these seven phases in order, one subagent per phase, and do
-not skip one:
+build loop" — run these seven phases in order, one subagent per phase. Skip
+none, except the phases a `spike` waives — record those as waived:
 
 | # | Phase | Agent | Gate |
 |---|-------|-------|------|
@@ -135,7 +135,11 @@ seriously:
 2. Spawn all five in parallel: `council_architect`, `council_skeptic`,
    `council_pragmatist`, `council_operator`, `council_economist`. Each writes
    `.council/NN-role.md` — **its own file, never a shared one**. Five agents
-   writing one file in parallel corrupts it. Cap each at 250 words.
+   writing one file in parallel corrupts it. Cap each at 250 words. Every
+   member and referee brief must give the absolute path of
+   `$AGENT_KIT/skills/penny-council/references/council-protocol.md` and the
+   round it is running — the agents take their contract from that file, and
+   without the path they run with none.
 3. Wait for all five. Build a digest of ~40 lines — one sentence per member plus
    its strongest claim — and run **exactly one** rebuttal round. Each member
    must concede a specific point, rebut one with evidence, or name the
