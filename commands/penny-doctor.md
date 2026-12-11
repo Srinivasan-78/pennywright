@@ -1,20 +1,13 @@
 ---
-description: Verify the agent kit — tiers, hook wiring, context health. Read-only.
+description: "Verify the agent kit — tiers, hook wiring, context health. Read-only."
 ---
 
-Invoke the `penny-kit` skill and run its **Doctor** section (§2), following
-`skills/penny-kit/references/doctor-checks.md`.
+Invoke the `penny` skill and run the **Doctor** section (§2) of
+`skills/penny/references/kit.md`, with `skills/penny/references/doctor-checks.md`.
 
-Read-only. Do not fix anything — report, and offer `/penny-setup` for what is
-wrong.
+Read-only. Do not fix anything: report, and offer `/penny-setup`.
 
-Run section A first and in full. Those are the checks that make the kit look
-installed while doing nothing: a forced effort level that flattens every tier, a
-hook wired to a file that is gone, half-pinned agents, duplicate skills.
-
-Print one line per check (`ok` / `warn` / `fail` / `skip`), then the single
-highest-value fix. One fix, not a list. Skip a runtime that is not installed by
-saying so, not by omitting the row.
-
-If there are no session logs yet, report section D as skipped rather than
-reporting zeros as if they were healthy.
+Run section A first and in full. Print one line per check (`ok`, `warn`, `fail`,
+`skip`), then the single highest-value fix. One fix, not a list. Say so when a
+runtime is not installed rather than omitting its rows. With no session logs yet,
+report section D as skipped instead of showing zeros as if they were healthy.

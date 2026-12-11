@@ -6,8 +6,7 @@ test log becomes ~100 lines of failures; the exit status is preserved and report
 filtered command can never look like it passed when it did not.
 
 Install:   copy to ~/.claude/hooks/, then add the PreToolUse/Bash entry to
-           settings.json -- copying alone does nothing. See
-           skills/miser-hooks/SKILL.md
+           settings.json -- copying alone does nothing.
 Selftest:  python3 filter-tool-output.py --selftest
 Disable:   export TOKENMISER_FILTER_OFF=1
 Extend:    ~/.claude/tokenmiser-filter.json  ->  {"rules": [["^my-runner\\b", "{cmd} 2>&1 | tail -40"]]}

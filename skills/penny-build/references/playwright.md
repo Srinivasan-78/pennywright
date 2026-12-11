@@ -1,0 +1,133 @@
+# Browser tests with Playwright
+
+For end-to-end tests, UI checks and browser automation. Pulling data from a site
+is fine where its terms allow it. Do not use it to get around logins, captchas or
+rate limits.
+
+Check current Playwright docs before relying on an option not shown here.
+
+## 1. Setup
+
+```bash
+npm install -D @playwright/test
+npx playwright install chromium     # add firefox webkit when you need them
+npx playwright test --version
+```
+
+Minimal `playwright.config.ts`:
+
+```ts
+import { defineConfig, devices } from '@playwright/test';
+
+export default defineConfig({
+  testDir: './e2e',
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 2 : 0,
+  use: {
+    baseURL: 'http://localhost:3000',
+    trace: 'on-first-retry',
+    screenshot: 'only-on-failure',
+  },
+  projects: [
+    { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
+    { name: 'mobile', use: { ...devices['Pixel 7'] } },
+  ],
+  webServer: {
+    command: 'npm run dev',
+    url: 'http://localhost:3000',
+    reuseExistingServer: !process.env.CI,
+  },
+});
+```
+
+Headless mode and timeouts are config values. The runner reads no environment
+variable for them.
+
+## 2. Writing tests
+
+Find elements the way a person does. These survive redesigns, and double as an
+accessibility check:
+
+```ts
+page.getByRole('button', { name: 'Send invoice' })
+page.getByLabel('Email')
+page.getByText('Payment received')
+page.getByTestId('chart')          // last resort
+```
+
+Assert with `await expect(locator)…`, which retries until true. Never
+`waitForTimeout`: it is both slow and flaky.
+
+```ts
+test('rejects an expired card', async ({ page }) => {
+  await page.goto('/checkout');
+  await page.getByLabel('Card number').fill('4000000000000069');
+  await page.getByRole('button', { name: 'Pay' }).click();
+  await expect(page.getByRole('alert')).toContainText('expired');
+});
+```
+
+- Each test builds its own data and runs in any order.
+- Sign in once in a setup project and reuse `storageState`. Keep that file out of
+  git: it is a live session.
+- Mock what you do not own (`page.route`). Use the real thing for what you do.
+- Few and important: the paths that lose money or users when broken.
+
+## 3. Looking at a page
+
+For design work, where seeing is the point:
+
+```ts
+for (const width of [360, 768, 1280]) {
+  await page.setViewportSize({ width, height: 900 });
+  await page.screenshot({ path: `shots/${width}.png`, fullPage: true });
+}
+```
+
+Sideways scroll, as an assertion:
+
+```ts
+expect(await page.evaluate(() =>
+  document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+```
+
+Use `page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })` to check
+themes and motion.
+
+## 4. Running and debugging
+
+| Need | Command |
+|------|---------|
+| one file | `npx playwright test e2e/login.spec.ts` |
+| by name | `npx playwright test -g "expired card"` |
+| step through | `npx playwright test --debug` |
+| interactive | `npx playwright test --ui` |
+| inspect a failure | `npx playwright show-trace <trace.zip>` |
+| record a draft | `npx playwright codegen http://localhost:3000` |
+| accept new screenshots | `npx playwright test -u`, after looking at them |
+
+**Flaky?** Run `--repeat-each=20`. Usual causes, in order: a fixed wait, data shared
+between tests, an animation, a selector matching two things, a request not awaited.
+Retries hide flakiness; they do not fix it.
+
+## 5. Examples
+
+In `examples/`. They target `example.com` to show patterns, so change the URLs and
+selectors before expecting them to pass.
+
+| File | Shows |
+|------|-------|
+| `01-basic-navigation.spec.ts` | visit, click, type, assert |
+| `02-form-submission.spec.ts` | login, validation, uploads, multi-step |
+| `03-web-scraping.spec.ts` | extracting lists, tables, pages |
+| `04-api-intercept.spec.ts` | mocking and watching requests |
+| `05-mobile-testing.spec.ts` | viewports, touch |
+| `06-visual-regression.spec.ts` | screenshot comparison |
+| `07-performance.spec.ts` | load timing, web vitals |
+
+```bash
+cp "$AGENT_KIT"/skills/penny-build/examples/*.spec.ts e2e/
+```
+
+The runner only finds specs inside `testDir`, so copy them first.

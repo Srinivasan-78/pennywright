@@ -45,6 +45,8 @@ jobs:
         run: node tools/audit.mjs
       - name: Run filter-tool-output selftest
         run: python hooks/filter-tool-output.py --selftest
+      - name: Run contrast selftest
+        run: python skills/penny-design/scripts/contrast.py --selftest
 
   rust-cli:
     runs-on: ubuntu-latest

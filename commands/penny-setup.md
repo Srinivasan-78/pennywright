@@ -3,7 +3,8 @@ description: One-stop setup — orchestrator and subagent tiers, output filter h
 argument-hint: "[claude|codex|both] [--project]"
 ---
 
-Invoke the `penny-kit` skill and run its **Setup** section (§1).
+Invoke the `penny` skill and run the **Setup** section (§1) of
+`skills/penny/references/kit.md`.
 
 $ARGUMENTS
 
@@ -12,7 +13,7 @@ Rules for this run:
 - Detect which runtimes are present rather than asking, and configure each one
   that is. If an argument named `claude`, `codex`, or `both`, honour it.
 - `--project` means repo scope (`.claude/`, `.codex/`); otherwise machine scope.
-- Read `skills/penny-kit/references/model-policy.md` before writing any model or
+- Read `skills/penny/references/model-policy.md` before writing any model or
   effort value.
   Do not reproduce those values from memory.
 - Measure first (§1.0) and save a `pre` baseline, so the change can be judged

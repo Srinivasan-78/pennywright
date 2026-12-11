@@ -1,13 +1,12 @@
 ---
 name: penny
 description: >-
-  The front door of Pennywright. Reads any request, works out what kind of work
-  it actually is, sharpens it if it is too vague to act on, then routes it to the
-  right workflow — build loop, council, scout, tuning, or just doing it. Use when
-  a request is open-ended, half-formed, or "I have an idea", and whenever the
-  user asks what to do with something. Triggers: "I have an idea", "I want to
-  build something", "not sure how to approach this", "what should I do here",
-  "help me think about", "refine this".
+  The front door of Pennywright. Works out what a request needs, sharpens it if
+  vague, and routes it to the right pillar. Also runs the council (five agents
+  argue a decision), bounded code lookups, and kit setup and health checks. Use
+  for "I have an idea", "not sure how to approach this", "which option should we
+  take", "argue both sides", "where is X in this repo", "set up the kit", "kit
+  doctor", "what can you do".
 ---
 
 # penny — intake and routing
@@ -38,9 +37,11 @@ is FIND.
 |------|--------------------|----------|
 | **REFINE** | An idea, not a request. No acceptance criteria are recoverable from it. "An app that…", "something that would…", "wouldn't it be cool if" | §2, then re-classify |
 | **BUILD** | A clear change to make. A feature, a bug with a repro, a refactor with a goal | `/penny-build` |
-| **DECIDE** | A choice with real trade-offs. Two or more defensible options, "should we X or Y", "which is better" | `/penny-council` |
+| **DESIGN** | Something people look at or read. A page, screen, component, restyle, accessibility fix, or copy | `penny-design` skill |
+| **CRAFT** | Existing code to judge or improve. Review, audit, simplify, debug with no feature attached | `penny-craft` skill |
+| **DECIDE** | A choice with real trade-offs. Two or more defensible options, "should we X or Y", "which is better" | `/penny-council`, run from `references/council.md` |
 | **FIND** | A question of fact about the code. "Where is", "does this repo", "every caller of" | `/penny-scout` |
-| **TUNE** | About the agent, not the product. Tokens, cost, context, setup, "why is this expensive" | `/penny-setup`, `/penny-doctor`, or a `miser-*` skill |
+| **TUNE** | About the agent, not the product. Tokens, cost, context, setup, "why is this expensive" | `/penny-setup`, `/penny-doctor`, or the `penny-miser` skill |
 | **DO** | Small, clear, mechanical. A rename, a one-line fix, a config change, run this command | Do it. No ceremony. |
 | **EXPLAIN** | "How does X work", "what does this do", "why is this like this" | Answer directly |
 
@@ -79,13 +80,11 @@ be guesses, you are about to build the wrong thing confidently.
 - **When genuinely torn between two lanes, pick the cheaper one** and say which
   you rejected. The user corrects you in one word, and the cheap lane often
   turns out to be enough.
-- **Stack quality overlays when they fit.** For requests asking to simplify code,
-  prevent over-engineering, review a diff/repo for bloat, or track deferred
-  shortcuts, pair the lane with `/ponytail`, `/ponytail-review`,
-  `/ponytail-audit`, or `/ponytail-debt`. For UI, responsive layout,
-  accessibility/contrast, marketing copy, or comment cleanup requests, load
-  `/antislop` (and the matching `antislop-*` specialist skills) alongside the
-  lane.
+- **A build with a face uses two pillars.** If BUILD work touches an interface,
+  run the loop and tell its PLAN and IMPLEMENT phases to follow `penny-design`.
+  DESIGN alone is for work where look, layout, access or words are the point.
+- **A bug with a repro is BUILD; a bug nobody understands is CRAFT.** Find the
+  cause first, then decide whether the fix deserves the loop.
 
 ## Step 2 — refine (REFINE lane only)
 
@@ -178,7 +177,7 @@ assumptions — an assumption that is invisible to PLAN gets silently re-decided
   build's output to check it doubles the cost of every phase.
 - **Do not refine something already refined.** A `.penny/BRIEF.md` that matches
   this request means the work is done; route it.
-- **Do not add a lane.** Seven is the set. A request that fits none of them is
+- **Do not add a lane.** Nine is the set. A request that fits none of them is
   an ordinary question — answer it.
 - **Do not ask permission to classify.** Say the lane and go. The user
   redirecting you costs one word; asking costs a round trip every time.
@@ -199,3 +198,8 @@ doing the work instead of routing it. Stop and route.
 - `references/intake-rubric.md` — worked examples of each lane, the question
   patterns that pay, and the ones that waste a round.
 - `templates/BRIEF.md` — the refined-brief shape.
+- `references/council.md` — how to run a council; `references/council-protocol.md`
+  is the brief its members follow, `templates/COUNCIL.md` its record.
+- `references/kit.md` — setup, doctor and help, with `references/claude-setup.md`,
+  `references/codex-setup.md` and `references/doctor-checks.md` behind it.
+- `references/model-policy.md` — the only source of truth for model and effort.

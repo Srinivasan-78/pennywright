@@ -1,12 +1,11 @@
 ---
 name: penny-build
 description: >-
-  Build or extend a real application through a disciplined 7-phase loop —
-  PLAN → TEST → IMPLEMENT → REVIEW → VERIFY → REMEMBER → IMPROVE — where each
-  phase runs as its own bounded subagent. Use whenever the user asks to build
-  an app, add a feature, fix a bug, or refactor and wants it done rigorously
-  rather than ad hoc. Triggers: "build an app", "add this feature properly",
-  "do this the right way", "use the loop", "TDD this".
+  Build or extend software through a 7-phase loop (plan, test, implement, review,
+  verify, remember, improve), each phase a bounded subagent. Also covers browser
+  testing and automation with Playwright. Use to build an app, add a feature, fix
+  a bug or refactor rigorously: "build an app", "add this feature properly", "TDD
+  this", "use the loop", "set up playwright", "browser test", "e2e tests".
 ---
 
 # Build App — the 7-phase agentic loop
@@ -22,7 +21,7 @@ files, the loop has broken down — re-delegate instead.
 
 The orchestrator runs on Opus at `xhigh` effort; every phase agent runs on
 Sonnet or Haiku with a pinned effort and a turn cap. The tiers and the reasons
-are in `penny-kit/references/model-policy.md` — read that before overriding a
+are in `penny/references/model-policy.md` — read that before overriding a
 model anywhere.
 
 Phases, in order:
@@ -173,6 +172,15 @@ editing what is actually on disk, not what you remember putting there.
 contract file — do not restate it in the prompt. The brief shape in Step 1 is
 already complete; adding context to it pays for the same tokens once per phase.
 
+## Using the other pillars
+
+The loop says when work happens. Two sibling skills say how to do it well, and the
+phase contracts point agents at the exact file, so do not paste it into a brief:
+
+- `penny-craft` for code: simplification in IMPLEMENT, the review method in REVIEW.
+- `penny-design` when the change has an interface. Say so in the brief you give
+  PLAN and IMPLEMENT: an agent told nothing builds the average page.
+
 ## Composing with the council
 
 PLAN sometimes hits a question that is a genuine decision rather than a plan:
@@ -201,4 +209,7 @@ full trail. Do not paste the whole state file into the chat.
 - `references/phase-contracts.md` — the exact contract for each phase (what to
   read, do, produce, and hand off). Subagents follow this.
 - `references/state-schema.md` — the shape of `BUILD_STATE.md`.
+- `references/playwright.md` — browser tests: setup, patterns, debugging. Read it
+  alone, without the loop, when that is all the user asked for. `examples/` holds
+  seven working specs.
 - `templates/BUILD_STATE.md` — copy this into the working repo per run.

@@ -8,18 +8,15 @@ changes what "correct" means, so read this before editing.
 
 | Path | What it is |
 |------|------------|
-| `skills/penny/` | the front door: classify a request, sharpen it, route it |
-| `skills/penny-build/` | the 7-phase build loop + phase contracts |
-| `skills/penny-council/` | the five mandates + the council protocol |
-| `skills/penny-kit/` | setup, doctor, and the model policy |
-| `skills/penny-playwright/` | Playwright setup, verification patterns, and 7 examples |
-| `skills/miser-*/` | 14 token skills, vendored from tokenmiser |
-| `skills/ponytail*/` | 6 minimalist-coding, review, audit, and debt skills (bundled from Ponytail) |
-| `skills/antislop*/` | 6 UI, layout, accessibility, copy, and comment quality filters (bundled from Anti-Slop) |
+| `skills/penny/` | pillar 1, the front door: routing, the council, setup, doctor, the model policy |
+| `skills/penny-build/` | pillar 2, making software: the 7-phase loop, phase contracts, Playwright and 7 examples |
+| `skills/penny-design/` | pillar 3, anything people see or read: look, layout, accessibility, copy, plus `contrast.py` |
+| `skills/penny-craft/` | pillar 4, code judgment: simplify, debug, review, test, structure, guard |
+| `skills/penny-miser/` | pillar 5, tokens: 13 topics, one reference each |
 | `agents/` | 14 Claude subagent definitions |
 | `codex/agents/` | the same 14, mirrored as Codex `.toml` |
-| `commands/` | 15 slash commands |
-| `scripts/`, `hooks/`, `reference/` | the executable substrate the skills call (including optional Ponytail hooks and the Anti-Slop contrast script/launcher) |
+| `commands/` | 11 slash commands |
+| `scripts/`, `hooks/`, `reference/` | the executable substrate the skills call |
 | `tools/audit.mjs` | maintainer consistency check — run it before committing |
 | `rust-cli/` | standalone Rust port of `scripts/context-report.sh` (a Cargo project; the plugin never loads it) |
 | `tokenmiser/` | in-tree copy of upstream tokenmiser, with its own `package.json` and CLI (the plugin never loads it; CI runs its smoke tests) |
@@ -27,7 +24,7 @@ changes what "correct" means, so read this before editing.
 
 ## Hard rules
 
-**`skills/penny-kit/references/model-policy.md` is the single source of truth for
+**`skills/penny/references/model-policy.md` is the single source of truth for
 models and effort.** Do not write a model or effort value anywhere else without
 reading it first, and do not invent a tier. If you change a tier, change it there
 and in every affected `agents/*.md` and `codex/agents/*.toml` in the same commit.
@@ -55,10 +52,22 @@ whether a skill already instructs the agent to do the same thing: it almost
 certainly does, and duplicated capability drifts out of sync. That is exactly
 why the old installer was removed.
 
+**Five pillars, and no sixth.** A skill's description is loaded into every session
+whether or not it fires, so 31 small skills cost several times what 5 do. New
+knowledge becomes a file in a pillar's `references/`, which costs nothing until
+read, plus one row in that pillar's SKILL.md table so it can be found. The audit
+fails on any other skill directory.
+
+**Pillars are written here.** Do not paste in text from other projects' skills. It
+brings their licence, their assumptions and their bugs, and makes users trust an
+author who never agreed to it. Learn the idea, then write it in this repo's words
+for this repo's agents. Run `skills/penny-craft/references/guard.md` over anything
+third-party before it runs.
+
 **Changing a count means changing it in two places.** The skill, agent and
-command counts appear in `skills/penny-kit/SKILL.md` (the help index) and
-`skills/penny-kit/references/doctor-checks.md` (checks B10/B11). Grep for the
-old number before you commit.
+command counts appear in `skills/penny/references/kit.md` (the help index) and
+`skills/penny/references/doctor-checks.md` (checks B10/B11). Grep for the old
+number before you commit.
 
 ## Writing instructions for agents
 
@@ -73,7 +82,7 @@ The product is prose that another model has to act on, so:
 - **Keep the caps numeric.** Word caps, turn caps, line caps. "Be concise" is not
   a cap.
 - **Be honest about cost in the user-facing text.** A council is ~11 agent runs.
-  31 skills cost ~3.1k tokens every session. `hide_agent_reasoning` saves no
+  Every skill, agent and command costs tokens every session. `hide_agent_reasoning` saves no
   tokens. If a lever does not pay on a small repo, say so. Overselling this kit
   is the one failure the tests cannot catch.
 - **Verify platform facts before writing them down.** Model names, config keys,
@@ -118,44 +127,20 @@ subagent spawns anyway and runs with no contract at all.
 Adding an agent means adding it to `TIER_OF` in the audit. It reports an unknown
 agent rather than passing silently, so you will be told.
 
-## Vendored code
+## The in-tree tokenmiser copy
 
-`skills/miser-*`, `scripts/`, `hooks/` and `reference/` come from
-[tokenmiser](https://github.com/Srinivasan-78/tokenmiser). Fix bugs upstream and
-re-vendor where practical, so the standalone product and this bundle do not
-diverge. Where this repo intentionally differs from upstream, keep the reason in
-the text so it is not "corrected" back.
+`scripts/`, `hooks/` and `reference/` come from
+[tokenmiser](https://github.com/Srinivasan-78/tokenmiser), by the same author, as
+did the first version of `penny-miser`. That tree is also kept here at
+`tokenmiser/`. Four files must stay byte-identical between the two, and CI fails
+when they are not, because the smoke tests run the `tokenmiser/` copies:
+`hooks/filter-tool-output.py`, `scripts/context-report.sh`,
+`scripts/miser-bench.mjs` and `scripts/rates.json`. Change both in the same commit.
 
-The upstream tree is also kept in this repo at `tokenmiser/`. Four files must
-stay byte-identical between the two trees, and CI fails when they are not,
-because the smoke tests run the `tokenmiser/` copies: `hooks/filter-tool-output.py`,
-`scripts/context-report.sh`, `scripts/miser-bench.mjs` and `scripts/rates.json`.
-Change both copies in the same commit.
+Two deliberate differences, so nobody "corrects" them back:
 
-The two deliberate divergences:
-
-- **The stale `MAX_THINKING_TOKENS` advice is dropped.** Adaptive-reasoning
-  models ignore the number, so setting it reads as a working budget cap while
-  capping nothing. Effort is the control.
-- **`miser-setup` is not vendored into `skills/`** (it exists only under
-  `tokenmiser/skills/`). It duplicated `penny-kit`'s setup step for
-  step, knew nothing about the subagent tier env vars, and still recommended
-  `MAX_THINKING_TOKENS: 8000` — a setting `/penny-doctor` flags as a warning, so
-  the kit would have installed something its own doctor complains about. Do not
-  re-add it; extend `skills/penny-kit/references/claude-setup.md` instead.
-
-In addition, Pennywright bundles two MIT-licensed skill suites (see
-`THIRD_PARTY_NOTICES.md` for full licenses):
-
-- **`skills/ponytail*/` and `hooks/ponytail-*`** from
-  [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail). Runtime
-  hooks (`hooks/ponytail-hooks.json`) stay opt-in rather than auto-enabled in
-  `.claude-plugin/plugin.json`, and `argument-hint` moved from
-  `skills/ponytail/SKILL.md` onto `commands/ponytail.md` to satisfy the skill
-  frontmatter schema.
-- **`skills/antislop*/` and `scripts/contrast-mcp-launcher.mjs`** from
-  [miqdadbadjuber/anti-slop](https://github.com/miqdadbadjuber/anti-slop) (and
-  `web-quality-skills` references copyright Addy Osmani). Contrast checking works
-  zero-config via `skills/antislop-human/contrast-check.py` over Bash, while
-  `scripts/contrast-mcp-launcher.mjs` stays optional so it adds no standing MCP
-  schema tax unless enabled.
+- **The `MAX_THINKING_TOKENS` advice is dropped.** Adaptive-reasoning models
+  ignore the number, so setting it reads as a working budget cap while capping
+  nothing. Effort is the control.
+- **There is no setup topic in `penny-miser`.** Setup lives in
+  `skills/penny/references/claude-setup.md`, which knows about the subagent tiers.

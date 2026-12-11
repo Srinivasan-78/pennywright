@@ -1,0 +1,141 @@
+# Kit: setup, doctor, help
+
+Three jobs. Run only the one the request asks for.
+
+| Request | Section |
+|---------|---------|
+| "set up", "configure", "install the kit" | §1 Setup |
+| "check my setup", "doctor", "is this right" | §2 Doctor |
+| "help", "what do I have", "where do I start" | §3 Help |
+
+Everything written is reversible, shown as a diff first, and safe to re-run.
+
+Read `references/model-policy.md` before writing any model or effort value. Do not
+reproduce the numbers from memory, and do not invent a tier that is not in it.
+
+---
+
+## 1. Setup
+
+Detect the runtimes rather than asking:
+
+```bash
+command -v claude >/dev/null && echo "claude: yes"
+command -v codex  >/dev/null && echo "codex: yes"
+ls -d ~/.claude ~/.codex ~/.agents 2>/dev/null
+```
+
+Run §1.1 for Claude Code and §1.2 for Codex, skipping whichever is absent. If both
+are absent, say so and stop.
+
+Ask once: **machine-wide** (`~/.claude`, `~/.codex`) or **this repo only**
+(`.claude/`, `.codex/`)? Default to machine-wide, or repo-scoped when the repo
+already commits a `.claude/settings.json`. State which you chose.
+
+### 1.0 Measure first
+
+A setup that cannot show a before and after cannot be defended.
+
+```bash
+bash "$AGENT_KIT/scripts/context-report.sh"
+node "$AGENT_KIT/scripts/miser-bench.mjs" report --since 7d
+node "$AGENT_KIT/scripts/miser-bench.mjs" baseline save pre
+```
+
+`$AGENT_KIT` is this package's root. If unset, use the first that exists and
+export it for the session:
+
+1. `$MISER`, the older name for the same thing
+2. `~/.claude/pennywright`
+3. two levels above this skill's own directory
+
+Keep two numbers: **always-on tokens** and **eff input/turn**. With no session
+logs yet, run the context report only and say there is no baseline.
+
+### 1.1 Claude Code
+
+Follow `references/claude-setup.md`, in this order: settings.json, the
+tool-output filter hook, CLAUDE.md diet, MCP prune, permissions.
+
+### 1.2 Codex
+
+Follow `references/codex-setup.md`: `config.toml`, `agents/*.toml`, `AGENTS.md`,
+shared skills.
+
+### 1.3 Report
+
+End with exactly this shape, and no prose around it:
+
+```
+scope:      machine (~/.claude, ~/.codex)
+always-on:  3,144 -> 1,900 tokens
+eff in/turn (7d): 142,354   [baseline saved as "pre"]
+
+claude:  settings.json (model=opus, effortLevel=xhigh, subagent=sonnet/medium)
+         hook wired (PreToolUse/Bash)
+         14 agents + 5 skills available after restart
+codex:   config.toml ([agents] sol/xhigh parent, luna/high hands)
+         14 agent files -> ~/.codex/agents/
+         3 shared skills -> ~/.agents/skills/
+
+skipped: MCP prune (user declined)
+next:    restart the agent, then /penny-doctor
+```
+
+---
+
+## 2. Doctor
+
+Read-only. Report, and offer `/penny-setup` for what is wrong.
+
+Run `references/doctor-checks.md`, print one line per check (`ok`, `warn`, `fail`,
+`skip`), then the single highest-value fix. Section A comes first: those are the
+faults that leave the kit looking installed while doing nothing.
+
+In session, pair the output with `/context`, `/usage` and `/cost`, which see live
+state the scripts cannot.
+
+---
+
+## 3. Help
+
+Print this index and stop. Do not start doing work.
+
+### The five pillars
+
+| Pillar | Owns | Say |
+|--------|------|-----|
+| `penny` | working out what you need: routing, decisions, setup | `/penny <anything>` |
+| `penny-build` | making software: the seven-phase loop, browser tests | `/penny-build <ask>` |
+| `penny-design` | anything people see or read: look, layout, accessibility, copy | `/penny-design <ask>` |
+| `penny-craft` | code judgment: simplify, debug, review, test, stay safe | `/penny-craft <mode>` |
+| `penny-miser` | tokens: measure, find waste, cut it | `/penny-miser <topic>` |
+
+Not sure? Use `/penny`. Choosing is its job.
+
+### Shortcuts
+
+| Command | Goes straight to |
+|---------|------------------|
+| `/penny-council <question>` | five agents argue a decision, a referee weighs it, you decide |
+| `/penny-scout <question>` | one bounded lookup: the answer, not the files |
+| `/penny-playwright [topic]` | browser test setup, patterns and 7 examples |
+| `/penny-setup` | install and configure (§1) |
+| `/penny-doctor` | verify, read-only (§2) |
+| `/penny-help` | this index |
+
+### Start here
+
+1. `/penny-setup`, once per machine, then `/penny-doctor`.
+2. Send work through `/penny`.
+3. `/penny-miser audit` when a session feels expensive.
+4. After a week, `baseline save post` and `baseline diff pre post`. Prove it or
+   undo it.
+
+### What it costs
+
+5 skills advertise a name and description every session, roughly 500 tokens in all,
+plus a short line per command and per agent. Skill bodies and references load only
+when used. Agents cost nothing beyond that line until spawned, and then they cost
+real money: a council is about eleven runs. On a small codebase with quiet tests
+the kit may not pay for itself. `scripts/miser-bench.mjs` is how you find out.

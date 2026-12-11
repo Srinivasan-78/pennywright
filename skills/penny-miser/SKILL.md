@@ -1,0 +1,72 @@
+---
+name: penny-miser
+description: >-
+  Spend fewer tokens for the same result: find what eats context, measure usage,
+  control sessions and caching, read code cheaply, trim tools and MCP, route
+  models, filter noisy output, answer tersely. Use for "why is my context so
+  big", "reduce token usage", "be terse", "should I clear or compact", "which
+  model", "how many tokens", "cut my API bill", "shrink CLAUDE.md".
+---
+
+# penny-miser — same work, fewer tokens
+
+Every request re-sends the whole conversation. So the cost of anything in context
+is its size **times every turn that follows**, and that one fact ranks all the
+advice below.
+
+```
+turn cost = always-on (instructions, skills, tools) + history + tool results + output
+```
+
+History and tool results are usually most of it. Output is usually least, which is
+why terse answers alone seldom move the bill.
+
+## Habits that apply always
+
+1. **Search before reading.** Names and line numbers first, then a range, then the
+   file. Cap every command's output.
+2. **Never read** a lockfile, log, build folder or generated file whole. One
+   lockfile can be 50k tokens and answers nothing.
+3. **Do not re-read** to confirm an edit, or what is already in context.
+4. **Send bulk elsewhere.** More than about four large files goes to a bounded
+   subagent that returns an answer rather than evidence.
+5. **Leave the prefix alone mid-task.** Editing instructions, toggling MCP servers
+   or switching models re-bills everything at full price.
+6. **One subject per session.** Unrelated work starts fresh.
+
+Never trade correctness for tokens. A cheap wrong answer is paid for twice.
+
+## Pick the topic
+
+Read one. Each is self-contained.
+
+| Situation | Topic | Read |
+|-----------|-------|------|
+| "Why is my context so big?" | `audit` | `references/audit.md` |
+| "Did that help?" Measure, compare | `bench` | `references/bench.md` |
+| Context filling, clear or compact, caching | `session` | `references/session.md` |
+| Exploring code | `read` | `references/read.md` |
+| Noisy tests, builds, logs | `hooks` | `references/hooks.md` |
+| MCP servers, tool schemas | `tools` | `references/tools.md` |
+| Should this be a subagent? | `delegate` | `references/delegate.md` |
+| Which model, how much thinking | `model` | `references/model.md` |
+| Requests that trigger huge scans | `prompt` | `references/prompt.md` |
+| A fat CLAUDE.md or AGENTS.md | `compress` | `references/compress.md` |
+| Shorter answers | `speak` | `references/speak.md` |
+| Commit messages, review comments | `git` | `references/git.md` |
+| Code you write against an LLM API | `api` | `references/api.md` |
+
+`/penny-miser <topic> [args]`. With no topic, run `audit`. `speak off` ends terse
+mode. The full catalog of techniques is `reference/techniques.md` in this package.
+
+## Order that pays
+
+1. `bench`: save a baseline, or you will never know.
+2. `audit`: find the largest sink.
+3. `/penny-setup`: filter hook, tiers, pruning. Once per machine.
+4. `session`, `read`, `prompt`: the daily habits.
+5. `bench` again. If per-turn cost did not fall, say so and undo it.
+
+Change one thing at a time. Reported savings in these references come from their
+sources or other people's workloads: treat them as reasons to try something, and
+your own measurement as the result.

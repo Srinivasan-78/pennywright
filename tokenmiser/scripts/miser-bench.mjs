@@ -247,8 +247,8 @@ function ratios(a) {
 }
 function printRatios(a) {
   const r = ratios(a);
-  console.log(`\ncache read share: ${(r.cacheReadShare * 100).toFixed(1)}%${r.cacheReadShare < 0.8 ? '  <- under 80%: cache misses, see /miser-session' : ''}`);
-  console.log(`output/turn: ${n(r.outputPerTurn)}  |  thinking share of output: ${(r.thinkingShare * 100).toFixed(1)}%${r.thinkingShare > 0.35 ? '  <- over 35%, see /miser-model' : ''}`);
+  console.log(`\ncache read share: ${(r.cacheReadShare * 100).toFixed(1)}%${r.cacheReadShare < 0.8 ? '  <- under 80%: cache misses, something changes the prompt prefix' : ''}`);
+  console.log(`output/turn: ${n(r.outputPerTurn)}  |  thinking share of output: ${(r.thinkingShare * 100).toFixed(1)}%${r.thinkingShare > 0.35 ? '  <- over 35%, effort is likely too high' : ''}`);
   console.log(`eff input/turn: ${n(r.effInputPerTurn)}  <- primary knob: context size per turn`);
   if (a.sidechainTurns) console.log(`subagent turns: ${a.sidechainTurns} (${k(a.sidechainTotal)} tokens; --main-only excludes them)`);
 }

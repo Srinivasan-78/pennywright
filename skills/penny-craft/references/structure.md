@@ -1,0 +1,100 @@
+# Structure
+
+Where code goes, so that the next change is small.
+
+## Modules
+
+Judge a module by how much it does against how much you must know to use it.
+Everything a caller has to know counts: arguments, ordering, error cases,
+configuration, speed.
+
+- **Aim for little to know, much done.** `sendReceipt(orderId)` hides templates,
+  retries and providers.
+- **Suspect much to know, little done.** Nine options that map to nine lines only
+  move the complexity to callers.
+
+**The removal question:** if this module vanished, would callers get simpler or
+more complicated? Simpler means delete it.
+
+**Signs to merge:** two files always edited together; one that only passes data
+through; a name that needs "and".
+**Signs to split:** one file changed for unrelated reasons; a test that needs half
+the system.
+
+Do not add an abstraction for a second case that has not arrived. With two real
+cases you can see what varies. With one you are guessing, and the guess becomes
+the thing you work around.
+
+## Data
+
+Settle these before writing logic:
+
+1. What are the records, and what identifies one?
+2. Who owns each, and who else may write it?
+3. Which combinations must never exist? Make them impossible to write.
+
+```ts
+// allows {loading: true, error: "x", data: [...]}
+type Loose = { loading: boolean; error?: string; data?: Row[] };
+
+// does not
+type Strict =
+  | { kind: "loading" }
+  | { kind: "failed"; error: string }
+  | { kind: "ready"; data: Row[] };
+```
+
+When the same condition appears in three places, the rule wants a home: a lookup
+table, a state machine, or a type.
+
+Use the project's own words. If the business says "booking", code that says
+"reservation" costs every reader a translation.
+
+## Boundaries
+
+- **Parse at the edge.** Turn JSON, forms, env vars and query strings into checked
+  types on arrival. Inside, trust them.
+- **Keep decisions apart from effects.** Put the logic in functions with no I/O,
+  and a thin layer around them that reads and writes. The first half needs no
+  mocks to test.
+- **Wrap what you do not control** once, at the edge, if more than a couple of
+  places use it.
+
+## Errors
+
+Expected failures (not found, invalid, declined) are part of the interface: return
+or type them. Bugs should crash loudly near the cause. Messages say what happened,
+to what, and what to do next.
+
+## Work that repeats or overlaps
+
+- Make jobs and handlers safe to run twice: an idempotency key, an upsert, a check
+  for "already done".
+- Two writers on one record: give each its own, or use a transaction or version
+  check. A lock is the last choice.
+- Any network call has a timeout. Any retry has a limit, a growing delay, and a
+  target that is safe to repeat.
+
+## Changing a live system
+
+For anything with existing data or outside callers, go in steps that each work
+alone:
+
+1. **Add** the new shape beside the old.
+2. **Write both**, read the old.
+3. **Backfill** and compare.
+4. **Read** the new.
+5. **Remove** the old.
+
+Each step deploys and reverts by itself. With no outside callers, skip this and
+change every caller in one pass: a compatibility layer nobody needs is the
+leftover that never leaves.
+
+## Splitting work
+
+Cut by outcome, not by layer. "A user can save a draft" goes through database, API
+and screen and can be tried. "All the tables" cannot. Do enabling refactors first
+and separately, so the real change is easy to read.
+
+A mechanical change across many files, such as a rename, is the exception: script
+it, run the script, review the script.
