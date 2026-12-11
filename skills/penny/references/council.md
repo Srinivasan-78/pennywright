@@ -1,15 +1,3 @@
----
-name: penny-council
-description: >-
-  Decide a contested technical question by running five bounded subagents with
-  different mandates in parallel, letting them rebut each other once, then having
-  a referee adjudicate before you make the call. Use when a choice has real
-  trade-offs and one opinion is not enough — architecture, stack and library
-  choices, migration strategy, build-vs-buy, "which of these two approaches".
-  Triggers: "convene the council", "get several opinions", "debate this",
-  "argue both sides", "which approach should we take", "review this decision".
----
-
 # Council — five mandates, one decision
 
 You are the **chair**, not a sixth member. You frame the question, run the

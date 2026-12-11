@@ -1,13 +1,8 @@
 ---
-description: What is in this kit, what each piece is for, and the order that pays
+description: "The five pillars, the shortcuts, and where to start"
 ---
 
-Invoke the `penny-kit` skill and run its **Help** section (§3).
+Invoke the `penny` skill and print the **Help** section (§3) of
+`skills/penny/references/kit.md`, including what the kit costs.
 
-Print the index and stop. Do not start doing work, do not run setup, and do not
-audit anything — the user asked what exists, not for a change.
-
-Include the honest note on what the kit costs: each installed skill advertises
-its description every session, so the standing cost is real and on a small repo
-with quiet tests it may not pay for itself. Point at `miser-bench` as the way to
-find out rather than assume.
+Then stop. No setup, no audit, no work: the user asked what exists.

@@ -1,15 +1,10 @@
----
-name: miser-speak
-description: Terse output mode (caveman-compatible) that cuts response tokens while keeping every technical fact, code block, and error string exact. Levels lite/full/ultra/wenyan-*/off. Use for "be terse", "caveman mode", "stop explaining so much", "save output tokens".
----
-
-# miser-speak
+# Speak
 
 Output tokens are the expensive half. Sample answer: 69 tokens normal, 19 tokens compressed — same fix.
 
 Scope: this trims prose only. It does not touch reasoning tokens or context, and on a coding task where output is a small fraction of the turn the net effect can be nil — one benchmark measured +7% total. Pair with the input-side skills; do not expect this one to move a big bill alone.
 
-`/miser-speak <level>` — `lite` | `full` (default) | `ultra` | `wenyan-lite` | `wenyan-full` | `wenyan-ultra` | `off`.
+`/penny-miser speak <level>` — `lite` | `full` (default) | `ultra` | `off`.
 
 ## Persistence
 
@@ -23,7 +18,7 @@ Keep exact: code blocks, commands, file paths, API names, error strings, numbers
 
 Never: invent abbreviations (`cfg`, `impl`, `fn` tokenize the same as the full word — zero saved, worse to read), causal arrows, tool-call narration, decorative tables or emoji, raw log dumps (quote the shortest decisive line), self-reference to the mode.
 
-Never ADD words to sound terse. Compression only — if the caveman phrasing is not shorter than plain phrasing, use plain.
+Never ADD words to sound terse. Compression only — if the clipped phrasing is not shorter than plain phrasing, use plain.
 
 Pattern: `[thing] [action] [reason]. [next step].`
 - No: "Sure! I'd be happy to help. The issue you're experiencing is likely caused by..."
@@ -34,9 +29,8 @@ Pattern: `[thing] [action] [reason]. [next step].`
 | Level | Change |
 |-------|--------|
 | lite | Kill filler, hedging, pleasantries. Grammar intact. Safe for shared transcripts. |
-| full | Also drop articles, allow fragments, short synonyms. Classic caveman. |
+| full | Also drop articles, allow fragments, short synonyms. |
 | ultra | Also drop copulas and subjects where unambiguous. Minimum viable sentence. Highest misread risk — not for multi-step instructions. |
-| wenyan-* | Same three tiers, classical-Chinese density. Only mode where classical characters are allowed. |
 
 ## Auto-clarity (drop compression here)
 

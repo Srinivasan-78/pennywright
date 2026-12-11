@@ -1,9 +1,4 @@
----
-name: miser-read
-description: Retrieval discipline for code — search before reading, read ranges not whole files, cap every command's output, and build a repo map so the agent stops opening wrong files. Use when exploring an unfamiliar codebase or when file reads dominate token usage.
----
-
-# miser-read
+# Read
 
 Reading files is the top variable input cost. Order of preference, cheapest first.
 
@@ -55,4 +50,4 @@ For any repo you will work in more than twice, write `docs/repo_map.md` — entr
 
 ## When exploration is genuinely wide
 
-More than ~4 large files to inspect: hand it to a bounded subagent instead so only the summary lands in main context — `/miser-delegate`.
+More than ~4 large files to inspect: hand it to a bounded subagent instead so only the summary lands in main context — `references/delegate.md`.

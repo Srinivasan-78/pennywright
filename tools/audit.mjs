@@ -73,9 +73,14 @@ const SKILLS = ls(p('skills')).filter((n) => fs.existsSync(p('skills', n, 'SKILL
 const AGENTS = ls(p('agents')).filter((n) => n.endsWith('.md'));
 const CMDS = ls(p('commands')).filter((n) => n.endsWith('.md'));
 const CTOML = ls(p('codex', 'agents')).filter((n) => n.endsWith('.toml'));
-const MISER = SKILLS.filter((s) => s.startsWith('miser-'));
+const PILLARS = ['penny', 'penny-build', 'penny-craft', 'penny-design', 'penny-miser'];
 
 // ------------------------------------------------------------------- 1. skills
+// Five pillars, on purpose: every extra skill is a description paid for in every
+// session. New knowledge goes in a pillar's references/, which cost nothing
+// until read.
+for (const d of SKILLS) if (!PILLARS.includes(d)) add('skill', `${d}: not a pillar — move it into a pillar's references/`);
+for (const d of PILLARS) if (!SKILLS.includes(d)) add('skill', `${d}: pillar is missing`);
 for (const d of SKILLS) {
   const f = fm(read(p('skills', d, 'SKILL.md')));
   if (!f) { add('skill', `${d}: no frontmatter`); continue; }
@@ -189,15 +194,21 @@ for (const t of CTOML) {
 for (const f of DOCS) {
   const src = read(f);
   const dir = path.dirname(f);
-  // Skill-relative reference paths resolve against the skill directory.
-  if (rel(f).startsWith('skills/')) {
-    for (const m of src.matchAll(/`((?:references|templates)\/[A-Za-z0-9_.\-]+\.md)`/g)) {
+  // Skill-relative paths resolve against the skill root, even from references/.
+  const inSkill = /^skills\/[^/]+/.exec(rel(f));
+  if (inSkill) {
+    for (const m of src.matchAll(/`((?:references|templates|scripts)\/[A-Za-z0-9_.\-]+\.(?:md|py))`/g)) {
+      if (!fs.existsSync(p(inSkill[0], m[1]))) add('ref', `${rel(f)}: missing ${m[1]}`);
+    }
+    // Sibling-skill paths resolve against the file that names them.
+    for (const m of src.matchAll(/`((?:\.\.\/)+[A-Za-z0-9_.\-/]+\.md)`/g)) {
       if (!fs.existsSync(path.join(dir, m[1]))) add('ref', `${rel(f)}: missing ${m[1]}`);
     }
   }
   // Repo-root-relative paths quoted in backticks.
   for (const m of src.matchAll(/`((?:skills|agents|commands|codex|scripts|hooks|reference|tools)\/[A-Za-z0-9_.\-/]*\.(?:md|mjs|sh|py|json|toml|sample))`/g)) {
-    if (!fs.existsSync(p(m[1]))) add('ref', `${rel(f)}: missing path ${m[1]}`);
+    const local = inSkill && fs.existsSync(p(inSkill[0], m[1]));
+    if (!local && !fs.existsSync(p(m[1]))) add('ref', `${rel(f)}: missing path ${m[1]}`);
   }
   // Markdown links to local files.
   for (const m of src.matchAll(/\]\((?!https?:|#|mailto:)([^)]+)\)/g)) {
@@ -212,7 +223,7 @@ for (const f of DOCS) {
     if (!codexNames.has(m[1])) add('nameref', `${rel(f)}: unknown codex agent \`${m[1]}\``);
   }
   // Slash references must be a real command or skill.
-  for (const m of src.matchAll(/`\/(penny[a-z-]*|miser-[a-z]+|ponytail(?:-[a-z]+)?|antislop(?:-[a-z]+)?)`/g)) {
+  for (const m of src.matchAll(/`\/(penny[a-z-]*)[` ]/g)) {
     if (!CMDS.includes(`${m[1]}.md`) && !SKILLS.includes(m[1])) {
       add('nameref', `${rel(f)}: /${m[1]} is neither a command nor a skill`);
     }
@@ -249,7 +260,7 @@ for (const f of DOCS) {
     }
     return out;
   };
-  const policy = rows(read(p('skills', 'penny-kit', 'references', 'model-policy.md')));
+  const policy = rows(read(p('skills', 'penny', 'references', 'model-policy.md')));
   const readme = rows(read(p('README.md')));
 
   for (const tier of ['orchestrator', 'judgment', 'craft', 'hands']) {
@@ -294,31 +305,33 @@ for (const f of DOCS) {
   for (const n of agentNames) {
     if (!haystack.includes(n)) add('orphan', `agent "${n}" is never referenced by any skill or command`);
   }
-  // Every miser skill must appear in its own index and in the README.
-  const help = read(p('skills', 'miser-help', 'SKILL.md'));
-  const readme = read(p('README.md'));
-  for (const m of MISER) {
-    if (m !== 'miser-help' && !help.includes(m)) add('index', `miser-help does not list ${m}`);
-    if (!readme.includes(m)) add('index', `README does not list ${m}`);
+  // Every reference must be reachable: a file nothing names is never read.
+  for (const d of SKILLS) {
+    const files = walk(p('skills', d)).filter((f) => f.endsWith('.md'));
+    for (const r of ls(p('skills', d, 'references'))) {
+      const named = files.some((f) => path.basename(f) !== r && read(f).includes(`references/${r}`));
+      if (!named) add('orphan', `skills/${d}/references/${r} is never referenced inside its skill`);
+    }
   }
+  const readme = read(p('README.md'));
+  for (const d of SKILLS) if (!readme.includes(`\`${d}\``)) add('index', `README does not list ${d}`);
   // Every command must appear in the kit's help index.
-  const kit = read(p('skills', 'penny-kit', 'SKILL.md'));
+  const kit = read(p('skills', 'penny', 'references', 'kit.md'));
   for (const c of CMDS) {
     const n = c.replace(/\.md$/, '');
-    if (!kit.includes(`/${n}`)) add('index', `penny-kit help does not list /${n}`);
+    if (!kit.includes(`/${n}`)) add('index', `kit.md help does not list /${n}`);
   }
 }
 
 // ------------------------------------------------------- 9. documented counts
 {
-  const kit = read(p('skills', 'penny-kit', 'SKILL.md'));
-  const doc = read(p('skills', 'penny-kit', 'references', 'doctor-checks.md'));
+  const kit = read(p('skills', 'penny', 'references', 'kit.md'));
+  const doc = read(p('skills', 'penny', 'references', 'doctor-checks.md'));
   const row = (id) => doc.match(new RegExp(`\\| ${id} \\|.*`))?.[0] || '';
-  if (!new RegExp(`${SKILLS.length} skills`).test(kit)) add('count', `penny-kit/SKILL.md does not state "${SKILLS.length} skills"`);
+  if (!new RegExp(`${SKILLS.length} skills`).test(kit)) add('count', `kit.md does not state "${SKILLS.length} skills"`);
   if (!new RegExp(`\\b${SKILLS.length}\\b`).test(row('B11'))) add('count', `doctor-checks B11 != ${SKILLS.length} skills`);
   if (!new RegExp(`\\b${AGENTS.length}\\b`).test(row('B10'))) add('count', `doctor-checks B10 != ${AGENTS.length} agents`);
   if (!new RegExp(`\\b${CTOML.length}\\b`).test(row('C6'))) add('count', `doctor-checks C6 != ${CTOML.length} codex agents`);
-  if (!new RegExp(`\\b${MISER.length}\\b`).test(row('C8'))) add('count', `doctor-checks C8 != ${MISER.length} miser skills`);
 }
 
 // ----------------------------------------------------- 10. manifests and data
@@ -356,9 +369,9 @@ const STALE = [
   [/\/kit-(setup|doctor|help)\b/, 'pre-rename command name'],
   [/bin\/(penny|loop)\.mjs/, 'deleted installer'],
   [/npx (github:|tokenmiser)/, 'deleted install path'],
-  // Only the invocable form. AGENTS.md names the skill in prose on purpose, to
-  // record why it was removed so it is not re-vendored back.
-  [/\/miser-setup\b/, 'removed skill'],
+  [/\/miser-[a-z]+`/, 'skill merged into penny-miser'],
+  [/\bskills\/(miser-|penny-(kit|council|playwright))/, 'skill merged into a pillar'],
+  [/`penny-(kit|council|playwright)` skill/, 'skill merged into a pillar'],
   [/@authormark v1 -- do not remove/, 'removed watermark header'],
   [/\bAUTHORSHIP\.(json|log)\b/, 'deleted file'],
   [/\bREUSE\.toml\b/, 'deleted file'],
@@ -387,7 +400,7 @@ for (const d of SKILLS) {
 }
 
 // ---------------------------------------------------------------- report
-const head = `scanned ${ALL.length} files | skills ${SKILLS.length} (${MISER.length} miser) `
+const head = `scanned ${ALL.length} files | skills ${SKILLS.length} `
   + `| agents ${AGENTS.length} | commands ${CMDS.length} | codex ${CTOML.length}`;
 console.log(head);
 

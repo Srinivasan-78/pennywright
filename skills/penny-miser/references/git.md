@@ -1,11 +1,6 @@
----
-name: miser-git
-description: Terse commit messages and one-line code review comments — dense output for git work, in normal prose since it is read by other humans. Use for "write the commit message", "review this diff", "review my PR".
----
+# Git
 
-# miser-git
-
-Compression here is about saying it once, not about caveman grammar. Commit and review text is persisted for other people: normal prose, correct grammar, no filler.
+Compression here is about saying it once, not about clipped grammar. Commit and review text is persisted for other people: normal prose, correct grammar, no filler.
 
 ## Commit messages
 

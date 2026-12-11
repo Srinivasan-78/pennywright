@@ -134,8 +134,8 @@ material.** Keep build/test commands, repo layout, hard constraints.
 
 Do not simply delete. A right-sized AGENTS.md/CLAUDE.md measurably *saves*
 tokens by sparing the agent exploratory navigation — the win is moving the rest
-into skills, not having none. `/miser-audit` produces the ranked cut list and
-`/miser-compress` does the rewrite.
+into skills, not having none. `/penny-miser audit` produces the ranked cut list and
+`/penny-miser compress` does the rewrite.
 
 ---
 
@@ -163,15 +163,18 @@ Each approval prompt costs a turn. Add the read-only commands this kit runs to
 {
   "permissions": {
     "allow": [
-      "Bash(rg:*)", "Bash(git status:*)", "Bash(git diff:*)",
-      "Bash(git log:*)", "Bash(ls:*)", "Bash(wc:*)"
+      "Bash(git status)", "Bash(git diff --stat)", "Bash(npm test)"
     ]
   }
 }
 ```
 
-Propose only commands the user actually runs — read the transcript or ask. Never
-add a write or network command to an allowlist on the user's behalf.
+Propose exact commands the user actually runs — ask, or use what this session has
+shown. Never add a write or network command on the user's behalf.
+
+**No `:*` wildcards on commands that can launch or write something else.** They
+look read-only and are not: `rg --pre <program>` runs a program per file, and
+`git diff --output=<file>` writes one. A wildcard approves those unseen.
 
 ---
 
@@ -197,5 +200,5 @@ node "$AGENT_KIT/scripts/miser-bench.mjs" baseline diff pre post
 ```
 
 Compare **per-turn** numbers, never totals — a bigger task legitimately costs
-more. If per-turn did not move, say so plainly and work through `/miser-audit`
+more. If per-turn did not move, say so plainly and work through `/penny-miser audit`
 rather than claiming a win.

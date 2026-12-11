@@ -168,4 +168,4 @@ effect:
 4. **Then** route models.
 
 A Haiku agent carrying 150k tokens of context costs more than a Sonnet agent
-carrying 8k. Fix the context first; `/miser-audit` ranks the sinks.
+carrying 8k. Fix the context first; `/penny-miser audit` ranks the sinks.

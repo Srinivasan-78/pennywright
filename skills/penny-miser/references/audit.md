@@ -1,9 +1,4 @@
----
-name: miser-audit
-description: Find what silently eats context every session — oversized CLAUDE.md, skill/plugin listings, MCP schemas, memory, settings, stale sessions — and produce a ranked prune list with token estimates. Use for "what's eating my context", "audit token usage", "why is my context so big".
----
-
-# miser-audit
+# Audit
 
 Diagnose before changing anything. Read-only; propose, do not apply.
 
@@ -22,8 +17,8 @@ node "$AGENT_KIT/scripts/miser-bench.mjs" session latest
 ```
 Read three numbers:
 - **eff input/turn** — context size per request. The dominant term; everything below is about shrinking it.
-- **cache read share** — under ~80% means cache misses (gaps > TTL, or an edited prefix). See `/miser-session`.
-- **thinking share of output** — over ~35% on routine work means the effort level is too high. See `/miser-model`.
+- **cache read share** — under ~80% means cache misses (gaps > TTL, or an edited prefix). See `references/session.md`.
+- **thinking share of output** — over ~35% on routine work means the effort level is too high. See `references/model.md`.
 
 ## 3. Rank the sinks
 
@@ -31,14 +26,14 @@ Score each candidate `tokens x sessions_hit` and sort:
 
 | Sink | Check | Typical fix |
 |------|-------|-------------|
-| CLAUDE.md / AGENTS.md | `wc -l` > 200 | `/miser-compress`, move workflows to skills — right-size, do not delete: a study found a present AGENTS.md cut median runtime ~29% and output tokens ~17% by sparing the agent exploratory navigation |
+| CLAUDE.md / AGENTS.md | `wc -l` > 200 | `references/compress.md`, move workflows to skills — right-size, do not delete: a study found a present AGENTS.md cut median runtime ~29% and output tokens ~17% by sparing the agent exploratory navigation |
 | memory index | MEMORY.md line count | prune stale, one line each |
 | skill listing | N skills x ~100 tokens | uninstall unused plugins/skills |
-| MCP servers | `/context` MCP row | disable, or use CLI (`/miser-tools`) |
-| tool results | biggest Bash outputs in the log | filter hook (`/miser-hooks`) |
-| file reads | Read calls in `session latest` | grep + line ranges (`/miser-read`) |
-| history | long single session | `/clear` + handoff (`/miser-session`) |
-| subagents | `/usage` attribution | bounded contracts (`/miser-delegate`) |
+| MCP servers | `/context` MCP row | disable, or use CLI (`references/tools.md`) |
+| tool results | biggest Bash outputs in the log | filter hook (`references/hooks.md`) |
+| file reads | Read calls in `session latest` | grep + line ranges (`references/read.md`) |
+| history | long single session | `/clear` + handoff (`references/session.md`) |
+| subagents | `/usage` attribution | bounded contracts (`references/delegate.md`) |
 
 Find the fattest tool results directly:
 

@@ -24,6 +24,8 @@ then act. Do not write a paragraph justifying it.
 |------|--------------------|-----|
 | REFINE | An idea, not a request. No acceptance criteria are recoverable | Sharpen it first — see below |
 | BUILD | A clear change: a feature, a bug with a repro, a refactor with a goal | Run the build loop |
+| DESIGN | Something people look at or read | Use the `penny-design` skill |
+| CRAFT | Existing code to review, simplify or debug | Use the `penny-craft` skill |
 | DECIDE | A choice with real trade-offs, two or more defensible options | Convene the council |
 | FIND | A question of fact about the code | Delegate to `scout_agent` |
 | DO | Small, clear, mechanical — a rename, a one-line fix, a config change | Just do it, no ceremony |
@@ -137,7 +139,7 @@ seriously:
    `.council/NN-role.md` — **its own file, never a shared one**. Five agents
    writing one file in parallel corrupts it. Cap each at 250 words. Every
    member and referee brief must give the absolute path of
-   `$AGENT_KIT/skills/penny-council/references/council-protocol.md` and the
+   `$AGENT_KIT/skills/penny/references/council-protocol.md` and the
    round it is running — the agents take their contract from that file, and
    without the path they run with none.
 3. Wait for all five. Build a digest of ~40 lines — one sentence per member plus

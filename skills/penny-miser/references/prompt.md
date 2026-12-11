@@ -1,9 +1,4 @@
----
-name: miser-prompt
-description: Shape requests so the agent does less work for the same result — specific targets, explicit output caps, verification criteria, and batched asks. Use for "how do I prompt to save tokens", "my requests trigger huge scans".
----
-
-# miser-prompt
+# Prompt
 
 The prompt sets how much the agent reads and writes. Cheapest change in the whole toolkit — it costs nothing to apply.
 
@@ -47,4 +42,4 @@ Escape as soon as the direction is wrong. A wrong path that runs for ten turns c
 
 ## Reusable prompt stubs
 
-If you type the same instructions repeatedly, they belong in a skill or `CLAUDE.md`, not in every message — see `/miser-audit` for which of the two is cheaper for how often it fires.
+If you type the same instructions repeatedly, they belong in a skill or `CLAUDE.md`, not in every message — see `references/audit.md` for which of the two is cheaper for how often it fires.

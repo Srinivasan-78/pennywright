@@ -1,9 +1,4 @@
----
-name: miser-compress
-description: Rewrite a memory or context file (CLAUDE.md, AGENTS.md, notes, prompt templates) into a dense form that costs fewer input tokens every session, keeping all technical substance. Use for "compress my CLAUDE.md", "shrink this context file".
----
-
-# miser-compress
+# Compress
 
 Compress `$FILE` in place. It is read every session — each token removed is saved on every turn of every future session.
 

@@ -25,7 +25,7 @@ These make the kit look installed while doing nothing. Check them first.
 | A1 | `CLAUDE_CODE_EFFORT_LEVEL` | set to anything other than `auto`/`unset` | Overrides every agent's own `effort:`. Four tiers collapse into one and every Haiku agent bills at the forced level. |
 | A2 | `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` | `=1` | Same, for models. Every agent's `model:` is ignored. |
 | A3 | Filter hook wiring | file exists but no `PreToolUse` entry references it, **or** an entry references a path that does not exist | Either way the filter is inert and nothing tells you. |
-| A4 | `$AGENT_KIT` / `$MISER` | both unset, `~/.claude/pennywright` absent, and no `scripts/` directory two levels above the skill's own `references/` | Every script path in every skill breaks. |
+| A4 | `$AGENT_KIT` / `$MISER` | both unset, `~/.claude/pennywright` absent, and no `scripts/` directory two levels above this skill's directory | Every script path in every skill breaks. |
 | A5 | Half-pinned agents | any agent file with `model:` and no `effort:` (Claude), or `model` without `model_reasoning_effort` (Codex) | The unset half resolves from a lower-priority source — usually the parent's expensive value. |
 | A6 | Duplicate skills | the same skill `name` in two of `~/.claude/skills`, `.claude/skills`, `~/.agents/skills` | Both are advertised every session; you pay twice for one skill. |
 
@@ -53,7 +53,7 @@ setting the user cannot fix.
 | B8 | `CLAUDE_CODE_GOAL_CHECKIN_MINUTES` | `0` |
 | B9 | `MAX_THINKING_TOKENS` | **absent.** If present, warn: it is ignored on adaptive-reasoning models, so it reads as a cap while doing nothing. Offer removal. |
 | B10 | Agents present | 14 in `agents/`, each with `model:` and a `tools:` allowlist |
-| B11 | Skills present | 31 (`penny`, `penny-build`, `penny-council`, `penny-kit`, `penny-playwright`, 14 `miser-*`, 6 `ponytail*`, 6 `antislop*`) |
+| B11 | Skills present | 5 (`penny`, `penny-build`, `penny-design`, `penny-craft`, `penny-miser`) |
 | B12 | Hook selftest | `python3 ~/.claude/hooks/filter-tool-output.py --selftest` exits 0 |
 
 B1 and B2 are *defaults for new sessions*. Report them as configured defaults,
@@ -73,7 +73,7 @@ overridden them on purpose.
 | C5 | `[agents] default_subagent_model` + `default_subagent_reasoning_effort` | both set |
 | C6 | `~/.codex/agents/*.toml` | 14 files, each with `name`, `description`, `developer_instructions`, `model`, `model_reasoning_effort` |
 | C7 | `AGENTS.md` | present, and under `project_doc_max_bytes` |
-| C8 | `~/.agents/skills/miser-*` | 14 directories |
+| C8 | `~/.agents/skills/` | 3 shared pillars: `penny-design`, `penny-craft`, `penny-miser`. Warn on leftover `miser-*` directories: those are the retired single-purpose skills, and each still costs a listing every session |
 
 C7 is worth measuring, not eyeballing: `wc -c AGENTS.md` against the configured
 `project_doc_max_bytes`. Over the limit it is silently truncated mid-file, and
@@ -93,10 +93,10 @@ bash "$AGENT_KIT/scripts/context-report.sh"
 
 | Number | Target | If it is off |
 |--------|--------|--------------|
-| cache read share | > 90%; under ~80% is a problem | Something mutates the prompt prefix mid-session — an edited CLAUDE.md, a toggled MCP server, a mid-session model switch. Model routing is irrelevant until this is fixed. `/miser-session`. |
-| eff input / turn | trending down after setup | The dominant term. `/miser-audit` ranks the sinks. |
-| thinking share of output | < ~35% on routine work | Effort too high for what you mostly do. `/miser-model`. |
-| always-on tokens | < ~2k | Skill listing, MCP schemas, CLAUDE.md. `/miser-audit`. |
+| cache read share | > 90%; under ~80% is a problem | Something mutates the prompt prefix mid-session — an edited CLAUDE.md, a toggled MCP server, a mid-session model switch. Model routing is irrelevant until this is fixed. `/penny-miser session`. |
+| eff input / turn | trending down after setup | The dominant term. `/penny-miser audit` ranks the sinks. |
+| thinking share of output | < ~35% on routine work | Effort too high for what you mostly do. `/penny-miser model`. |
+| always-on tokens | < ~2k | Skill listing, MCP schemas, CLAUDE.md. `/penny-miser audit`. |
 
 No session logs yet → report `skip` for section D and say there is nothing to
 measure, rather than reporting zeros as if they were healthy.
@@ -122,7 +122,7 @@ A silent killers
   fail  filter hook                  ~/.claude/hooks/filter-tool-output.py missing, settings.json references it
   ok    $AGENT_KIT                   ~/.claude/pennywright
   ok    agent pinning                14/14 fully pinned
-  warn  duplicate skills             miser-read in both ~/.claude/skills and ~/.agents/skills
+  warn  duplicate skills             penny-miser in both ~/.claude/skills and ~/.agents/skills
 
 B claude config
   ok    orchestrator                 opus / xhigh (default for new sessions)

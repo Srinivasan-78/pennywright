@@ -1,72 +1,22 @@
----
-name: penny-playwright
-description: >-
-  Set up and use Playwright for web automation, testing, and scraping. Includes
-  installation, configuration, and practical examples. Use for "set up playwright",
-  "playwright examples", "web automation", "browser testing", "playwright help",
-  "install playwright".
----
+# Browser tests with Playwright
 
-# penny-playwright
+For end-to-end tests, UI checks and browser automation. Pulling data from a site
+is fine where its terms allow it. Do not use it to get around logins, captchas or
+rate limits.
 
-Browser automation, end-to-end testing, and web scraping with Playwright. This skill
-handles setup, verification, and provides working examples for common use cases.
-
-| Request | Section |
-|---------|---------|
-| "set up playwright", "install playwright" | §1 Setup |
-| "playwright examples", "show me how to use it" | §2 Examples |
-| "verify playwright", "playwright doctor" | §3 Verify |
-
----
+Check current Playwright docs before relying on an option not shown here.
 
 ## 1. Setup
 
-### Install via npm
-
 ```bash
 npm install -D @playwright/test
-```
-
-### Install browsers
-
-```bash
-npx playwright install
-# or specific browsers:
-npx playwright install chromium firefox webkit
-```
-
-### Verify installation
-
-```bash
-npx playwright --version
+npx playwright install chromium     # add firefox webkit when you need them
 npx playwright test --version
 ```
 
-### In Claude Code settings
+Minimal `playwright.config.ts`:
 
-Allow the Playwright commands in your project's `.claude/settings.json`:
-
-```json
-{
-  "permissions": {
-    "allow": [
-      "Bash(npx playwright:*)",
-      "Bash(npm run test:playwright:*)"
-    ]
-  }
-}
-```
-
-Headless mode and timeouts are set in `playwright.config.ts` (`use.headless`,
-`timeout`), not through environment variables — the test runner reads none for
-them.
-
-### Create a config file
-
-Create `playwright.config.ts` in your project root:
-
-```typescript
+```ts
 import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
@@ -74,17 +24,14 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
-  reporter: 'html',
   use: {
     baseURL: 'http://localhost:3000',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
   },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
-    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
+    { name: 'mobile', use: { ...devices['Pixel 7'] } },
   ],
   webServer: {
     command: 'npm run dev',
@@ -94,120 +41,93 @@ export default defineConfig({
 });
 ```
 
----
+Headless mode and timeouts are config values. The runner reads no environment
+variable for them.
 
-## 2. Examples
+## 2. Writing tests
 
-See `examples/` directory for working code:
+Find elements the way a person does. These survive redesigns, and double as an
+accessibility check:
 
-- **01-basic-navigation.spec.ts** — navigate, click, type, assert
-- **02-form-submission.spec.ts** — login, form filling, validation
-- **03-web-scraping.spec.ts** — extract data from pages
-- **04-api-intercept.spec.ts** — intercept network requests
-- **05-mobile-testing.spec.ts** — test on mobile viewports
-- **06-visual-regression.spec.ts** — screenshot comparisons
-- **07-performance.spec.ts** — measure page load metrics
+```ts
+page.getByRole('button', { name: 'Send invoice' })
+page.getByLabel('Email')
+page.getByText('Payment received')
+page.getByTestId('chart')          // last resort
+```
 
-Run examples. Copy them into your `testDir` first — the runner only picks up
-`*.spec.ts` / `*.test.ts` files under it:
+Assert with `await expect(locator)…`, which retries until true. Never
+`waitForTimeout`: it is both slow and flaky.
+
+```ts
+test('rejects an expired card', async ({ page }) => {
+  await page.goto('/checkout');
+  await page.getByLabel('Card number').fill('4000000000000069');
+  await page.getByRole('button', { name: 'Pay' }).click();
+  await expect(page.getByRole('alert')).toContainText('expired');
+});
+```
+
+- Each test builds its own data and runs in any order.
+- Sign in once in a setup project and reuse `storageState`. Keep that file out of
+  git: it is a live session.
+- Mock what you do not own (`page.route`). Use the real thing for what you do.
+- Few and important: the paths that lose money or users when broken.
+
+## 3. Looking at a page
+
+For design work, where seeing is the point:
+
+```ts
+for (const width of [360, 768, 1280]) {
+  await page.setViewportSize({ width, height: 900 });
+  await page.screenshot({ path: `shots/${width}.png`, fullPage: true });
+}
+```
+
+Sideways scroll, as an assertion:
+
+```ts
+expect(await page.evaluate(() =>
+  document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+```
+
+Use `page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })` to check
+themes and motion.
+
+## 4. Running and debugging
+
+| Need | Command |
+|------|---------|
+| one file | `npx playwright test e2e/login.spec.ts` |
+| by name | `npx playwright test -g "expired card"` |
+| step through | `npx playwright test --debug` |
+| interactive | `npx playwright test --ui` |
+| inspect a failure | `npx playwright show-trace <trace.zip>` |
+| record a draft | `npx playwright codegen http://localhost:3000` |
+| accept new screenshots | `npx playwright test -u`, after looking at them |
+
+**Flaky?** Run `--repeat-each=20`. Usual causes, in order: a fixed wait, data shared
+between tests, an animation, a selector matching two things, a request not awaited.
+Retries hide flakiness; they do not fix it.
+
+## 5. Examples
+
+In `examples/`. They target `example.com` to show patterns, so change the URLs and
+selectors before expecting them to pass.
+
+| File | Shows |
+|------|-------|
+| `01-basic-navigation.spec.ts` | visit, click, type, assert |
+| `02-form-submission.spec.ts` | login, validation, uploads, multi-step |
+| `03-web-scraping.spec.ts` | extracting lists, tables, pages |
+| `04-api-intercept.spec.ts` | mocking and watching requests |
+| `05-mobile-testing.spec.ts` | viewports, touch |
+| `06-visual-regression.spec.ts` | screenshot comparison |
+| `07-performance.spec.ts` | load timing, web vitals |
 
 ```bash
-cp "$AGENT_KIT"/skills/penny-playwright/examples/*.spec.ts e2e/
-npx playwright test --grep @example
-npx playwright test 01-basic-navigation
+cp "$AGENT_KIT"/skills/penny-build/examples/*.spec.ts e2e/
 ```
 
-View test results:
-
-```bash
-npx playwright show-report
-```
-
----
-
-## 3. Verify
-
-Check installation and browser compatibility:
-
-```bash
-npx playwright test --version
-npx playwright test --list  # lists all tests
-npx playwright codegen http://example.com  # record user interactions
-```
-
-Run a quick smoke test:
-
-```bash
-npx playwright test --grep @smoke
-```
-
----
-
-## Common tasks
-
-### Record a test
-
-```bash
-npx playwright codegen http://example.com
-```
-
-Playwright opens a browser and records your interactions, generating test code.
-
-### Debug a test
-
-```bash
-npx playwright test --debug
-```
-
-Opens the inspector to step through tests line by line.
-
-### Run headful (see the browser)
-
-```bash
-npx playwright test --headed
-```
-
-### Run specific test
-
-```bash
-npx playwright test 01-basic
-npx playwright test --grep "button click"
-```
-
-### Update snapshots
-
-```bash
-npx playwright test --update-snapshots
-```
-
-### Generate test report
-
-```bash
-npx playwright test
-npx playwright show-report
-```
-
----
-
-## Quick start for Claude Code
-
-When working with Claude Code, ask the agent to:
-
-1. **Write a test** — "write a Playwright test for the login flow"
-2. **Fix flakiness** — "this test flakes on the button click step"
-3. **Add assertions** — "verify the page shows success message"
-4. **Create fixtures** — "reusable test data and setup"
-
-Example prompt:
-
-```
-Write a Playwright test for:
-- Navigate to /checkout
-- Fill the form with valid payment details
-- Submit the form
-- Assert redirect to order confirmation page
-
-Use page.fill(), page.click(), expect(page).toHaveURL()
-```
-
-The agent will generate test code that integrates with your project.
+The runner only finds specs inside `testDir`, so copy them first.

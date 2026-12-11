@@ -230,4 +230,4 @@ Member agents run on the Craft and Hands tiers with `omitClaudeMd` — a mandate
 takes everything it needs from its brief, and loading project memory into five
 agents pays for the same tokens five times. The Architect, Skeptic, and Referee
 run a tier up because their job is to find what is wrong, which is the one thing
-a cheap tier does badly. See `penny-kit/references/model-policy.md`.
+a cheap tier does badly. See `references/model-policy.md`.

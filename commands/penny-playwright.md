@@ -1,21 +1,11 @@
 ---
-description: Set up and use Playwright for browser automation, testing, and scraping
-argument-hint: "[setup|examples|verify|help]"
+description: "Browser tests and automation with Playwright: setup, patterns, examples"
+argument-hint: "[setup|examples|verify|question]"
 ---
 
-Invoke the `penny-playwright` skill on this:
+Invoke the `penny-build` skill for browser work only. Do not start its loop.
 
 $ARGUMENTS
 
-If they ask about:
-- **Setup** ("install playwright", "set up playwright") → run §1 Setup
-- **Examples** ("show me examples", "how do I use it") → run §2 Examples
-- **Verification** ("check my setup", "verify playwright") → run §3 Verify
-- **Help**, or nothing → list the three sections above
-
-Print the section that matches, then stop.
-
-Include links to:
-- Playwright docs: https://playwright.dev
-- Local examples: `skills/penny-playwright/examples/`
-- Setup guide: `skills/penny-playwright/PLUGIN_SETUP.md`
+Follow `skills/penny-build/references/playwright.md`. Working specs are in
+`skills/penny-build/examples/`. Answer from the section that matches, then stop.

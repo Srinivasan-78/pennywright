@@ -1,9 +1,4 @@
----
-name: miser-bench
-description: Measure token usage from session logs and A/B test whether a change actually saved tokens — per-session totals, cache-hit share, thinking share, and baseline diffs. Use for "how many tokens did that use", "did the setup help", "benchmark token savings".
----
-
-# miser-bench
+# Bench
 
 Nothing in this toolkit is real until it shows up here.
 
@@ -26,16 +21,16 @@ No `AGENT_KIT` set? Export it first — `/penny-doctor` reports it when it is mi
 Usage records are deduplicated by request id — Claude Code writes several log lines per assistant response, and counting them all inflates a session by 2-3x. `session <id>` prints how many were skipped.
 In session: `/usage` (attribution to skills, subagents, plugins, MCP; behavior flags), `/context` (live breakdown), `/insights` (habits report), `/cost` (prompt-cache hit ratio, misses, re-cached tokens, warm/cold, and the likely cause of the last miss — Claude Code 2.1.251+ / 2.1.260+).
 
-For a live per-turn readout without leaving the session, a statusline script can read `current_usage` (cache read vs creation this turn) and `prompt_cache` (session hit ratio); `ccusage --statusline`, `ccstatusline`, and `claude-hud` package this.
+For a live per-turn readout without leaving the session, a statusline script can read `current_usage` (cache read vs creation this turn) and `prompt_cache` (session hit ratio).
 
 ## The four numbers
 
 | Number | Meaning | Target |
 |--------|---------|--------|
 | eff input/turn | context size per request; input + cache read + cache write | drive down; dominates everything |
-| cache read share | fraction of input served from cache | > 90%; low means misses (`/miser-session`) |
-| output/turn | verbosity | lower after `/miser-speak` |
-| thinking share of output | reasoning spend | < ~35% on routine work (`/miser-model`) |
+| cache read share | fraction of input served from cache | > 90%; low means misses (`references/session.md`) |
+| output/turn | verbosity | lower after `references/speak.md` |
+| thinking share of output | reasoning spend | < ~35% on routine work (`references/model.md`) |
 
 Totals across sessions are not a scorecard — a big task legitimately costs more. Compare **per-turn** numbers, or the same task run twice.
 

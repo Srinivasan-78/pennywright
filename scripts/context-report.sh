@@ -37,7 +37,7 @@ for f in "$CLAUDE_HOME/CLAUDE.md" "$CLAUDE_HOME/claude.md" "$PWD/CLAUDE.md" "$PW
   SEEN="$SEEN $real"
   t=$(est "$f"); lines=$(wc -l < "$f")
   note="${lines} lines"
-  [ "$lines" -gt 200 ] && note="$note — OVER the 200-line guideline; run /miser-compress"
+  [ "$lines" -gt 200 ] && note="$note — OVER the 200-line guideline; compress it"
   add "$t" "$(tilde "$f")" "$note"
 done
 

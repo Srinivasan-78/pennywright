@@ -5,6 +5,10 @@ own section, set `Status` to the next phase (or a loop-back target), then report
 `PASS` or `BLOCKED` plus a 3-line summary. Keep everything verbose — full command
 output, long diffs, dead ends — inside the state file, not in your report.
 
+Some phases name a guide in a sibling skill. Its path is relative to the folder
+holding **this** file, so resolve it against your `Contract file:` path. If it is
+missing, carry on without it and note that in your section.
+
 ---
 
 ## 1. PLAN — `plan-agent`
@@ -19,7 +23,8 @@ enough to plan accurately.
   project layout and the first vertical slice.
 - For existing apps: identify every module/file the change touches and the
   conventions to follow.
-- Break the work into file-level tasks, ordered, each small enough to test.
+- Break the work into file-level tasks, ordered, each small enough to test. Cut by
+  outcome rather than layer: one thin path a user can try beats "all the tables".
 - Define **acceptance criteria** as checkable statements ("POST /orders with an
   empty cart returns 422", not "handle bad input").
 - Define the **test strategy**: which levels (unit/integration/e2e), what to
@@ -66,6 +71,8 @@ showing the right failure reason.
 loop-back iteration.
 
 **Do:**
+- Read `../../penny-craft/references/simplify.md` first. For anything with an
+  interface, also read `../../penny-design/SKILL.md` and meet its gate.
 - Work task by task from the plan. Write the minimal code to satisfy the tests.
 - Follow existing conventions; reuse existing helpers before adding new ones.
 - Run the phase's tests after each task. Keep going until all are green.
@@ -90,7 +97,8 @@ commit) — do not review from the summary. New files are untracked and missing
 from that diff: list them with `git status --porcelain` and read them. In an
 empty repo every file is untracked.
 
-**Do:** Read-only. Look for:
+**Do:** Read-only. Follow "Reviewing a diff" in
+`../../penny-craft/references/review.md`. Look for:
 - Correctness bugs: edge cases, off-by-one, error paths, concurrency, resource
   leaks, incorrect assumptions about inputs.
 - Security: injection, authz gaps, unsafe deserialization, secrets in code,

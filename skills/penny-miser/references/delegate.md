@@ -1,9 +1,4 @@
----
-name: miser-delegate
-description: Decide when a subagent actually saves tokens and write the bounded contract that makes it pay off — verbose work stays isolated, only a compressed summary returns. Use for "should I use a subagent", "delegate this", "save context on exploration".
----
-
-# miser-delegate
+# Delegate
 
 A subagent has its own context window: its file reads and tool output never enter the main conversation, only the final report does. That is the saving — and it is not automatic.
 

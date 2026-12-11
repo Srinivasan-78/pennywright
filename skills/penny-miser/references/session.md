@@ -1,9 +1,4 @@
----
-name: miser-session
-description: Session hygiene that controls per-turn cost — when to /clear vs /compact, handoff files, prompt-cache TTL and cache misses, plan mode, and scheduled-task and idle-turn discipline. Use for "context is full", "session getting expensive", "should I clear or compact".
----
-
-# miser-session
+# Session
 
 Every request re-sends the whole conversation. Per-turn cost is set by history size, and history only grows.
 
@@ -18,7 +13,7 @@ Every request re-sends the whole conversation. Per-turn cost is set by history s
 
 Custom compaction focus: `/compact Focus on the failing test and the files changed`. Or set persistent instructions in CLAUDE.md under a `# Compact instructions` heading.
 
-Re-seed after a compaction instead of letting it drop context you need: a `SessionStart` hook with `source: compact`, or a `PostCompact` hook, injects a short brief (open files, next step) once — cheaper than the model re-deriving it over the next few turns. See `/miser-hooks`.
+Re-seed after a compaction instead of letting it drop context you need: a `SessionStart` hook with `source: compact`, or a `PostCompact` hook, injects a short brief (open files, next step) once — cheaper than the model re-deriving it over the next few turns. See `references/hooks.md`.
 
 ## Handoff file
 

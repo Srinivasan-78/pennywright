@@ -1,9 +1,4 @@
----
-name: miser-tools
-description: Cut the per-session tool tax — audit MCP servers, prefer CLI over MCP, compress or defer tool schemas, and design aggregation tools that return summaries instead of raw records. Use for "MCP eating context", "too many tools", "reduce tool definitions".
----
-
-# miser-tools
+# Tools
 
 Tool schemas are charged before the user types anything. A single large MCP server costs 10-17k tokens of definitions; pathological setups exceed 55k, and schemas can occupy 40-50% of the window.
 
@@ -49,7 +44,7 @@ For servers you own:
 - Aggregate server-side: `get_sales_summary_by_region(period)` not `get_all_sales_records()`.
 - Collapse a whole API into 2-3 tools — `search`, `introspect`, `execute` — with the schema as an on-demand catalog, rather than one tool per endpoint (the GraphQL-MCP pattern).
 - Default to compact output; make verbosity opt-in (`fields=[...]`, `limit`, `since`).
-- For uniform tabular results, a compact encoding (TOON, CSV) runs ~40% fewer tokens than JSON at matched accuracy — see `/miser-api`. Not for nested or non-uniform data.
+- For uniform tabular results, a compact encoding (TOON, CSV) runs ~40% fewer tokens than JSON at matched accuracy — see `references/api.md`. Not for nested or non-uniform data.
 - Return IDs plus a summary, with a second call to fetch a specific record.
 - Paginate with a hard default cap; never return an unbounded list.
 - Error responses: one line and a code, not a stack trace.

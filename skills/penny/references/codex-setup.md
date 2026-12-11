@@ -28,8 +28,9 @@ Two things to know before writing a repo-scoped config:
   Those belong in user-level config.
 
 Skills are the one piece that is genuinely shared: `~/.agents/skills/` is read
-by Codex natively, and the `miser-*` skills are plain `SKILL.md` files with no
-Claude-specific syntax. Install them once, both runtimes see them.
+by Codex natively. The `penny-design`, `penny-craft` and `penny-miser` pillars are
+plain guidance, so they work there as they are. `penny` and `penny-build` drive
+Claude subagents; on Codex `AGENTS.md` does that job instead.
 
 ---
 
@@ -144,14 +145,14 @@ anyway — a long AGENTS.md does not fail loudly, it gets silently cut.
 
 ```bash
 mkdir -p ~/.agents/skills
-cp -r "$AGENT_KIT"/skills/miser-* ~/.agents/skills/
+cp -r "$AGENT_KIT"/skills/penny-{design,craft,miser} ~/.agents/skills/
 ```
 
 Codex follows symlinked skill directories, so a symlink works as well as a copy
 and keeps one source of truth when the user has this repo as a checkout:
 
 ```bash
-ln -s "$AGENT_KIT"/skills/miser-read ~/.agents/skills/miser-read
+ln -s "$AGENT_KIT"/skills/penny-miser ~/.agents/skills/penny-miser
 ```
 
 Prefer a symlink from a checkout the user controls, and a copy from anywhere
@@ -160,8 +161,9 @@ up, and a dangling skill directory fails quietly.
 
 Verify with Codex's own skill listing. Two skills sharing a `name` are not
 merged — both appear in selectors, which is confusing rather than broken. If
-`~/.agents/skills` already has a `miser-*` directory from a standalone
-tokenmiser install, replace it rather than adding a second copy.
+`~/.agents/skills` still has `miser-*` directories from an earlier version or a
+standalone tokenmiser install, offer to remove them: `penny-miser` covers all of
+them, and both sets would be advertised every session.
 
 ---
 

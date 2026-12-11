@@ -1,9 +1,4 @@
----
-name: miser-model
-description: Route each task to the cheapest model and reasoning effort that still gets it right, and control thinking-token spend. Use for "which model should I use", "reduce thinking tokens", "cut cost without losing quality".
----
-
-# miser-model
+# Model
 
 Running the largest model at the highest effort on everything is the single most expensive habit. Thinking tokens are billed as output.
 
@@ -41,4 +36,4 @@ Begin at the cheap tier. Escalate when the cheap model actually fails — two fa
 
 ## Do not micro-optimize
 
-Model choice is second-order to context size. A Haiku call carrying 150k tokens of context beats no budget. Fix per-turn input first (`/miser-audit`), then route.
+Model choice is second-order to context size. A Haiku call carrying 150k tokens of context beats no budget. Fix per-turn input first (`references/audit.md`), then route.
