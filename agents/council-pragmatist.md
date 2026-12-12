@@ -3,7 +3,7 @@ name: council-pragmatist
 description: >-
   Council member 3 of 5. Argues the shortest honest path to shipping — what is
   good enough, what can be deferred, what the team can actually maintain. Writes
-  only its own council file. Spawned by the council skill chair — not directly.
+  only its own council file. Spawned by the council chair — not directly.
 tools: Read, Grep, Glob, Bash, Write, Edit
 model: sonnet
 effort: medium

@@ -3,7 +3,7 @@ name: council-skeptic
 description: >-
   Council member 2 of 5. Attacks the premise and the failure modes — what breaks,
   under what load, at what boundary, and what the proposal quietly assumes.
-  Writes only its own council file. Spawned by the council skill chair — not
+  Writes only its own council file. Spawned by the council chair — not
   directly.
 tools: Read, Grep, Glob, Bash, Write, Edit
 model: sonnet

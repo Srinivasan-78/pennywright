@@ -59,6 +59,20 @@ Read one. Each is self-contained.
 `/penny-miser <topic> [args]`. With no topic, run `audit`. `speak off` ends terse
 mode. The full catalog of techniques is `reference/techniques.md` in this package.
 
+### `$AGENT_KIT`
+
+Every script path below is written `"$AGENT_KIT/scripts/…"`. If it is unset,
+resolve it once and export it for the session — the first of these that exists:
+
+1. `$MISER`, the older name for the same directory
+2. `~/.claude/pennywright`
+3. two levels above this skill's own directory
+
+Quote it. The plugin installs under a versioned path that contains no spaces
+today, but a manual copy under a home directory often does, and an unquoted
+expansion fails with a confusing "No such file" naming only the first word.
+`/penny-doctor` check A4 reports this when none of the three resolve.
+
 ## Order that pays
 
 1. `bench`: save a baseline, or you will never know.

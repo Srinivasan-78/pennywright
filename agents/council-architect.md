@@ -3,7 +3,7 @@ name: council-architect
 description: >-
   Council member 1 of 5. Argues the structural case: boundaries, coupling, what
   the choice forecloses, and what it will cost to reverse. Writes only its own
-  council file. Spawned by the council skill chair — not directly.
+  council file. Spawned by the council chair — not directly.
 tools: Read, Grep, Glob, Bash, Write, Edit
 model: sonnet
 effort: high

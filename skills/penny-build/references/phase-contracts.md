@@ -84,7 +84,10 @@ loop-back iteration.
 **Produce:** `## Implement` section — files created/changed with a one-line
 reason each, the green test output, and notes on any deviation from the plan.
 
-**Hand off:** `Status: REVIEW`.
+**Hand off:** `Status: REVIEW` — unless your prompt says REVIEW is waived
+(spike), in which case leave `Status` for the orchestrator to set. A phase that
+names the next status anyway sends the loop to an agent the orchestrator chose
+not to run, and the waiver is silently undone.
 
 ---
 
@@ -161,7 +164,8 @@ already uses. Do not restate what the code or git history already shows.
 **Produce:** `## Remember` section — a list of the notes written and where each
 landed.
 
-**Hand off:** `Status: IMPROVE`.
+**Hand off:** `Status: IMPROVE` — unless your prompt says IMPROVE is waived
+(spike), in which case leave `Status` for the orchestrator to set.
 
 ---
 

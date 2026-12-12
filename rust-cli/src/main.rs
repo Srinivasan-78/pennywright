@@ -182,8 +182,8 @@ fn build_report(
             .unwrap_or(0);
         let note = if lines > 200 {
             // Same wording as scripts/context-report.sh: the two are compared
-            // line by line in CI. `/miser-compress` was a pre-pillar command
-            // name and no longer exists.
+            // line by line in CI. This used to name a pre-pillar command that
+            // no longer exists, so it told the user to run nothing.
             format!("{lines} lines — OVER the 200-line guideline; compress it")
         } else {
             format!("{lines} lines")

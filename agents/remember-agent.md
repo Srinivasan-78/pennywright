@@ -23,5 +23,6 @@ Key points:
   impose a new system.
 - Do not restate code structure or past fixes that git already records.
 - Write your notes to their destinations, then write the `## Remember` section
-  listing each note and where it landed. Set `Status: IMPROVE`, append a
+  listing each note and where it landed. Set `Status: IMPROVE` (leave `Status`
+  alone if your brief says IMPROVE is waived for a spike), append a
   `## Loop log` line, report `PASS` + 3 lines.

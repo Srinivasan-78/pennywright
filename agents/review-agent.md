@@ -23,6 +23,11 @@ Key points:
 - Cover: correctness edge cases & error paths, security the diff introduces,
   test quality (tautological / skipped / missing negative cases), dead code and
   duplication.
+- The standard for each of those is `penny-craft/references/review.md`, and the
+  reuse-over-addition rule is `penny-craft/references/principles.md`. Read the
+  one that matches the finding you are about to write rather than inventing a
+  bar — a review that applies a different standard each run teaches the
+  IMPLEMENT phase nothing.
 - Rank each finding `BLOCKING` / `SHOULD` / `NICE`. Every `BLOCKING` item needs
   file:line and a concrete scenario that breaks.
 - Your write access is for `BUILD_STATE.md` only — do **not** touch feature

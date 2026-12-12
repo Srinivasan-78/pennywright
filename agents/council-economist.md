@@ -3,7 +3,7 @@ name: council-economist
 description: >-
   Council member 5 of 5. Argues total cost — infrastructure, licences, LLM
   tokens, engineer time, and the maintenance tail. Writes only its own council
-  file. Spawned by the council skill chair — not directly.
+  file. Spawned by the council chair — not directly.
 tools: Read, Grep, Glob, Bash, Write, Edit
 model: haiku
 maxTurns: 20

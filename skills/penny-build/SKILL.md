@@ -21,7 +21,7 @@ files, the loop has broken down — re-delegate instead.
 
 The orchestrator runs on Opus at `xhigh` effort; every phase agent runs on
 Sonnet or Haiku with a pinned effort and a turn cap. The tiers and the reasons
-are in `penny/references/model-policy.md` — read that before overriding a
+are in `../penny/references/model-policy.md` — read that before overriding a
 model anywhere.
 
 Phases, in order:

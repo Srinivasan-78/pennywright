@@ -35,7 +35,7 @@ is FIND.
 
 | Lane | What it looks like | Route to |
 |------|--------------------|----------|
-| **REFINE** | An idea, not a request. No acceptance criteria are recoverable from it. "An app that…", "something that would…", "wouldn't it be cool if" | §2, then re-classify |
+| **REFINE** | An idea, not a request. No acceptance criteria are recoverable from it. "An app that…", "something that would…", "wouldn't it be cool if" | Step 2, then re-classify |
 | **BUILD** | A clear change to make. A feature, a bug with a repro, a refactor with a goal | `/penny-build` |
 | **DESIGN** | Something people look at or read. A page, screen, component, restyle, accessibility fix, or copy | `penny-design` skill |
 | **CRAFT** | Existing code to judge or improve. Review, audit, simplify, debug with no feature attached | `penny-craft` skill |

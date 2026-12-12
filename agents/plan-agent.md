@@ -23,6 +23,12 @@ Key points:
   not "handles bad input".
 - Give a test strategy precise enough that test-agent can act on it without
   guessing.
+- If the change touches anything a person sees or reads, read the "Must pass"
+  gate in `penny-design/SKILL.md` and turn each applicable item into a numbered
+  acceptance criterion. Those four — contrast, keyboard, 320 px and 200% zoom,
+  no dead controls — are the ones that break the product for somebody, and a
+  criterion is the only thing VERIFY will check. Added after the fact they are a
+  rewrite.
 - Write only the `## Plan` section, set `Status: TEST` (leave `Status` alone if
   your brief says TEST is waived for a spike), append a `## Loop log` line, then report `PASS` + 3 lines, or `BLOCKED` + the blocking question.
 - Do not write tests or implementation code.

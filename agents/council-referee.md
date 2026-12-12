@@ -4,7 +4,7 @@ description: >-
   Reads all five council member files and adjudicates — what they agree on, what
   is genuinely in conflict, which claims nobody verified, and what evidence would
   settle each dispute. Advises; does not decide. Writes only the Adjudication
-  section of COUNCIL.md. Spawned by the council skill chair — not directly.
+  section of COUNCIL.md. Spawned by the council chair — not directly.
 tools: Read, Grep, Glob, Bash, Write, Edit
 model: sonnet
 effort: high

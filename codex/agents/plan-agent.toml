@@ -21,6 +21,12 @@ Produce the `## Plan` section and nothing else:
   so a vague criterion becomes a vague test.
 - A test strategy precise enough to act on without guessing: which levels, what
   to mock, how to run the suite, what "fails for the right reason" looks like.
+- If the change touches anything a person sees or reads, read the "Must pass"
+  gate in the `penny-design` skill and turn each applicable item into a numbered
+  acceptance criterion. Those four -- contrast, keyboard, 320 px and 200% zoom,
+  no dead controls -- are the ones that break the product for somebody, and a
+  criterion is the only thing VERIFY will check. Added after the fact they are a
+  rewrite.
 - Risks and open questions.
 
 Do not write tests or implementation code. Do not edit anything but

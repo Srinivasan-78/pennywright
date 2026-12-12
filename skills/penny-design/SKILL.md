@@ -109,8 +109,8 @@ harm: cannot use it, misled by it, slowed by it, unimpressed by it.
 ## Contrast
 
 ```bash
-python scripts/contrast.py "#6b7280" "#ffffff"
-python scripts/contrast.py "#ffffff80" "#0f172a"    # translucent text
+python3 scripts/contrast.py "#6b7280" "#ffffff"
+python3 scripts/contrast.py "#ffffff80" "#0f172a"    # translucent text
 ```
 
 The path is relative to this skill's directory. Exits 1 below 4.5:1, so it works
