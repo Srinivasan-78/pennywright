@@ -241,6 +241,122 @@ test('every skill has frontmatter with a name and a description', () => {
   }
 });
 
+// ------------------------------------------------ context-report parity
+//
+// scripts/context-report.sh and rust-cli are two implementations of one
+// number. They drifted silently before: the shell counted ~/.claude/CLAUDE.md
+// twice on a case-insensitive filesystem, and the two reported totals 3,082
+// apart with nothing to notice it. This fixture is the only thing keeping them
+// honest, so it covers every input class either tool reads.
+
+function buildContextFixture(root) {
+  const home = path.join(root, 'home');
+  const ch = path.join(home, '.claude');          // CLAUDE_CONFIG_DIR
+  const workdir = path.join(root, 'work');        // empty: no $PWD contributions
+  const mk = (d) => fs.mkdirSync(d, { recursive: true });
+  const write = (f, s) => { mk(path.dirname(f)); fs.writeFileSync(f, s); };
+  const skill = (n) => `---\nname: ${n}\ndescription: fixture skill ${n}, long enough to look like a real routing description.\n---\n\nbody\n`;
+  const agent = (n) => `---\nname: ${n}\ndescription: fixture agent ${n}.\nmodel: haiku\n---\n\nbody\n`;
+
+  mk(workdir);
+  // An @import, written with ~ so both tools resolve it against HOME.
+  write(path.join(ch, 'CLAUDE.md'), '# fixture\n\n@~/imported.md\n\nrule\n');
+  write(path.join(home, 'imported.md'), 'imported rule\n');
+  write(path.join(ch, 'settings.json'), '{"model":"opus"}\n');
+  write(path.join(ch, '.claude.json'), JSON.stringify({ mcpServers: { alpha: { command: 'a' }, beta: { url: 'http://b' } } }));
+
+  for (const n of ['s1', 's2', 's3']) write(path.join(ch, 'skills', n, 'SKILL.md'), skill(n));
+  for (const n of ['a1', 'a2']) write(path.join(ch, 'agents', `${n}.md`), agent(n));
+  for (const n of ['c1', 'c2']) write(path.join(ch, 'commands', `${n}.md`), '---\ndescription: fixture command\n---\n\nbody\n');
+
+  // An installed plugin: its skill, agent and command all count.
+  const plug = path.join(ch, 'plugins', 'cache', 'mkt', 'plug', '1.0.0');
+  write(path.join(plug, '.claude-plugin', 'plugin.json'), '{"name":"plug"}');
+  write(path.join(plug, 'skills', 'ps', 'SKILL.md'), skill('ps'));
+  write(path.join(plug, 'agents', 'pa.md'), agent('pa'));
+  write(path.join(plug, 'commands', 'pc.md'), '---\ndescription: fixture command\n---\n\nbody\n');
+
+  // The marketplaces/ decoy: a catalogue clone of plugins that are NOT
+  // installed. Counting it is what reported 335 skills on a real machine.
+  const decoy = path.join(ch, 'plugins', 'marketplaces', 'decoy', 'plugins', 'fake');
+  write(path.join(decoy, '.claude-plugin', 'plugin.json'), '{"name":"fake"}');
+  write(path.join(decoy, 'skills', 'nope', 'SKILL.md'), skill('nope'));
+  write(path.join(decoy, 'agents', 'nope.md'), agent('nope'));
+  write(path.join(decoy, 'commands', 'nope.md'), '---\ndescription: decoy\n---\n\nbody\n');
+
+  // The tokenmiser/ mirror nested inside a pennywright install: present on
+  // disk, never loaded, and it carries its own .claude-plugin/.
+  const nested = path.join(ch, 'plugins', 'cache', 'pennywright', 'pennywright', '1.0.0', 'tokenmiser');
+  write(path.join(nested, '.claude-plugin', 'plugin.json'), '{"name":"tokenmiser"}');
+  write(path.join(nested, 'skills', 'miser-x', 'SKILL.md'), skill('miser-x'));
+  write(path.join(nested, 'agents', 'mx.md'), agent('mx'));
+
+  // Forward slashes: Git Bash and Rust both accept them, backslashes do not.
+  const fwd = (x) => x.replace(/\\/g, '/');
+  return {
+    env: { HOME: fwd(home), USERPROFILE: fwd(home), CLAUDE_CONFIG_DIR: fwd(ch) },
+    cwd: workdir,
+    expect: { skills: 4, agents: 3, commands: 3, mcpServers: 2 },
+  };
+}
+
+const countFrom = (rows, suffix) => {
+  const row = rows.find((r) => r.source.trim().endsWith(suffix));
+  return row ? Number(row.source.trim().split(/\s+/)[0]) : null;
+};
+
+const ctxFixture = buildContextFixture(fs.mkdtempSync(path.join(os.tmpdir(), 'ctx-fixture-')));
+let shellReport = null;
+
+test('context-report.sh counts each source exactly once', () => {
+  const r = spawnSync('bash', [path.join(ROOT, 'scripts', 'context-report.sh'), '--json'], {
+    encoding: 'utf8', cwd: ctxFixture.cwd, env: { ...process.env, ...ctxFixture.env },
+  });
+  assert.equal(r.status, 0, `exit ${r.status}: ${r.stderr}`);
+  shellReport = JSON.parse(r.stdout);
+  const { rows } = shellReport;
+  const e = ctxFixture.expect;
+  assert.equal(countFrom(rows, 'skills advertised'), e.skills, 'plugin skill counts, marketplaces and nested tokenmiser do not');
+  assert.equal(countFrom(rows, 'subagent definitions'), e.agents, 'plugin agent counts, decoys do not');
+  assert.equal(countFrom(rows, 'slash commands'), e.commands, 'plugin command counts, decoys do not');
+  assert.equal(shellReport.mcpServers, e.mcpServers);
+  // One row per memory file, and CLAUDE.md is not counted twice.
+  assert.equal(rows.filter((x) => /CLAUDE\.md$/i.test(x.source.trim())).length, 1);
+  assert.ok(rows.some((x) => x.source.includes('import:')), 'the @import is counted');
+  assert.ok(shellReport.estimatedAlwaysOnTokens > 0);
+});
+
+test('rust-cli agrees with context-report.sh on the same fixture', () => {
+  const exe = process.platform === 'win32' ? '.exe' : '';
+  const candidates = [
+    process.env.PENNYWRIGHT_CONTEXT_BIN,
+    path.join(ROOT, 'rust-cli', 'target', 'release', `pennywright-context${exe}`),
+    path.join(ROOT, 'rust-cli', 'target', 'debug', `pennywright-context${exe}`),
+  ].filter(Boolean);
+  const bin = candidates.find((c) => fs.existsSync(c));
+  if (!bin) {
+    // Never a silent pass. CI sets this so a missing binary is a failure there.
+    const msg = 'rust-cli binary not built — run `cargo build` in rust-cli/';
+    if (process.env.PENNYWRIGHT_REQUIRE_RUST) assert.fail(msg);
+    console.log(`SKIP ${msg}`);
+    return;
+  }
+  assert.ok(shellReport, 'the shell leg must run first');
+  const r = spawnSync(bin, ['--json'], {
+    encoding: 'utf8', cwd: ctxFixture.cwd, env: { ...process.env, ...ctxFixture.env },
+  });
+  assert.equal(r.status, 0, `exit ${r.status}: ${r.stderr}`);
+  const rust = JSON.parse(r.stdout);
+  for (const suffix of ['skills advertised', 'subagent definitions', 'slash commands']) {
+    assert.equal(countFrom(rust.rows, suffix), countFrom(shellReport.rows, suffix), `${suffix} differs`);
+  }
+  assert.equal(rust.mcpServers, shellReport.mcpServers, 'mcpServers differs');
+  // The headline number. Labels differ by design (the shell abbreviates $HOME
+  // to ~), so this compares the arithmetic, not the formatting.
+  assert.equal(rust.estimatedAlwaysOnTokens, shellReport.estimatedAlwaysOnTokens, 'total differs');
+  assert.equal(rust.rows.length, shellReport.rows.length, 'row count differs');
+});
+
 // ----------------------------------------------------------------- teardown
 
 fs.rmSync(tmp, { recursive: true, force: true });

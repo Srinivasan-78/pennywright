@@ -63,3 +63,15 @@ jobs:
         run: cargo clippy --all-targets -- -D warnings
       - name: Run cargo test
         run: cargo test
+      # scripts/context-report.sh and rust-cli are two implementations of one
+      # number, and they have drifted silently before. This builds the binary
+      # and asserts both agree on one fixture HOME. PENNYWRIGHT_REQUIRE_RUST
+      # makes a missing binary a failure instead of the local skip, so this
+      # leg can never pass by not running.
+      - name: Build the context binary
+        run: cargo build --release
+      - name: Check rust-cli agrees with context-report.sh
+        working-directory: .
+        env:
+          PENNYWRIGHT_REQUIRE_RUST: '1'
+        run: node --test tools/smoke.test.mjs
