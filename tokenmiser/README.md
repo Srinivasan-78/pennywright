@@ -332,7 +332,7 @@ flowchart LR
 
 - **Test runners** keep failures plus five lines of context. **Builds** keep errors. **Installers** keep the tail. **Linters** keep findings. **`git log`** gets `--oneline | head -30`. **`git diff`** and **`git show`** are capped. Unbounded **`find`** is capped.
 - Anything already piped, redirected, or joined with `&&` is left completely alone — appending a pipe there would change what actually runs.
-- Filtered commands end with `exit ${PIPESTATUS[0]}` and a one-line `[tokenmiser] exit=N` marker, **so a hidden failure can never read as a pass.**
+- Filtered commands re-exit with `${PIPESTATUS[0]:-${pipestatus[1]}}` and print a one-line `[tokenmiser] exit=N` marker, **so a hidden failure can never read as a pass.** The fallback covers zsh, which has no `PIPESTATUS` and indexes arrays from 1. Caps use `awk 'NR<=N'` rather than `head -N`, which would SIGPIPE the producer and turn a long passing run into exit 141.
 
 Add your own rules without touching the script — `~/.claude/tokenmiser-filter.json`:
 

@@ -102,8 +102,9 @@ user's permissions. That is not a formality — say it to the user.
 
 Anything already piped or redirected, any compound command (`&&`, `||`, `;`),
 and already-bounded forms like `git diff --stat`. Filtered test and build
-commands end with `exit ${PIPESTATUS[0]}` and a `[tokenmiser] exit=N` marker, so
-a suppressed failure can never read as a pass.
+commands re-exit with `${PIPESTATUS[0]:-${pipestatus[1]}}` and print a
+`[tokenmiser] exit=N` marker, so a suppressed failure can never read as a pass.
+The fallback is for zsh, which has no `PIPESTATUS` and indexes arrays from 1.
 
 Turn it off for one shell with `TOKENMISER_FILTER_OFF=1`.
 

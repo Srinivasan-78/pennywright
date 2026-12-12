@@ -46,32 +46,52 @@ SKIP_IF = {
     "git diff": ("--stat", "--name-only", "--name-status", "--quiet", "--exit-code", "--numstat"),
 }
 
-# Keep the first failing lines and the exit status. `PIPESTATUS[0]` recovers the
-# real status of the wrapped command, which the pipe would otherwise mask.
-STATUS = '; s=${{PIPESTATUS[0]}}; echo "[tokenmiser] exit=$s, output filtered"; exit $s'
+# Keep the first failing lines and the exit status of the wrapped command, which
+# the pipe would otherwise mask with the last stage's status.
+#
+# Two shells, one expression. bash sets PIPESTATUS and indexes from 0. zsh sets
+# `pipestatus` and indexes from 1, has no PIPESTATUS at all, and reads index 0 of
+# any array as the empty string -- so under zsh the first branch is empty and
+# `:-` falls through to the right element. Under bash the first branch is always
+# set, so the fallback is never reached. Getting this wrong under zsh reports
+# every filtered command as exit 0, which hides real failures.
+STATUS = (
+    '; s=${{PIPESTATUS[0]:-${{pipestatus[1]}}}}'
+    '; echo "[tokenmiser] exit=$s, output filtered"; exit $s'
+)
+
+# Cap output with `awk 'NR<=N'`, never `head -N`. head closes the pipe as soon as
+# it has N lines, which SIGPIPEs the producer; a test suite that passes after
+# 10,000 lines then reports exit 141 and looks like a failure. awk reads to EOF,
+# so the status is the real one. The cost is honest: the producer still runs to
+# completion, so this saves context, not wall time. `tail -N` reads to EOF too,
+# so those rules are already safe.
 
 RULES: list[tuple[str, str]] = [
     # test runners: failures plus 5 lines of context
     (r"^(npm (run )?test|npx jest|jest|yarn test|pnpm test|pytest|py\.test|go test|cargo test|mvn test|gradle test|rspec|vitest)\b",
-     "{cmd} 2>&1 | grep -E -A5 '(FAIL|FAILED|ERROR|error:|panic:|AssertionError|Traceback|✗|✘| failed)' | head -120" + STATUS),
+     "{cmd} 2>&1 | grep -E -A5 '(FAIL|FAILED|ERROR|error:|panic:|AssertionError|Traceback|✗|✘| failed)' | awk 'NR<=120'" + STATUS),
     # builds and type checks: errors only
     (r"^(npm run build|npx tsc|tsc|yarn build|pnpm build|cargo build|cargo check|go build|make|mvn (-q )?package|gradle build)\b",
-     "{cmd} 2>&1 | grep -E -A3 '(error|Error|ERROR|warning TS|failed|undefined reference)' | head -80" + STATUS),
+     "{cmd} 2>&1 | grep -E -A3 '(error|Error|ERROR|warning TS|failed|undefined reference)' | awk 'NR<=80'" + STATUS),
     # installers: only the tail matters
     (r"^(npm (install|ci|i)|pnpm (install|i)|yarn( install)?$|yarn install|pip install|pip3 install|uv (pip )?install|bundle install|go mod download)\b",
      "{cmd} 2>&1 | tail -15" + STATUS),
     # linters: findings only
     (r"^(npx eslint|eslint|ruff check|flake8|golangci-lint run|clippy|cargo clippy)\b",
-     "{cmd} 2>&1 | grep -E -v '^\\s*$' | head -80" + STATUS),
+     "{cmd} 2>&1 | grep -E -v '^\\s*$' | awk 'NR<=80'" + STATUS),
     # log sources: error lines only
     (r"^(docker logs|kubectl logs|journalctl|heroku logs)\b",
      "{cmd} 2>&1 | grep -E -i '(error|fatal|panic|exception|traceback)' | tail -60"),
-    (r"^git log\b", "{cmd} --oneline | head -30"),
-    (r"^git diff\b", "{cmd} | head -400"),
-    (r"^git show\b", "{cmd} | head -300"),
-    (r"^(cat|less|more) \S+\.(log|jsonl|ndjson|csv)\b", "tail -100 {args}"),
+    (r"^git log\b", "{cmd} --oneline | awk 'NR<=30'"),
+    (r"^git diff\b", "{cmd} | awk 'NR<=400'"),
+    (r"^git show\b", "{cmd} | awk 'NR<=300'"),
+    # Pipe the command the agent asked for into tail; do not swap `cat` for
+    # `tail`, which would break design rule 1 and silently change what runs
+    # (`less` and `more` are pagers, not readers, and take different flags).
+    (r"^(cat|less|more) \S+\.(log|jsonl|ndjson|csv)\b", "{cmd} | tail -100"),
     # unbounded directory walks
-    (r"^find [^-]*(-name|-type)\b", "{cmd} | head -100"),
+    (r"^find [^-]*(-name|-type)\b", "{cmd} | awk 'NR<=100'"),
 ]
 
 
@@ -174,7 +194,21 @@ def selftest() -> int:
         if not ok:
             failures += 1
         print(f"{'ok  ' if ok else 'FAIL'} {cmd!r} -> {got!r}")
-    print(f"\n{len(CASES) - failures}/{len(CASES)} passed")
+
+    # Structural guards. These catch a regression the per-command cases cannot:
+    # a cap that SIGPIPEs the producer, or a status expression that only works
+    # in bash. Both fail silently in normal use -- the command still runs, it
+    # just reports the wrong exit status.
+    for pattern, template in RULES:
+        if re.search(r"\|\s*head\b", template):
+            failures += 1
+            print(f"FAIL {pattern}: caps with `head`, which SIGPIPEs the producer")
+        if "PIPESTATUS" in template and "pipestatus[1]" not in template:
+            failures += 1
+            print(f"FAIL {pattern}: PIPESTATUS with no zsh fallback")
+
+    checks = len(CASES) + 2 * len(RULES)
+    print(f"\n{checks - failures}/{checks} passed")
     return 1 if failures else 0
 
 
