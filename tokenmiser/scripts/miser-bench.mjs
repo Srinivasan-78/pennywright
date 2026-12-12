@@ -191,6 +191,75 @@ function scan(file, { mainOnly = false } = {}) {
   return acc;
 }
 
+// ------------------------------------------------------------------- codex
+//
+// Codex writes its own rollout logs, so `--codex` reports them with the same
+// columns. Shape verified against openai/codex source, not inferred:
+//
+//   path    $CODEX_HOME/sessions/**/*.jsonl  (SESSIONS_SUBDIR in
+//           codex-rs/rollout/src/lib.rs; archived_sessions/ is the archive)
+//   line    {"timestamp", "ordinal"?, "type": <snake_case>, "payload": {...}}
+//           (RolloutLineRef flattens a `type`-tagged RolloutItem)
+//   usage   type "event_msg" whose payload is a `token_count` EventMsg with
+//           info.total_token_usage, persisted per rollout/src/policy.rs
+//
+// total_token_usage is CUMULATIVE for the session, so the last one wins; summing
+// the snapshots would multiply the session by its turn count. That is the same
+// double-count `baseline diff` had, and it is worth naming twice.
+const CODEX_HOME = process.env.CODEX_HOME
+  ? path.resolve(process.env.CODEX_HOME)
+  : path.join(os.homedir(), '.codex');
+
+function listCodexSessions() {
+  const out = [];
+  const walk = (dir, depth = 0) => {
+    if (depth > 6) return;
+    for (const e of safeReaddir(dir)) {
+      const f = path.join(dir, e);
+      if (isDir(f)) walk(f, depth + 1);
+      else if (e.endsWith('.jsonl')) out.push({ project: 'codex', id: e.replace(/\.jsonl$/, ''), file: f, mtime: mtimeOf(f) });
+    }
+  };
+  walk(path.join(CODEX_HOME, 'sessions'));
+  return out;
+}
+
+function scanCodex(file) {
+  const acc = emptyAcc();
+  let raw = '';
+  try { raw = fs.readFileSync(file, 'utf8'); } catch { return acc; }
+  let latest = null, model = 'codex';
+  for (const line of raw.split('\n')) {
+    if (!line) continue;
+    let o;
+    try { o = JSON.parse(line); } catch { continue; }
+    const ts = o.timestamp ? Date.parse(o.timestamp) : null;
+    if (Number.isFinite(ts)) {
+      acc.first = acc.first === null ? ts : Math.min(acc.first, ts);
+      acc.last = acc.last === null ? ts : Math.max(acc.last, ts);
+    }
+    if (o.type === 'session_meta') model = o.payload?.payload?.model || o.payload?.model || model;
+    if (o.type === 'turn_context') model = o.payload?.model || model;
+    if (o.type !== 'event_msg') continue;
+    const ev = o.payload?.event || o.payload;
+    if (ev?.type !== 'token_count') continue;
+    acc.turns++;                                  // one token_count per completed turn
+    const u = ev.info?.total_token_usage;
+    if (u) latest = u;
+  }
+  if (!latest) return acc;
+  // input_tokens includes the cached share: TokenUsage::non_cached_input() is
+  // (input_tokens - cached_input_tokens).max(0) in codex-rs/protocol.
+  acc.cacheRead = Math.max(0, latest.cached_input_tokens || 0);
+  acc.cacheWrite = Math.max(0, latest.cache_write_input_tokens || 0);
+  acc.input = Math.max(0, (latest.input_tokens || 0) - acc.cacheRead);
+  acc.output = Math.max(0, latest.output_tokens || 0);
+  acc.thinking = Math.max(0, latest.reasoning_output_tokens || 0);
+  acc.models[model] = acc.turns;
+  acc.perModel[model] = { input: acc.input, cacheRead: acc.cacheRead, cacheWrite: acc.cacheWrite, output: acc.output };
+  return acc;
+}
+
 const effIn = (a) => a.input + a.cacheRead + a.cacheWrite;
 const total = (a) => effIn(a) + a.output;
 const perTurn = (a) => Math.round(total(a) / Math.max(1, a.turns));
@@ -356,14 +425,16 @@ function report() {
   const top = num('top', 10);
   const mainOnly = has('main-only');
 
-  const rows = listSessions(proj)
+  const codex = has('codex');
+  const rows = (codex ? listCodexSessions() : listSessions(proj))
     .filter((s) => !since || s.mtime >= since)          // cheap pre-filter on mtime
-    .map((s) => ({ ...s, acc: scan(s.file, { mainOnly }) }))
+    .map((s) => ({ ...s, acc: codex ? scanCodex(s.file) : scan(s.file, { mainOnly }) }))
     .filter((s) => s.acc.turns > 0 && (!since || (s.acc.last ?? s.mtime) >= since))
     .sort((a, b) => total(b.acc) - total(a.acc));
 
   if (!rows.length) {
-    console.log(`no sessions matched${proj ? ` project "${proj}"` : ''}${since ? ` since ${flag('since')}` : ''}.`);
+    const where = codex ? path.join(CODEX_HOME, 'sessions') : ROOT;
+    console.log(`no sessions matched${proj && !codex ? ` project "${proj}"` : ''}${since ? ` since ${flag('since')}` : ''} in ${where}.`);
     return;
   }
   if (has('json')) {
@@ -502,13 +573,17 @@ function baseline() {
 function help() {
   console.log(`miser-bench — token accounting from Claude Code session logs
 
-  report   [--project <slug|.>] [--since 7d] [--top 10] [--json] [--main-only] [--by-agent]
+  report   [--project <slug|.>] [--since 7d] [--top 10] [--json] [--main-only] [--by-agent] [--codex]
   session  <sessionId|latest> [--json] [--by-agent]
   compare  <sessionA> <sessionB> [--json]
   baseline save <label> | baseline diff <a> <b> | baseline list
 
 logs:  ${ROOT}
 rates: ${RATES_FILE} ${fs.existsSync(RATES_FILE) ? '' : '(missing — tokens only)'}
+
+--codex reads Codex rollout logs from $CODEX_HOME/sessions (default ~/.codex)
+instead of Claude Code's. Codex records a cumulative total per turn, so the
+per-session figure is the last one, not a sum, and there is no per-agent split.
 
 --by-agent splits subagent spend by agent name, so a build loop's phases and a
 council's members can be priced separately. The name comes from the log's

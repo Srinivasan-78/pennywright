@@ -117,6 +117,47 @@ test('rates: no prices means no $ column, not a crash', () => {
   assert.doesNotMatch(r.stdout, /\$NaN/);
 });
 
+// ------------------------------------------------------------------ --codex
+
+test('--codex reads the last cumulative total, not a sum', () => {
+  const ch = path.join(tmp, 'codex');
+  const dir = path.join(ch, 'sessions', '2026', '02', '01');
+  fs.mkdirSync(dir, { recursive: true });
+  // Shape from openai/codex: a `type`-tagged rollout line whose event_msg
+  // payload is a token_count EventMsg with a cumulative total_token_usage.
+  const tc = (input, cached, out, reasoning) => ({
+    timestamp: '2026-02-01T00:00:00.000Z', type: 'event_msg',
+    payload: { event: { type: 'token_count', info: {
+      total_token_usage: { input_tokens: input, cached_input_tokens: cached, cache_write_input_tokens: 10, output_tokens: out, reasoning_output_tokens: reasoning, total_tokens: input + out },
+      last_token_usage: { input_tokens: 1, cached_input_tokens: 0, cache_write_input_tokens: 0, output_tokens: 1, reasoning_output_tokens: 0, total_tokens: 2 },
+      model_context_window: 200000,
+    }, rate_limits: null } },
+  });
+  fs.writeFileSync(path.join(dir, 'rollout-abc.jsonl'), [
+    JSON.stringify({ timestamp: '2026-02-01T00:00:00.000Z', type: 'session_meta', payload: { model: 'gpt-test' } }),
+    JSON.stringify(tc(100, 40, 10, 4)),
+    JSON.stringify(tc(500, 200, 50, 20)),   // cumulative: this one wins
+    'not json',
+  ].join('\n'));
+
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'miser-bench.mjs'), 'report', '--codex', '--json'],
+    { encoding: 'utf8', env: { ...process.env, CODEX_HOME: ch } });
+  assert.equal(r.status, 0, `exit ${r.status}: ${r.stderr}`);
+  const [row] = JSON.parse(r.stdout);
+  assert.equal(row.turns, 2, 'one token_count event per completed turn');
+  // input_tokens includes the cached share, so input is 500 - 200.
+  assert.equal(row.input, 300, 'summing the cumulative snapshots would give 400');
+  assert.equal(row.cacheRead, 200);
+  assert.equal(row.output, 50);
+  assert.equal(row.thinking, 20);
+  assert.deepEqual(Object.keys(row.perModel), ['gpt-test']);
+
+  const empty = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'miser-bench.mjs'), 'report', '--codex'],
+    { encoding: 'utf8', env: { ...process.env, CODEX_HOME: path.join(tmp, 'no-codex') } });
+  assert.equal(empty.status, 0);
+  assert.match(empty.stdout, /no sessions matched/, 'a missing CODEX_HOME must not crash');
+});
+
 // --------------------------------------------------------------- --by-agent
 
 test('--by-agent totals sidechain turns per agent name', () => {

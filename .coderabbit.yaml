@@ -1,0 +1,170 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit review config for Pennywright. Most files here are instructions other
+# agents follow, so review them for correctness of instruction, not just prose.
+language: en-US
+tone_instructions: >-
+  Be direct and concrete. Name the file and line, say what an agent following this
+  text would do wrong, and give the exact replacement. Skip prose-style nits. Do not praise.
+
+reviews:
+  profile: assertive
+  request_changes_workflow: true
+  high_level_summary: true
+  review_status: true
+  commit_status: true
+  collapse_walkthrough: true
+  sequence_diagrams: false
+  poem: false
+  estimate_code_review_effort: true
+  assess_linked_issues: true
+  related_issues: true
+  related_prs: true
+  suggested_labels: true
+  auto_apply_labels: true
+  enable_prompt_for_ai_agents: true
+  abort_on_close: true
+  labeling_instructions:
+    - label: skills
+      instructions: PR changes skills/**.
+    - label: agents
+      instructions: PR changes agents/** or codex/agents/**.
+    - label: model-policy
+      instructions: PR changes model or effort values anywhere.
+    - label: rust-cli
+      instructions: PR changes rust-cli/**.
+    - label: tokenmiser
+      instructions: PR changes tokenmiser/**.
+  auto_review:
+    enabled: true
+    drafts: false
+    auto_incremental_review: true
+    base_branches: [main]
+    ignore_title_keywords: ["[skip review]", "wip"]
+    ignore_usernames: ["dependabot[bot]"]
+  path_filters:
+    - "!**/target/**"
+    - "!**/*.lock"
+    - "!**/package-lock.json"
+    - "!**/*.svg"
+  path_instructions:
+    - path: "agents/**/*.md"
+      instructions: >-
+        Claude subagent definitions. Frontmatter must have name, description, tools and a
+        model/effort that matches skills/penny/references/model-policy.md. No agent runs on
+        Opus. Each agent has a mirror in codex/agents/<same-name>.toml; flag any change
+        here not mirrored there in the same PR.
+    - path: "codex/agents/**/*.toml"
+      instructions: >-
+        Codex mirrors of agents/*.md. model and model_reasoning_effort are set together or
+        neither; flag a file setting only one. Tiers must match model-policy.md.
+    - path: "skills/**/SKILL.md"
+      instructions: >-
+        Skill frontmatter: name matches the directory, description states USE WHEN and NOT FOR.
+        Instructions must be unambiguous to an agent: flag steps that reference files or
+        scripts that do not exist in the repo, contradict AGENTS.md, or leave a decision
+        implicit. The table in AGENTS.md must still be accurate.
+    - path: "skills/penny/references/model-policy.md"
+      instructions: >-
+        Single source of truth for models and effort. Any tier change must update every
+        affected agents/*.md and codex/agents/*.toml in the same PR.
+    - path: "commands/**/*.md"
+      instructions: Slash commands. Each must route to an existing skill or agent; flag dangling references.
+    - path: "hooks/**"
+      instructions: >-
+        Hook scripts run on every tool call. Flag anything that can throw on malformed
+        input, blocks on network, or prints to stdout when it should be silent.
+        hooks/filter-tool-output.py has a --selftest; new behaviour needs a case there.
+    - path: "scripts/**/*.sh"
+      instructions: POSIX sh unless the shebang says bash; quote every variable; shellcheck-clean.
+    - path: "tools/**/*.mjs"
+      instructions: >-
+        tools/audit.mjs is the consistency gate and tools/smoke.test.mjs its tests.
+        Any new cross-file invariant in AGENTS.md should get an audit check and a smoke test.
+    - path: "rust-cli/**/*.rs"
+      instructions: cargo fmt and clippy -D warnings clean; no unwrap on file or env input; behaviour must match scripts/context-report.sh.
+    - path: ".github/workflows/**"
+      instructions: Actions are SHA-pinned with a version comment; flag tag-only pins and unneeded write permissions.
+    - path: "**/*.md"
+      instructions: Flag broken relative links and references to paths that do not exist in the repo.
+  pre_merge_checks:
+    title:
+      mode: warning
+      requirements: Imperative mood, under 72 chars, says what changed.
+    description:
+      mode: warning
+    issue_assessment:
+      mode: warning
+    custom_checks:
+      - name: agent-mirror-sync
+        mode: error
+        instructions: If any agents/*.md changed, the matching codex/agents/*.toml changed too, and vice versa.
+      - name: audit-covers-new-invariant
+        mode: warning
+        instructions: A new hard rule in AGENTS.md has a matching check in tools/audit.mjs.
+  finishing_touches:
+    docstrings:
+      enabled: false
+    unit_tests:
+      enabled: true
+    autofix:
+      enabled: true
+    fix_ci:
+      enabled: true
+    resolve_merge_conflict:
+      enabled: true
+  tools:
+    markdownlint:
+      enabled: true
+    shellcheck:
+      enabled: true
+    clippy:
+      enabled: true
+    gitleaks:
+      enabled: true
+    actionlint:
+      enabled: true
+    zizmor:
+      enabled: true
+    yamllint:
+      enabled: true
+    ruff:
+      enabled: true
+    biome:
+      enabled: true
+    semgrep:
+      enabled: true
+    skillspector:
+      enabled: true
+    github-checks:
+      enabled: true
+    languagetool:
+      enabled: false
+
+knowledge_base:
+  opt_out: false
+  web_search:
+    enabled: true
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - "AGENTS.md"
+      - "CONTRIBUTING.md"
+      - "skills/penny/references/model-policy.md"
+  learnings:
+    scope: auto
+  issues:
+    scope: auto
+  pull_requests:
+    scope: auto
+
+code_generation:
+  unit_tests:
+    path_instructions:
+      - path: "tools/**/*.mjs"
+        instructions: node test runner in tools/smoke.test.mjs; no new test framework.
+      - path: "rust-cli/**/*.rs"
+        instructions: Inline cfg(test) modules; cargo test must stay green.
+
+chat:
+  auto_reply: true
+  art: false
