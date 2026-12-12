@@ -1,0 +1,17 @@
+# Token bench results
+
+One row per A/B run. One variable per row, or the row means nothing.
+
+Fill `per-turn delta` from `miser-bench compare <A> <B>`, and answer
+`task still passed` honestly — a change that saves 30% of the tokens and gets
+the answer wrong is a loss, and this column is the only place that shows up.
+
+| Date | Change (one variable) | Per-turn delta | Task still passed |
+|------|-----------------------|----------------|-------------------|
+| | | | |
+
+## Notes
+
+Anything the table cannot hold: which prompt you replayed, why a result looked
+odd, what you reverted and when. A result you cannot reproduce in six months is
+a result you will not trust in six months.

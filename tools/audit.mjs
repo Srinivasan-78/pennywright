@@ -230,8 +230,20 @@ for (const f of DOCS) {
   // Skill-relative paths resolve against the skill root, even from references/.
   const inSkill = /^skills\/[^/]+/.exec(rel(f));
   if (inSkill) {
-    for (const m of src.matchAll(/`((?:references|templates|scripts)\/[A-Za-z0-9_.\-]+\.(?:md|py))`/g)) {
-      if (!fs.existsSync(p(inSkill[0], m[1]))) add('ref', `${rel(f)}: missing ${m[1]}`);
+    // Every directory a skill may ship a resource in. The list used to be just
+    // references|templates|scripts, which is how `bench/results.md` survived in
+    // penny-miser: the file existed only in the tokenmiser tree, so the
+    // instruction told every user to record results in a file they did not
+    // have, and no check looked at it. Adding a resource directory to a skill
+    // means adding its name here.
+    // `scripts/` and `hooks/` exist both inside a skill and at the repo root,
+    // so a bare path can legitimately mean either. Flag it only when it
+    // resolves in neither place.
+    const RES = 'references|templates|scripts|examples|bench|assets|hooks';
+    for (const m of src.matchAll(new RegExp(`\`((?:${RES})\\/[A-Za-z0-9_.\\-]+\\.(?:md|py|ts|mjs|sh|json))\``, 'g'))) {
+      if (!fs.existsSync(p(inSkill[0], m[1])) && !fs.existsSync(p(m[1]))) {
+        add('ref', `${rel(f)}: missing ${m[1]} (not in the skill, not at the repo root)`);
+      }
     }
     // Sibling-skill paths resolve against the file that names them.
     for (const m of src.matchAll(/`((?:\.\.\/)+[A-Za-z0-9_.\-/]+\.md)`/g)) {

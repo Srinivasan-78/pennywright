@@ -43,7 +43,7 @@ Totals across sessions are not a scorecard — a big task legitimately costs mor
 3. Apply exactly one change (the hook, the CLAUDE.md diet, terse mode, a model switch).
 4. Run B in a fresh session with the identical prompt.
 5. `node "$B" compare <A> <B>`.
-6. Record the result in `bench/results.md`: date, change, per-turn delta, and whether the task still succeeded.
+6. Record the result in `.penny/bench.md`: date, change, per-turn delta, and whether the task still succeeded. On the first run the file does not exist — copy `templates/BENCH_RESULTS.md` to `.penny/bench.md`, creating `.penny/` if needed, then append a row to it on every run after that. Never rewrite earlier rows: the value of the ledger is that it shows the change you tried twice and the one you reverted.
 
 Rules: one variable per run, fresh session each time (history skews everything), and record failures — a change that saves 30% of tokens and gets the answer wrong is a loss. Cache state differs between runs, so read `eff input` and `output` separately rather than only the total.
 
