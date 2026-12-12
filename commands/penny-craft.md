@@ -1,6 +1,6 @@
 ---
 description: "Simplify, review, audit, debug or safety-check code"
-argument-hint: "[simplify|review|audit|impact|debug|debt|guard] <target>"
+argument-hint: "[simplify|review|audit|impact|debug|debt|guard|secure] <target>"
 ---
 
 Invoke the `penny-craft` skill on this:

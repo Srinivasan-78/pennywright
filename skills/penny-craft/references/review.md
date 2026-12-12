@@ -21,7 +21,14 @@ calls. Most serious bugs sit where a correct change meets an assumption elsewher
    requests at once. Failure halfway through.
 2. **Security.** Input reaching a query, shell, path, template or redirect
    unescaped. A missing ownership check, where being logged in is not the same as
-   being allowed. Secrets in code, logs or errors. See `references/guard.md`.
+   being allowed. Secrets in code, logs or errors. A dependency the diff adds
+   goes to `references/guard.md`.
+
+   That is the "did this change introduce a hole" pass, and it is all most diffs
+   need. When the answer matters — auth, payments, uploads, anything
+   internet-facing — run `references/security.md` instead: it starts from the
+   attacker rather than the diff, so it also finds the holes that were already
+   there, and it caps itself at 10 findings so the report gets acted on.
 3. **Data.** A migration that locks, loses or cannot be reversed. Old code
    running against the new schema during a deploy. If the diff touches a schema
    or backfills rows, review it against `references/migrations.md` — it carries

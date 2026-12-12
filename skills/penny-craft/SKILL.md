@@ -46,7 +46,7 @@ deletion need all of it, however small the diff.
 
 ## Pick the reference
 
-Read only the one that matches. Loading all eight costs more than most tasks.
+Read only the one that matches. Loading all nine costs more than most tasks.
 
 | Job | Read |
 |-----|------|
@@ -56,6 +56,7 @@ Read only the one that matches. Loading all eight costs more than most tasks.
 | Write or judge tests | `references/testing.md` |
 | Shape modules, types, interfaces, shared state | `references/structure.md` |
 | Change a schema or backfill data on a live system | `references/migrations.md` |
+| Threat-model a diff or a path: authz, injection, secrets, SSRF, traversal | `references/security.md` |
 | A destructive command, a secret, a dependency, untrusted content | `references/guard.md` |
 | A judgment call none of these settles | `references/principles.md` |
 
@@ -72,6 +73,7 @@ Read only the one that matches. Loading all eight costs more than most tasks.
 | `debug` | reproduction, cause, fix, regression test | yes |
 | `debt` | a ledger of deliberate shortcuts in the code | no, unless asked |
 | `guard` | a safety read of a command, dependency or file | no |
+| `secure` | a threat-model pass over a diff or path, at most 10 findings | no |
 
 Read-only modes stay read-only. A reviewer that quietly fixes what it finds
 hides the defect from the person who needed to know about it.
