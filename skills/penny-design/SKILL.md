@@ -85,6 +85,9 @@ an unseen interface is unverified.
 - [ ] Nothing invented: no made-up numbers, quotes, customers or logos.
 - [ ] Inputs have labels, images have alt text, motion respects reduced-motion.
 - [ ] Every theme shipped was checked.
+- [ ] If more than one language is served: logical CSS properties throughout,
+      room for 40% longer text, ICU plurals rather than concatenation, and one
+      pseudo-localized render looked at. `references/copy.md`.
 
 **Must be explainable in one sentence each.**
 

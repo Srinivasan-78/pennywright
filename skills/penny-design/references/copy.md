@@ -91,5 +91,30 @@ plain. Anything about money lost, health or security carries no jokes.
 
 ## Translation
 
-Leave room for text 30 to 40% longer. Do not build sentences from fragments. No text
-inside images. Format dates, numbers and money by locale. Avoid idioms.
+Leave room for text **40% longer** than the English. German and Finnish run
+longest; a button sized to "Save" clips at "Speichern", and a nav bar that fits
+exactly in English wraps or truncates in half the languages you will ship. Test
+the longest realistic string, not the average one.
+
+**Use CSS logical properties, not physical ones.** `margin-inline-start`,
+`padding-inline`, `inset-inline-end`, `border-inline-start` — never `left`,
+`right`, `margin-left`. In Arabic and Hebrew the whole layout mirrors, and a
+physical property does not: the gap that sat beside the icon ends up on the
+wrong side of it. One pass of search-and-replace now costs nothing; retrofitting
+it after a page is built means touching every rule. See `references/layout.md`.
+
+**Render once with pseudo-localization before you believe it works.** Replace
+every string with an accented, padded version of itself — `[Ŝàṽé Ĉĥàñĝéŝ……]` —
+and look at the page. In one pass this shows you the clipped buttons, the
+hard-coded English, the strings concatenated in code, and the text baked into
+images. All four are invisible while the only locale is English, and all four
+are expensive once translators are waiting.
+
+**Plurals go through ICU message format, never string concatenation.**
+`{count, plural, one {# item} other {# items}}`, not `count + " item" + (count
+=== 1 ? "" : "s")`. English has two plural forms; Polish has four and Arabic
+six, so concatenation is not merely ugly, it cannot be made correct by a
+translator. The same rule kills sentences assembled from fragments: word order
+differs, and a translator handed half a sentence cannot fix it.
+
+No text inside images. Format dates, numbers and money by locale. Avoid idioms.
