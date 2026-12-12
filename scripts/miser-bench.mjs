@@ -2,8 +2,8 @@
 /**
  * Token accounting from Claude Code session logs (~/.claude/projects/<slug>/<id>.jsonl).
  *
- *   node miser-bench.mjs report   [--project <slug|.>] [--since 7d] [--top 10] [--json] [--main-only]
- *   node miser-bench.mjs session  <sessionId|latest> [--json]
+ *   node miser-bench.mjs report   [--project <slug|.>] [--since 7d] [--top 10] [--json] [--main-only] [--by-agent]
+ *   node miser-bench.mjs session  <sessionId|latest> [--json] [--by-agent]
  *   node miser-bench.mjs compare  <sessionA> <sessionB> [--json]
  *   node miser-bench.mjs baseline save <label> | baseline diff <labelA> <labelB> | baseline list
  *
@@ -88,8 +88,25 @@ function emptyAcc() {
     turns: 0, input: 0, cacheRead: 0, cacheWrite: 0, output: 0, thinking: 0,
     toolCalls: 0, tools: {}, models: {}, perModel: {}, first: null, last: null,
     userMsgs: 0, sidechainTurns: 0, sidechainTotal: 0, toolResultTokens: 0, dupSkipped: 0,
+    byAgent: {},
   };
 }
+
+const emptyAgent = () => ({
+  turns: 0, input: 0, cacheRead: 0, cacheWrite: 0, output: 0, thinking: 0, perModel: {},
+});
+
+/**
+ * Which agent a sidechain line belongs to.
+ *
+ * Verified against 5,942 billed sidechain lines in real logs: the name is in
+ * `attributionAgent`, and 31% of those lines do not carry it. `agentId` is
+ * always present but is an opaque per-spawn id, so it is the fallback — that
+ * keeps each spawn separable instead of collapsing a third of the spend into
+ * one bucket, and the `unnamed:` prefix makes clear the figure is not a name.
+ */
+const agentOf = (o) =>
+  o.attributionAgent || (o.agentId ? `unnamed:${String(o.agentId).slice(0, 8)}` : 'unnamed');
 
 /**
  * One pass over a session log.
@@ -97,7 +114,10 @@ function emptyAcc() {
  */
 function scan(file, { mainOnly = false } = {}) {
   const acc = emptyAcc();
-  // Subagent turns live in <session>/subagents/*.jsonl, not in the main log.
+  // In the current format (checked on 2.1.266 logs) subagent turns are
+  // `isSidechain: true` lines inside the main session log. Older and future
+  // layouts have used a <session>/subagents/ directory, so it is still read
+  // when present rather than assumed absent.
   const subDir = path.join(file.slice(0, -'.jsonl'.length), 'subagents');
   const files = [file, ...safeReaddir(subDir).filter((f) => f.endsWith('.jsonl')).map((f) => path.join(subDir, f))];
   const raw = files.map((f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return ''; } }).join('\n');
@@ -152,6 +172,11 @@ function scan(file, { mainOnly = false } = {}) {
     if (sidechain) {
       acc.sidechainTurns++;
       acc.sidechainTotal += rec.input + rec.cacheRead + rec.cacheWrite + rec.output;
+      const ag = (acc.byAgent[agentOf(o)] ||= emptyAgent());
+      ag.turns++;
+      for (const k of ['input', 'cacheRead', 'cacheWrite', 'output', 'thinking']) ag[k] += rec[k];
+      const am = (ag.perModel[msg.model || 'unknown'] ||= { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 });
+      for (const k of PER_MODEL_KEYS) am[k] += rec[k];
       if (mainOnly) continue;
     }
 
@@ -235,8 +260,34 @@ function sumAcc(list) {
       const pm = (s.perModel[m] ||= { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 });
       for (const key of PER_MODEL_KEYS) pm[key] += u[key] || 0;
     }
+    for (const [name, g] of Object.entries(a.byAgent || {})) {
+      const t = (s.byAgent[name] ||= emptyAgent());
+      for (const key of ['turns', 'input', 'cacheRead', 'cacheWrite', 'output', 'thinking']) t[key] += g[key] || 0;
+      for (const [m, u] of Object.entries(g.perModel || {})) {
+        const pm = (t.perModel[m] ||= { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 });
+        for (const key of PER_MODEL_KEYS) pm[key] += u[key] || 0;
+      }
+    }
   }
   return s;
+}
+
+/** Per-agent spend, worst first. Only sidechain turns have an agent. */
+function printByAgent(a) {
+  const rows = Object.entries(a.byAgent || {});
+  if (!rows.length) { console.log('\nno subagent turns in this window'); return; }
+  rows.sort((x, y) => total(y[1]) - total(x[1]));
+  console.log(`\n${'agent'.padEnd(28)} ${'total'.padStart(8)} ${'in(eff)'.padStart(8)} ${'out'.padStart(7)} ${'turns'.padStart(5)} ${'/turn'.padStart(7)}`);
+  for (const [name, g] of rows) {
+    const c = cost(g);
+    console.log(`${name.slice(0, 28).padEnd(28)} ${k(total(g)).padStart(8)} ${k(effIn(g)).padStart(8)} ${k(g.output).padStart(7)} ${String(g.turns).padStart(5)} ${k(perTurn(g)).padStart(7)}${c === null ? '' : ('  $' + c.toFixed(2)).padStart(9)}`);
+  }
+  const unnamed = rows.filter(([n]) => n.startsWith('unnamed:'));
+  if (unnamed.length) {
+    const share = Math.round((100 * unnamed.reduce((s, [, g]) => s + total(g), 0)) / Math.max(1, rows.reduce((s, [, g]) => s + total(g), 0)));
+    console.log(`\n${share}% of subagent spend is on lines with no agent name in the log, shown by spawn id.`);
+    console.log('Attribute those with /usage in session; this file cannot name them.');
+  }
 }
 
 /**
@@ -257,6 +308,18 @@ function subAcc(b, a) {
   if (!a) return b;
   const d = emptyAcc();
   for (const key of ACC_KEYS) d[key] = Math.max(0, (b[key] || 0) - (a[key] || 0));
+  for (const [name, g] of Object.entries(b.byAgent || {})) {
+    const ag = (a.byAgent || {})[name] || {};
+    const t = (d.byAgent[name] ||= emptyAgent());
+    for (const key of ['turns', 'input', 'cacheRead', 'cacheWrite', 'output', 'thinking']) {
+      t[key] = Math.max(0, (g[key] || 0) - (ag[key] || 0));
+    }
+    for (const [m, u] of Object.entries(g.perModel || {})) {
+      const au = (ag.perModel || {})[m] || {};
+      const pm = (t.perModel[m] ||= { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 });
+      for (const key of PER_MODEL_KEYS) pm[key] = Math.max(0, (u[key] || 0) - (au[key] || 0));
+    }
+  }
   for (const [m, c] of Object.entries(b.models || {})) d.models[m] = Math.max(0, c - ((a.models || {})[m] || 0));
   for (const [t, c] of Object.entries(b.tools || {})) d.tools[t] = Math.max(0, c - ((a.tools || {})[t] || 0));
   for (const [m, u] of Object.entries(b.perModel || {})) {
@@ -314,6 +377,7 @@ function report() {
   console.log('-'.repeat(HEAD.length));
   console.log(fmtRow(`TOTAL (${rows.length} sessions)`, sum));
   printRatios(sum);
+  if (has('by-agent')) printByAgent(sum);
   if (cost(sum) === null) console.log(`\n(no prices in ${path.basename(RATES_FILE)} — tokens only. Fill it in for $ columns.)`);
 }
 
@@ -342,6 +406,7 @@ function sessionCmd() {
   console.log(`user messages: ${s.acc.userMsgs}  |  tool results: ~${k(s.acc.toolResultTokens)} tokens`);
   if (s.acc.dupSkipped) console.log(`deduplicated usage records: ${s.acc.dupSkipped}`);
   printRatios(s.acc);
+  if (has('by-agent')) printByAgent(s.acc);
 }
 
 function compare() {
@@ -437,13 +502,19 @@ function baseline() {
 function help() {
   console.log(`miser-bench — token accounting from Claude Code session logs
 
-  report   [--project <slug|.>] [--since 7d] [--top 10] [--json] [--main-only]
-  session  <sessionId|latest> [--json]
+  report   [--project <slug|.>] [--since 7d] [--top 10] [--json] [--main-only] [--by-agent]
+  session  <sessionId|latest> [--json] [--by-agent]
   compare  <sessionA> <sessionB> [--json]
   baseline save <label> | baseline diff <a> <b> | baseline list
 
 logs:  ${ROOT}
 rates: ${RATES_FILE} ${fs.existsSync(RATES_FILE) ? '' : '(missing — tokens only)'}
+
+--by-agent splits subagent spend by agent name, so a build loop's phases and a
+council's members can be priced separately. The name comes from the log's
+attributionAgent field, which is missing on some lines; those are listed by
+spawn id and their share of the total is reported, so a partial attribution
+never reads as a complete one.
 
 The number that matters is eff input/turn: the context sent with every request.`);
 }

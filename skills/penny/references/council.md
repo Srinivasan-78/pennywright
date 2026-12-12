@@ -161,8 +161,17 @@ Be strict about this. Most questions do not need one:
 - **An urgent fix** → fix it. Convene later if the cause is architectural.
 
 The honest cost: five parallel subagents plus a rebuttal round plus a referee is
-roughly 11 agent runs. That is worth it for a decision you will live with for a
-year, and absurd for one you will revisit next week.
+**11 agent runs** — exactly, not approximately: 5 + 5 + 1. What that costs in
+tokens is **not measured yet**, and nobody should quote a number for it from
+this file. It depends almost entirely on how much repo each member reads, which
+is why the protocol bounds that rather than the run count.
+
+To measure your own:
+`node "$AGENT_KIT/scripts/miser-bench.mjs" session latest --by-agent` after a
+council, and read the six `council-*` rows. Record it in `.penny/bench.md`.
+
+Eleven runs is worth it for a decision you will live with for a year, and
+absurd for one you will revisit next week.
 
 ## Composing with the build loop
 

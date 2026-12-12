@@ -82,7 +82,12 @@ The product is prose that another model has to act on, so:
   phase did" is followed.
 - **Keep the caps numeric.** Word caps, turn caps, line caps. "Be concise" is not
   a cap.
-- **Be honest about cost in the user-facing text.** A council is ~11 agent runs.
+- **Be honest about cost in the user-facing text.** A council is 11 agent runs
+  (5 + 5 + 1) — an exact count, so state it as one. What those runs cost in
+  tokens is not measured, so do not put a token or dollar figure on it
+  anywhere; point at `miser-bench ... --by-agent` instead. A measured number
+  replaces an estimate; an estimate dressed as a measurement is the thing this
+  rule exists to stop.
   Every skill, agent and command costs tokens every session. `hide_agent_reasoning` saves no
   tokens. If a lever does not pay on a small repo, say so. Overselling this kit
   is the one failure the tests cannot catch.

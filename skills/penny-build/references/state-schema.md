@@ -26,8 +26,23 @@ Started: <ISO date>
 - `## Verify` — see contract 5. Appended per iteration.
 - `## Remember` — see contract 6.
 - `## Improve` — see contract 7.
-- `## Loop log` — one line per phase transition and loop-back:
-  `2026-09-07 IMPLEMENT→REVIEW iter2` / `REVIEW→IMPLEMENT iter2: 2 blocking (null deref, missing authz)`.
+- `## Loop log` — one line per phase transition and loop-back, written by the
+  phase as its final act. The orchestrator appends the phase's measured cost to
+  that line, so the file ends up holding what each phase actually spent:
+
+  ```
+  2026-09-07 PLAN→TEST iter1  [12.4k tok, 1 run]
+  2026-09-07 IMPLEMENT→REVIEW iter2  [148.0k tok, 1 run]
+  2026-09-07 REVIEW→IMPLEMENT iter2: 2 blocking (null deref, missing authz)  [31.2k tok, 1 run]
+  ```
+
+  Read the numbers from
+  `node "$AGENT_KIT/scripts/miser-bench.mjs" session latest --by-agent` after
+  the phase returns, and take the row for that phase's agent. Omit the bracket
+  rather than guessing if the figure is not available — an invented cost is
+  worse than none, because the whole point of recording it is to replace
+  estimates with measurements. Over a few runs this is what tells you which
+  phase actually dominates, instead of which one feels slow.
 
 ## Resuming
 

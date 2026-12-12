@@ -117,6 +117,50 @@ test('rates: no prices means no $ column, not a crash', () => {
   assert.doesNotMatch(r.stdout, /\$NaN/);
 });
 
+// --------------------------------------------------------------- --by-agent
+
+test('--by-agent totals sidechain turns per agent name', () => {
+  const dir = path.join(fakeHome, 'projects', '-by-agent');
+  fs.mkdirSync(dir, { recursive: true });
+  const u = (i, o) => ({ input_tokens: i, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, output_tokens: o, output_tokens_details: { thinking_tokens: 0 } });
+  const side = (req, agent, i, o, extra = {}) => ({
+    type: 'assistant', requestId: req, isSidechain: true, timestamp: '2026-02-01T00:00:00Z',
+    attributionAgent: agent, message: { id: req, model: 'claude-test-1', usage: u(i, o) }, ...extra,
+  });
+  const rows = [
+    { type: 'user', timestamp: '2026-02-01T00:00:00Z', message: { content: 'go' } },
+    { type: 'assistant', requestId: 'main1', timestamp: '2026-02-01T00:00:01Z', message: { id: 'main1', model: 'claude-test-1', usage: u(10, 1) } },
+    side('p1', 'plan-agent', 100, 10),
+    side('p2', 'plan-agent', 200, 20),
+    side('t1', 'test-agent', 50, 5),
+    // the same requestId twice: must be deduplicated here as everywhere else
+    side('t1', 'test-agent', 50, 5),
+    // no attributionAgent: falls back to the spawn id, never silently merged
+    { type: 'assistant', requestId: 'x1', isSidechain: true, agentId: 'abcdef1234567', timestamp: '2026-02-01T00:00:02Z', message: { id: 'x1', model: 'claude-test-1', usage: u(7, 3) } },
+  ];
+  fs.writeFileSync(path.join(dir, 'bbbbbbbb-1111-2222-3333-444444444444.jsonl'),
+    rows.map((l) => JSON.stringify(l)).join('\n'));
+
+  const [row] = json('report', '--project', '-by-agent');
+  assert.deepEqual(Object.keys(row.byAgent).sort(), ['plan-agent', 'test-agent', 'unnamed:abcdef12']);
+  assert.equal(row.byAgent['plan-agent'].turns, 2);
+  assert.equal(row.byAgent['plan-agent'].input, 300);
+  assert.equal(row.byAgent['plan-agent'].output, 30);
+  assert.equal(row.byAgent['test-agent'].turns, 1, 'the duplicate requestId must not be counted twice');
+  assert.equal(row.byAgent['test-agent'].input, 50);
+  assert.equal(row.byAgent['unnamed:abcdef12'].input, 7);
+  // The main-session turn has no agent, so it is in neither bucket.
+  const agentInput = Object.values(row.byAgent).reduce((s, g) => s + g.input, 0);
+  assert.equal(agentInput, 357);
+  assert.equal(row.input, 367, 'the total still includes the main turn');
+
+  const txt = bench('report', '--project', '-by-agent', '--by-agent');
+  assert.equal(txt.status, 0, txt.stderr);
+  assert.match(txt.stdout, /plan-agent/);
+  assert.match(txt.stdout, /no agent name in the log/, 'the unnamed share must be disclosed');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 // ------------------------------------------------------------ baseline diff
 
 test('baseline diff counts only what each session added since A', () => {
