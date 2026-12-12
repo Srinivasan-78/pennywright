@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
-use walkdir::WalkDir;
+use walkdir::{DirEntry, WalkDir};
 
 #[derive(Parser, Debug)]
 #[command(
@@ -41,6 +41,37 @@ fn estimate_tokens(path: &Path) -> usize {
         .unwrap_or(0)
 }
 
+/// Directories that advertise nothing, so counting them overstates the bill and
+/// sends the user pruning things that were never loaded.
+///
+/// `plugins/marketplaces/` is a marketplace's catalogue clone: every plugin it
+/// offers, installed or not. On a machine with 244 real skills it added 91.
+/// The `tokenmiser/` copy nested inside pennywright is a development mirror the
+/// plugin never loads; a standalone tokenmiser install is a real plugin and must
+/// still count, which is why this matches on both names together.
+///
+/// Must stay in step with the PRUNE list in `scripts/context-report.sh` -- the
+/// two tools are compared against one fixture in CI.
+fn is_pruned(entry: &DirEntry) -> bool {
+    let name = entry.file_name().to_string_lossy();
+    if name == "node_modules" {
+        return true;
+    }
+    let path = entry.path();
+    if name == "marketplaces"
+        && path
+            .parent()
+            .and_then(Path::file_name)
+            .is_some_and(|n| n == "plugins")
+    {
+        return true;
+    }
+    if name == "tokenmiser" && path.components().any(|c| c.as_os_str() == "pennywright") {
+        return true;
+    }
+    false
+}
+
 fn count_frontmatter(dirs: &[PathBuf], file_name: Option<&str>) -> (usize, usize) {
     let mut count = 0usize;
     let mut chars = 0usize;
@@ -50,7 +81,7 @@ fn count_frontmatter(dirs: &[PathBuf], file_name: Option<&str>) -> (usize, usize
         }
         for entry in WalkDir::new(dir)
             .into_iter()
-            .filter_entry(|e| e.file_name() != "node_modules")
+            .filter_entry(|e| !is_pruned(e))
             .flatten()
         {
             if !entry.file_type().is_file() {
@@ -150,7 +181,10 @@ fn build_report(
             .map(|s| s.lines().count())
             .unwrap_or(0);
         let note = if lines > 200 {
-            format!("{lines} lines — OVER the 200-line guideline; run /miser-compress")
+            // Same wording as scripts/context-report.sh: the two are compared
+            // line by line in CI. `/miser-compress` was a pre-pillar command
+            // name and no longer exists.
+            format!("{lines} lines — OVER the 200-line guideline; compress it")
         } else {
             format!("{lines} lines")
         };

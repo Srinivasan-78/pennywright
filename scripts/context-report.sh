@@ -29,11 +29,24 @@ add()  { # tokens label note
 
 # ---------------------------------------------------------------- memory files
 
+# Identify a file by device and inode, not by its path. On a case-insensitive
+# filesystem `CLAUDE.md` and `claude.md` are one file reached by two names, and
+# `readlink -f` returns both names unchanged -- so the old path-based guard let
+# the single largest memory file be counted twice and over-reported the total by
+# its whole size. Inode identity also catches symlinks and hard links.
+# GNU stat first, BSD/macOS second, path as the last resort.
+fileid() {
+  stat -Lc '%d:%i' "$1" 2>/dev/null \
+    || stat -Lf '%d:%i' "$1" 2>/dev/null \
+    || readlink -f "$1" 2>/dev/null \
+    || printf '%s' "$1"
+}
+
 SEEN=""
 for f in "$CLAUDE_HOME/CLAUDE.md" "$CLAUDE_HOME/claude.md" "$PWD/CLAUDE.md" "$PWD/.claude/CLAUDE.md" "$PWD/AGENTS.md" "$PWD/.cursorrules"; do
   [ -f "$f" ] || continue
-  real=$(readlink -f "$f" 2>/dev/null || printf '%s' "$f")
-  case " $SEEN " in *" $real "*) continue ;; esac   # same file twice (case-insensitive FS)
+  real=$(fileid "$f")
+  case " $SEEN " in *" $real "*) continue ;; esac
   SEEN="$SEEN $real"
   t=$(est "$f"); lines=$(wc -l < "$f")
   note="${lines} lines"
@@ -68,6 +81,22 @@ done
 # ------------------------------------------------- skills / agents / commands
 # Only the frontmatter block (name + description) is loaded until a skill fires.
 
+# Paths under the plugin tree that cost nothing, so counting them overstates the
+# bill and sends you pruning things that were never loaded:
+#
+#   plugins/marketplaces/  the catalogue clone of every plugin a marketplace
+#                          offers, installed or not. On a machine with a few
+#                          dozen skills installed this read 335.
+#   pennywright's nested tokenmiser/  a development mirror the plugin never
+#                          loads. A standalone tokenmiser install is a real
+#                          plugin and still counts, which is why this is matched
+#                          on both names together rather than on tokenmiser/.
+PRUNE=(
+  -not -path '*/node_modules/*'
+  -not -path '*/plugins/marketplaces/*'
+  -not \( -path '*/pennywright/*' -a -path '*/tokenmiser/*' \)
+)
+
 count_frontmatter() { # pattern dir... -> "count<TAB>tokens"
   local pat="$1"; shift
   local count=0 chars=0 f
@@ -75,7 +104,7 @@ count_frontmatter() { # pattern dir... -> "count<TAB>tokens"
     [ -f "$f" ] || continue
     count=$(( count + 1 ))
     chars=$(( chars + $(awk '/^---[[:space:]]*$/{n++; next} n==1' "$f" | wc -c) ))
-  done < <(find "$@" -name "$pat" -not -path '*/node_modules/*' 2>/dev/null)
+  done < <(find "$@" -name "$pat" "${PRUNE[@]}" 2>/dev/null)
   printf '%s\t%s\n' "$count" "$(( chars / 4 ))"
 }
 
@@ -85,7 +114,7 @@ read -r SK_N SK_T < <(count_frontmatter "SKILL.md" "$CLAUDE_HOME/skills" "$CLAUD
 read -r AG_N AG_T < <(count_frontmatter "*.md" "$CLAUDE_HOME/agents" "$PWD/.claude/agents")
 [ "${AG_N:-0}" -gt 0 ] && add "$AG_T" "$AG_N subagent definitions" "name + description listed every session"
 
-CMD_N=$(find "$CLAUDE_HOME/commands" "$PWD/.claude/commands" -name '*.md' 2>/dev/null | wc -l)
+CMD_N=$(find "$CLAUDE_HOME/commands" "$PWD/.claude/commands" -name '*.md' "${PRUNE[@]}" 2>/dev/null | wc -l)
 [ "${CMD_N:-0}" -gt 0 ] && add $(( CMD_N * 15 )) "$CMD_N slash commands" "rough estimate, ~15 tokens of listing each"
 
 # ------------------------------------------------------------------ mcp servers
