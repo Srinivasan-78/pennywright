@@ -23,7 +23,10 @@ calls. Most serious bugs sit where a correct change meets an assumption elsewher
    unescaped. A missing ownership check, where being logged in is not the same as
    being allowed. Secrets in code, logs or errors. See `references/guard.md`.
 3. **Data.** A migration that locks, loses or cannot be reversed. Old code
-   running against the new schema during a deploy.
+   running against the new schema during a deploy. If the diff touches a schema
+   or backfills rows, review it against `references/migrations.md` — it carries
+   the numeric caps (5 s lock timeout, 10k-row batches) and the rules a diff
+   cannot show you it has broken.
 4. **Load.** Queries inside loops. Unbounded results. No timeout on a network
    call. Memory that grows. Listeners and handles never released.
 5. **Tests.** Would they fail if the code were wrong? See `references/testing.md`.

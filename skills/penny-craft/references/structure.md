@@ -90,6 +90,11 @@ Each step deploys and reverts by itself. With no outside callers, skip this and
 change every caller in one pass: a compatibility layer nobody needs is the
 leftover that never leaves.
 
+For a database schema or a data backfill, read `references/migrations.md` before
+writing anything. The shape above is the same, but the failure modes are
+specific and the caps are numeric: lock timeouts, batch sizes, which steps need
+the user's explicit approval.
+
 ## Splitting work
 
 Cut by outcome, not by layer. "A user can save a draft" goes through database, API

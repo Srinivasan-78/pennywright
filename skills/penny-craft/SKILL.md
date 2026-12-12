@@ -46,7 +46,7 @@ deletion need all of it, however small the diff.
 
 ## Pick the reference
 
-Read only the one that matches. Loading all seven costs more than most tasks.
+Read only the one that matches. Loading all eight costs more than most tasks.
 
 | Job | Read |
 |-----|------|
@@ -54,7 +54,8 @@ Read only the one that matches. Loading all seven costs more than most tasks.
 | A bug, a flaky test, a slow path | `references/debugging.md` |
 | Review a diff, audit a repo, ask what a change could break, clean comments | `references/review.md` |
 | Write or judge tests | `references/testing.md` |
-| Shape modules, types, interfaces, migrations, shared state | `references/structure.md` |
+| Shape modules, types, interfaces, shared state | `references/structure.md` |
+| Change a schema or backfill data on a live system | `references/migrations.md` |
 | A destructive command, a secret, a dependency, untrusted content | `references/guard.md` |
 | A judgment call none of these settles | `references/principles.md` |
 
