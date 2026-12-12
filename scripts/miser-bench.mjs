@@ -220,20 +220,51 @@ function fmtRow(label, a) {
 }
 const label = (s) => `${s.project.replace(/^-/, '').slice(-24)}/${s.id.slice(0, 8)}`;
 
+const ACC_KEYS = ['turns', 'input', 'cacheRead', 'cacheWrite', 'output', 'thinking', 'toolCalls', 'userMsgs', 'sidechainTurns', 'sidechainTotal', 'toolResultTokens', 'dupSkipped'];
+const PER_MODEL_KEYS = ['input', 'cacheRead', 'cacheWrite', 'output'];
+
 function sumAcc(list) {
   const s = emptyAcc();
   for (const a of list) {
-    for (const key of ['turns', 'input', 'cacheRead', 'cacheWrite', 'output', 'thinking', 'toolCalls', 'userMsgs', 'sidechainTurns', 'sidechainTotal', 'toolResultTokens', 'dupSkipped']) {
+    for (const key of ACC_KEYS) {
       s[key] += a[key] || 0;
     }
     for (const [m, c] of Object.entries(a.models || {})) s.models[m] = (s.models[m] || 0) + c;
     for (const [t, c] of Object.entries(a.tools || {})) s.tools[t] = (s.tools[t] || 0) + c;
     for (const [m, u] of Object.entries(a.perModel || {})) {
       const pm = (s.perModel[m] ||= { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 });
-      for (const key of ['input', 'cacheRead', 'cacheWrite', 'output']) pm[key] += u[key];
+      for (const key of PER_MODEL_KEYS) pm[key] += u[key] || 0;
     }
   }
   return s;
+}
+
+/**
+ * What one session added between two baselines.
+ *
+ * A baseline row is the session's running total at snapshot time, so a session
+ * open in both snapshots carries every token from baseline A inside baseline B.
+ * Summing B raw therefore counts A's work twice and reports the newer setup as
+ * a large regression no matter what it did. `perModel` is subtracted the same
+ * way, so the $ column prices only the added work -- miss that and the dollars
+ * stay cumulative while the token columns go incremental, which is worse than
+ * either being wrong alone.
+ *
+ * Clamped at zero: a rotated or truncated log can shrink between snapshots, and
+ * negative tokens would show up as a negative cost.
+ */
+function subAcc(b, a) {
+  if (!a) return b;
+  const d = emptyAcc();
+  for (const key of ACC_KEYS) d[key] = Math.max(0, (b[key] || 0) - (a[key] || 0));
+  for (const [m, c] of Object.entries(b.models || {})) d.models[m] = Math.max(0, c - ((a.models || {})[m] || 0));
+  for (const [t, c] of Object.entries(b.tools || {})) d.tools[t] = Math.max(0, c - ((a.tools || {})[t] || 0));
+  for (const [m, u] of Object.entries(b.perModel || {})) {
+    const au = (a.perModel || {})[m] || {};
+    const pm = (d.perModel[m] ||= { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 });
+    for (const key of PER_MODEL_KEYS) pm[key] = Math.max(0, (u[key] || 0) - (au[key] || 0));
+  }
+  return d;
 }
 
 function ratios(a) {
@@ -381,13 +412,23 @@ function baseline() {
       try { return JSON.parse(fs.readFileSync(file(l), 'utf8')); } catch { fail(`no baseline "${l}" (see: baseline list)`); }
     };
     const A = load(la), B = load(lb);
-    const a = sumAcc(A.rows), b = sumAcc(B.rows);
-    console.log(HEAD); console.log(fmtRow(la, a)); console.log(fmtRow(lb, b));
+    const key = (r) => `${r.project}/${r.id}`;
+    const aRow = new Map(A.rows.map((r) => [key(r), r]));
+    const added = B.rows.map((r) => subAcc(r, aRow.get(key(r)))).filter((r) => r.turns > 0);
+    const a = sumAcc(A.rows), b = sumAcc(added);
+    console.log(HEAD); console.log(fmtRow(la, a)); console.log(fmtRow(`${lb} (added since ${la})`, b));
+    if (!b.turns) {
+      console.log(`\nno turns were added between "${la}" and "${lb}" -- nothing to compare.`);
+      return;
+    }
     const pct = (x, y) => `${(100 * (y - x)) / Math.max(1, x) >= 0 ? '+' : ''}${((100 * (y - x)) / Math.max(1, x)).toFixed(1)}%`;
     console.log(`\nper-turn total: ${k(perTurn(a))} -> ${k(perTurn(b))} (${pct(perTurn(a), perTurn(b))})`);
     console.log(`eff input/turn: ${k(ratios(a).effInputPerTurn)} -> ${k(ratios(b).effInputPerTurn)} (${pct(ratios(a).effInputPerTurn, ratios(b).effInputPerTurn)})`);
     console.log(`output/turn:    ${k(ratios(a).outputPerTurn)} -> ${k(ratios(b).outputPerTurn)} (${pct(ratios(a).outputPerTurn, ratios(b).outputPerTurn)})`);
-    console.log('\nBaselines cover every session in the window, so a change of workload moves these too. Trust `compare` on a repeated task more.');
+    console.log(`\nRow "${la}" is everything up to that snapshot. Row "${lb} (added since ${la})" is only the`);
+    console.log(`work done after it, per session, so a session open in both is not counted twice.`);
+    console.log('Baselines still cover every session in the window, so a change of workload moves these');
+    console.log('numbers too. Trust `compare` on a repeated task more.');
     return;
   }
   fail('usage: baseline save <label> | baseline diff <a> <b> | baseline list');

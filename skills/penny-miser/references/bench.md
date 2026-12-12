@@ -11,7 +11,7 @@ node "$B" report --project . --since 24h # this repo only
 node "$B" session latest                 # one session: tools, models, per-turn
 node "$B" compare <sessA> <sessB>        # two runs of the same task
 node "$B" baseline save pre              # snapshot everything
-node "$B" baseline diff pre post         # aggregate before/after
+node "$B" baseline diff pre post         # "post" row is only what was added after "pre"
 node "$B" report --main-only             # exclude subagent (sidechain) turns
 node "$B" baseline list                  # what snapshots exist
 node "$B" report --json                  # machine-readable
@@ -19,6 +19,8 @@ node "$B" report --json                  # machine-readable
 No `AGENT_KIT` set? Export it first — `/penny-doctor` reports it when it is missing.
 
 Usage records are deduplicated by request id — Claude Code writes several log lines per assistant response, and counting them all inflates a session by 2-3x. `session <id>` prints how many were skipped.
+
+`baseline diff A B` subtracts per session, including the per-model split that prices the `$` column, so a session open at both snapshots is counted once. Its totals are cumulative, so summing B raw would count A's work twice and report the newer setup as a regression whatever it did.
 In session: `/usage` (attribution to skills, subagents, plugins, MCP; behavior flags), `/context` (live breakdown), `/insights` (habits report), `/cost` (prompt-cache hit ratio, misses, re-cached tokens, warm/cold, and the likely cause of the last miss — Claude Code 2.1.251+ / 2.1.260+).
 
 For a live per-turn readout without leaving the session, a statusline script can read `current_usage` (cache read vs creation this turn) and `prompt_cache` (session hit ratio).

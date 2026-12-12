@@ -117,6 +117,40 @@ test('rates: no prices means no $ column, not a crash', () => {
   assert.doesNotMatch(r.stdout, /\$NaN/);
 });
 
+// ------------------------------------------------------------ baseline diff
+
+test('baseline diff counts only what each session added since A', () => {
+  const state = path.join(fakeHome, 'tokenmiser');
+  fs.mkdirSync(state, { recursive: true });
+  // One session open in both snapshots, one new in B. Baseline rows are running
+  // totals, so B's shared row already contains A's tokens.
+  const row = (id, over) => ({
+    project: '-p', id, turns: 10, input: 1000, cacheRead: 0, cacheWrite: 0,
+    output: 100, thinking: 0, toolCalls: 0, tools: {}, models: {},
+    perModel: { 'claude-test-1': { input: 1000, cacheRead: 0, cacheWrite: 0, output: 100 } },
+    userMsgs: 0, sidechainTurns: 0, sidechainTotal: 0, toolResultTokens: 0, dupSkipped: 0,
+    ...over,
+  });
+  const write = (lbl, rows) =>
+    fs.writeFileSync(path.join(state, `baseline-${lbl}.json`), JSON.stringify({ at: 0, label: lbl, rows }));
+  write('a', [row('shared')]);
+  write('b', [
+    // shared grew by 10 turns / 1000 input / 100 output
+    row('shared', { turns: 20, input: 2000, output: 200, perModel: { 'claude-test-1': { input: 2000, cacheRead: 0, cacheWrite: 0, output: 200 } } }),
+    row('fresh'),
+  ]);
+
+  const r = bench('baseline', 'diff', 'a', 'b');
+  assert.equal(r.status, 0, r.stderr);
+  const bRow = r.stdout.split('\n').find((l) => l.startsWith('b (added since a)'));
+  assert.ok(bRow, `no added row in:\n${r.stdout}`);
+  // added = 20 turns, 2000 eff input, 200 output -> total 2.2k, /turn 110.
+  // Counting B raw would read 40 turns and 4.6k total.
+  assert.match(bRow, /\s2\.2k\s/, 'added total must exclude what baseline A already counted');
+  assert.match(bRow, /\s20\s/, 'added turns must be the delta, not B raw');
+  fs.rmSync(state, { recursive: true, force: true });
+});
+
 // --------------------------------------------------------------- filter hook
 
 const PYTHON = process.platform === 'win32' ? 'python' : 'python3';
