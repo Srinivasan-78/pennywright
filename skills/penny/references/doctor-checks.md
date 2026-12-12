@@ -61,10 +61,16 @@ setting the user cannot fix.
 | B10 | Agents present | 14 in `agents/`, each with `model:` and a `tools:` allowlist |
 | B11 | Skills present | 5 (`penny`, `penny-build`, `penny-design`, `penny-craft`, `penny-miser`) |
 | B12 | Hook selftest | `python3 ~/.claude/hooks/filter-tool-output.py --selftest` exits 0 |
+| B13 | Project `CLAUDE.md` size | under 200 lines and ~2.5k tokens. Warn above either: it is re-sent on every turn of every session, so it is the one file whose size multiplies by your whole workload. Offer `/penny-miser compress`, and check whether a build loop has been appending to it — REMEMBER is capped at 5 lines a run for this reason |
 
 B1 and B2 are *defaults for new sessions*. Report them as configured defaults,
 not as the current session's state — a user who typed `/model sonnet` has
 overridden them on purpose.
+
+B13 measures, it does not guess: `wc -l CLAUDE.md` and `wc -c CLAUDE.md`, then
+divide the bytes by 4. Report both numbers, because 150 dense lines can cost
+more than 250 sparse ones. Check `~/.claude/CLAUDE.md` as well as the project's;
+both are re-sent, and the user-level one is the easier to forget.
 
 ---
 

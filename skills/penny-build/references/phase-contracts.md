@@ -157,9 +157,39 @@ findings, `## Verify`, and `## Loop log`.
   an environment requirement).
 - New conventions or patterns this work established.
 
-Write them where the project keeps durable knowledge: `CLAUDE.md`, an
-`docs/adr/` entry, a memory directory, or the README — match what the repo
-already uses. Do not restate what the code or git history already shows.
+Then route each note by how often it needs to be true, because the three
+destinations cost wildly different amounts:
+
+| Note | Goes to | Cap |
+|------|---------|-----|
+| A rule an agent must obey on **every** turn | `CLAUDE.md` | **5 lines per run, hard** |
+| A decision and why it was made | `docs/adr/NNNN-<slug>.md` | one page |
+| A fact, gotcha or environment quirk | `.penny/notes.md` | append, no cap |
+
+**The 5-line cap on `CLAUDE.md` is the point of this phase, not a style note.**
+`CLAUDE.md` is re-sent on every turn of every future session, so a line added
+here is paid for forever, by every task, whether or not it is relevant. Twenty
+lines per run across ten runs is 200 permanent lines — about 2.5k tokens on
+every turn, which is more than this entire kit costs. That is the exact tax
+`penny-miser` exists to cut, and a build loop that quietly creates it is working
+against the rest of the system.
+
+So the test for `CLAUDE.md` is not "is this worth remembering?" — almost
+everything is. It is **"would an agent get this task wrong without reading this,
+on a turn that has nothing to do with it?"** A rule about how to run the test
+suite passes. A record of why you chose Postgres does not: that is an ADR, read
+once by whoever asks. If more than 5 lines pass that test in one run, the extra
+ones are not more important than the budget — pick the 5 that are and put the
+rest in an ADR.
+
+`docs/adr/NNNN-<slug>.md` is numbered sequentially from the highest existing
+entry, and holds three headings and nothing else: **Context**, **Decision**,
+**Consequences**. One page. The rejected option and why belongs under Decision —
+it is usually the more valuable half. Create `.penny/` if it does not exist.
+
+Match the repo if it already keeps knowledge somewhere else (a `docs/decisions/`
+directory, a memory dir) — the caps still apply to whatever file is re-sent every
+turn. Do not restate what the code or git history already shows.
 
 **Produce:** `## Remember` section — a list of the notes written and where each
 landed.
