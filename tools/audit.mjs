@@ -69,7 +69,15 @@ const ALL = walk(ROOT);
 const rel = (f) => path.relative(ROOT, f).replace(/\\/g, '/');
 const DOCS = ALL.filter((x) => /\.(md|sample)$/.test(x));
 
-const SKILLS = ls(p('skills')).filter((n) => fs.existsSync(p('skills', n, 'SKILL.md')));
+// Split skills/ by what each entry actually is. A directory with no SKILL.md was
+// previously filtered out and never reported: it ships in the plugin, loads
+// nothing, and the only symptom is a skill that does not fire. Stray *files*
+// (.DS_Store, a loose README) are inert, so they are ignored rather than flagged.
+const SKILL_ENTRIES = fs.existsSync(p('skills'))
+  ? fs.readdirSync(p('skills'), { withFileTypes: true })
+  : [];
+const SKILL_DIRS = SKILL_ENTRIES.filter((e) => e.isDirectory()).map((e) => e.name);
+const SKILLS = SKILL_DIRS.filter((n) => fs.existsSync(p('skills', n, 'SKILL.md')));
 const AGENTS = ls(p('agents')).filter((n) => n.endsWith('.md'));
 const CMDS = ls(p('commands')).filter((n) => n.endsWith('.md'));
 const CTOML = ls(p('codex', 'agents')).filter((n) => n.endsWith('.toml'));
@@ -81,6 +89,10 @@ const PILLARS = ['penny', 'penny-build', 'penny-craft', 'penny-design', 'penny-m
 // until read.
 for (const d of SKILLS) if (!PILLARS.includes(d)) add('skill', `${d}: not a pillar — move it into a pillar's references/`);
 for (const d of PILLARS) if (!SKILLS.includes(d)) add('skill', `${d}: pillar is missing`);
+// A directory under skills/ with no SKILL.md ships and loads nothing.
+for (const d of SKILL_DIRS) {
+  if (!SKILLS.includes(d)) add('skill', `skills/${d}/: directory with no SKILL.md — it ships and loads nothing`);
+}
 for (const d of SKILLS) {
   const f = fm(read(p('skills', d, 'SKILL.md')));
   if (!f) { add('skill', `${d}: no frontmatter`); continue; }
@@ -153,7 +165,28 @@ for (const c of CMDS) {
 
 // ------------------------------------------------------------- 4. codex agents
 const codexNames = new Set();
-const CODEX_TIERS = { 'gpt-6.2-sol': ['xhigh', 'high', 'medium'], 'gpt-6-luna': ['high'] };
+const POLICY_SRC = read(p('skills', 'penny', 'references', 'model-policy.md'));
+
+// Read the Codex tier pairs out of model-policy.md rather than hardcoding them.
+// model-policy.md is the single source of truth for models and effort, so a
+// duplicate list here would let the two drift and the audit would defend the
+// stale copy. Columns: | Tier | Model | model_reasoning_effort |
+const CODEX_TIERS = (() => {
+  const section = POLICY_SRC.split(/^##\s+2\.\s+Codex/m)[1] || '';
+  const out = {};
+  for (const line of section.split(/\r?\n/)) {
+    if (!/^\|/.test(line)) continue;
+    const cells = line.split('|').slice(1, -1).map((c) => c.replace(/[`*]/g, '').trim());
+    if (cells.length !== 3) continue;
+    const [, model, effort] = cells;
+    if (!model || !effort || /^-+$/.test(model) || model === 'Model') continue;
+    (out[model] ||= []).push(effort);
+  }
+  return out;
+})();
+if (!Object.keys(CODEX_TIERS).length) {
+  add('tier', 'model-policy.md: could not parse the Codex tier table — every Codex pin is unchecked');
+}
 for (const t of CTOML) {
   const src = read(p('codex', 'agents', t));
   for (const k of ['name', 'description', 'developer_instructions']) {
@@ -246,8 +279,13 @@ for (const f of DOCS) {
 {
   // Parse the Claude tier table only — the Codex table has three columns.
   // Columns: | Tier | Who | Model | Effort | [Why] |
+  //
+  // The split used to be /###\s+Codex/, which matched nothing: the Codex
+  // heading is `## 2. Codex` and the table under it is preceded by a bare
+  // `### Tiers`. The whole file was therefore scanned, and only the 3-cell
+  // column count kept the Codex rows out by accident.
   const rows = (txt) => {
-    const claudeOnly = txt.split(/###\s+Codex/)[0];
+    const claudeOnly = txt.split(/^##\s+2\.\s+Codex/m)[0];
     const clean = (c) => c.replace(/[`*]/g, '').replace(/\(unset\)|—|–/g, '').trim();
     const out = {};
     for (const line of claudeOnly.split(/\r?\n/)) {
@@ -332,6 +370,89 @@ for (const f of DOCS) {
   if (!new RegExp(`\\b${SKILLS.length}\\b`).test(row('B11'))) add('count', `doctor-checks B11 != ${SKILLS.length} skills`);
   if (!new RegExp(`\\b${AGENTS.length}\\b`).test(row('B10'))) add('count', `doctor-checks B10 != ${AGENTS.length} agents`);
   if (!new RegExp(`\\b${CTOML.length}\\b`).test(row('C6'))) add('count', `doctor-checks C6 != ${CTOML.length} codex agents`);
+
+  // Counts stated in prose. A wrong count here is not cosmetic: it is how a
+  // reader decides whether their install is complete, and how an agent decides
+  // whether it has found everything.
+  const EXAMPLES = ls(p('skills', 'penny-build', 'examples')).filter((n) => n.endsWith('.spec.ts'));
+  const TOPICS = ls(p('skills', 'penny-miser', 'references')).filter((n) => n.endsWith('.md'));
+  const counted = [
+    ['README.md', read(p('README.md'))],
+    ['AGENTS.md', read(p('AGENTS.md'))],
+    ['kit.md', kit],
+  ];
+  for (const [name, src] of counted) {
+    for (const [n, noun, re] of [
+      // `(?!\s+runs?)` so "a council is ~11 agent runs" is read as the cost
+      // figure it is, not as a count of agent definitions.
+      [AGENTS.length, 'agents', /(\d+)\s+(?:Claude\s+)?(?:subagent|agent)s?(?!\s+runs?)\b/g],
+      [CMDS.length, 'commands', /(\d+)\s+(?:slash\s+)?commands?\b/g],
+      [EXAMPLES.length, 'examples', /(\d+)\s+examples?\b/g],
+      [TOPICS.length, 'topics', /(\d+)\s+topics?\b/g],
+    ]) {
+      for (const m of src.matchAll(re)) {
+        if (+m[1] !== n) add('count', `${name}: says "${m[0]}" but there are ${n} ${noun}`);
+      }
+    }
+  }
+  // penny-miser's own topic table has to list every reference it ships.
+  const miser = read(p('skills', 'penny-miser', 'SKILL.md'));
+  for (const t of TOPICS) {
+    if (!miser.includes(`references/${t}`)) add('count', `penny-miser/SKILL.md does not list references/${t}`);
+  }
+  // Every example file must be named in the table that claims to list them.
+  const pw = read(p('skills', 'penny-build', 'references', 'playwright.md'));
+  for (const e of EXAMPLES) {
+    if (!pw.includes(e)) add('count', `playwright.md does not list examples/${e}`);
+  }
+  for (const m of pw.matchAll(/`(\d\d-[a-z0-9-]+\.spec\.ts)`/g)) {
+    if (!EXAMPLES.includes(m[1])) add('count', `playwright.md lists examples/${m[1]}, which does not exist`);
+  }
+  if (EXAMPLES.some((e) => !/^\d\d-/.test(e))) {
+    add('count', 'examples/ has a spec that is not named NN-*.spec.ts — the table orders them by that prefix');
+  }
+}
+
+// -------------------------------------- 9a. argument-hint modes must be real
+// A hint is a contract with the user: every mode it offers has to lead
+// somewhere. A mode with nothing behind it makes the agent read the whole skill
+// and guess, which is the opposite of what the hint is for.
+{
+  const hintModes = (cmd) => {
+    const f = fm(read(p('commands', cmd)));
+    const m = /\[([a-z0-9|-]+)\]/.exec(f?.['argument-hint'] || '');
+    return m ? m[1].split('|') : [];
+  };
+  // penny-miser: one reference file per topic.
+  for (const mode of hintModes('penny-miser.md')) {
+    if (!fs.existsSync(p('skills', 'penny-miser', 'references', `${mode}.md`))) {
+      add('mode', `/penny-miser hint offers "${mode}" but skills/penny-miser/references/${mode}.md does not exist`);
+    }
+  }
+  // penny-craft and penny-design: modes are rows in the skill's own table.
+  for (const [cmd, skill] of [['penny-craft.md', 'penny-craft'], ['penny-design.md', 'penny-design']]) {
+    const src = read(p('skills', skill, 'SKILL.md'));
+    for (const mode of hintModes(cmd)) {
+      if (!src.includes(`\`${mode}\``)) {
+        add('mode', `/${cmd.replace(/\.md$/, '')} hint offers "${mode}" but ${skill}/SKILL.md never names \`${mode}\``);
+      }
+    }
+  }
+}
+
+// ------------------------------------------------ 9b. Codex mirror parity
+// Every Claude agent has a Codex twin and vice versa. A missing mirror is
+// invisible on the platform you are not using: the orchestrator spawns an agent
+// that does not exist there and the phase runs with no contract at all.
+{
+  const toCodex = (n) => `${n.replace(/\.md$/, '')}.toml`;
+  for (const a of AGENTS) {
+    if (!CTOML.includes(toCodex(a))) add('mirror', `agents/${a} has no codex/agents/${toCodex(a)}`);
+  }
+  for (const t of CTOML) {
+    const claude = `${t.replace(/\.toml$/, '')}.md`;
+    if (!AGENTS.includes(claude)) add('mirror', `codex/agents/${t} has no agents/${claude}`);
+  }
 }
 
 // ----------------------------------------------------- 10. manifests and data
@@ -375,8 +496,13 @@ const STALE = [
   [/@authormark v1 -- do not remove/, 'removed watermark header'],
   [/\bAUTHORSHIP\.(json|log)\b/, 'deleted file'],
   [/\bREUSE\.toml\b/, 'deleted file'],
+  [/\bponytail\b/i, 'deleted test suite'],
+  [/\bantislop\b/i, 'deleted test suite'],
 ];
-for (const f of ALL.filter((x) => /\.(md|sample|toml|json|sh|py|mjs)$/.test(x))) {
+// .rs and .yml are in scope: the Rust port told users to run a command that no
+// longer exists, and a workflow naming a deleted path fails only in CI, where
+// the reason is buried in a log nobody reads until a PR is red.
+for (const f of ALL.filter((x) => /\.(md|sample|toml|json|sh|py|mjs|rs|ya?ml)$/.test(x))) {
   if (rel(f) === 'tools/audit.mjs') continue;   // this file names them on purpose
   const src = read(f);
   for (const [re, why] of STALE) if (re.test(src)) add('stale', `${rel(f)}: ${re.source} (${why})`);
