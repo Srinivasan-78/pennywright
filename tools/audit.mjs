@@ -459,6 +459,60 @@ for (const f of DOCS) {
   }
 }
 
+// ------------------------------------ 9c. Claude/Codex instruction drift
+//
+// Mirror parity (9b) proves the file exists. This proves it still says the same
+// things. The two sides are edited separately, so the usual failure is a cap
+// tightened or a prohibition added on one platform only -- and the symptom is
+// an agent that behaves correctly on Claude and badly on Codex, which nobody
+// notices until they switch.
+//
+// Only the two kinds of statement where a mismatch changes behaviour are
+// compared: numeric caps and "Never"/"Do not" prohibitions. Prose wording is
+// expected to differ, since Codex takes plain text and Claude takes markdown.
+//
+// A real platform difference is declared with `# codex-differs: <reason>` in
+// the .toml, which exempts that file. Say why; an unexplained exemption is how
+// this check stops meaning anything.
+{
+  const caps = (s) => {
+    const out = new Set();
+    for (const m of s.matchAll(/\b(?:head|tail|grep)\s+-[a-zA-Z]*\s*(\d+)/g)) out.add(`cmd:${m[1]}`);
+    for (const m of s.matchAll(/\bNR<=(\d+)/g)) out.add(`cmd:${m[1]}`);
+    for (const m of s.matchAll(/\b(\d+)[-\s]+lines?\b/g)) out.add(`lines:${m[1]}`);
+    for (const m of s.matchAll(/\b(\d+)\s+findings?\b/g)) out.add(`findings:${m[1]}`);
+    for (const m of s.matchAll(/\bat most (\d+)\b/g)) out.add(`atmost:${m[1]}`);
+    return out;
+  };
+  // The verb immediately after the negation, nothing more. The object wording
+  // is expected to differ -- one side is markdown prose, the other plain text --
+  // but a prohibition that exists on one platform and not the other always
+  // shows up as a missing verb.
+  const bans = (s) => {
+    const out = new Set();
+    for (const m of s.matchAll(/\b(?:never|do\s+not|don't)\s+\**([a-z]+)/gi)) {
+      out.add(m[1].toLowerCase().replace(/s$/, ''));
+    }
+    return out;
+  };
+  for (const a of AGENTS) {
+    const t = `${a.replace(/\.md$/, '')}.toml`;
+    if (!CTOML.includes(t)) continue;                 // 9b already reported it
+    const claude = read(p('agents', a));
+    const codex = read(p('codex', 'agents', t));
+    if (/^#\s*codex-differs:\s*\S/m.test(codex)) continue;
+    const body = (s) => s.replace(/^---[\s\S]*?^---/m, '').replace(/^description\s*=[\s\S]*?\n(?=[a-z_]+\s*=)/m, '');
+    const [cc, xc] = [caps(body(claude)), caps(body(codex))];
+    for (const c of cc) {
+      if (!xc.has(c)) add('drift', `codex/agents/${t}: missing cap ${c} from agents/${a}`);
+    }
+    const [cb, xb] = [bans(body(claude)), bans(body(codex))];
+    for (const b of cb) {
+      if (!xb.has(b)) add('drift', `codex/agents/${t}: missing prohibition "${b}" from agents/${a}`);
+    }
+  }
+}
+
 // ------------------------------------------------ 9b. Codex mirror parity
 // Every Claude agent has a Codex twin and vice versa. A missing mirror is
 // invisible on the platform you are not using: the orchestrator spawns an agent

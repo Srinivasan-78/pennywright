@@ -37,10 +37,10 @@ put the rest in an ADR. Never exceed 5 because the run was a big one.
 
 If this repo already keeps such knowledge somewhere else -- a memory directory,
 `docs/decisions/` -- use that instead; detect what it uses rather than imposing
-a new system. The 5-line cap still applies to whatever file is re-sent on every
-turn.
+a new system; do not impose one. The 5-line cap still applies to whatever file
+is re-sent on every turn.
 
-Do not record what the code or git history already shows: file structure, what
+Do not restate what the code or git history already shows: file structure, what
 changed, past fixes, a changelog of this run. Those are discoverable for free,
 and writing them down means paying for them in every future session.
 
