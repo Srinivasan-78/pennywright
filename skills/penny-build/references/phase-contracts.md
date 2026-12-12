@@ -23,6 +23,18 @@ enough to plan accurately.
   project layout and the first vertical slice.
 - For existing apps: identify every module/file the change touches and the
   conventions to follow.
+- **If this is a monorepo, name the affected packages.** Detect it from any of:
+  `pnpm-workspace.yaml`, a `workspaces` field in the root `package.json`,
+  `[workspace]` in the root `Cargo.toml`, `go.work`, `nx.json`, or
+  `turbo.json`. Then record a `Packages:` line in `## Plan` listing the
+  workspace packages the change touches, by their package names, plus the
+  command that runs each one's suite.
+
+  This is PLAN's job because PLAN is the only phase that reads the repo
+  structure. Without that line, TEST and VERIFY have no way to know which
+  suites are relevant and fall back to running the whole tree — which on a
+  large monorepo is minutes to tens of minutes per phase, paid again on every
+  loop-back, to test packages the diff never touched.
 - Break the work into file-level tasks, ordered, each small enough to test. Cut by
   outcome rather than layer: one thin path a user can try beats "all the tables".
 - Define **acceptance criteria** as checkable statements ("POST /orders with an
@@ -50,6 +62,13 @@ in which case leave `Status` for the orchestrator to set.
 - Add regression/characterization tests as the scenario requires (bug repro;
   behavior-preservation for refactors).
 - Wire up the runner if missing (greenfield).
+- **Scope the run to `## Plan`'s `Packages:` line** when there is one. Run those
+  packages' suites, plus anything the root requires of every package (a shared
+  lint or typecheck gate that spans the workspace). Not the whole tree: running
+  it is minutes per phase on a real monorepo, repeated on every loop-back, and
+  it buries the failure you are looking for in output from packages the diff
+  never touched. With no `Packages:` line, run the whole suite — a missing line
+  means PLAN found no workspace, not that scoping was skipped.
 - Run the tests. Confirm they **fail**, and that each fails for the intended
   reason (assertion not met / route missing), not from a typo, import error, or
   missing fixture. Fix the tests until the only reason they fail is absent
@@ -127,8 +146,15 @@ scenario. State the count of unresolved `BLOCKING` findings.
 `## Review`.
 
 **Do:**
-- Run the **full** test suite, not just the phase tests.
-- Run lint, typecheck, and the production build.
+- Run the **full** test suite, not just the phase tests. "Full" means every
+  test in scope, where scope is the whole repo — unless `## Plan` recorded a
+  `Packages:` line, in which case it is those packages' full suites plus
+  whatever the root requires of every package. A monorepo's untouched packages
+  are not evidence about this change, and running them costs minutes per phase.
+- Run lint, typecheck, and the production build, scoped the same way. Keep any
+  root-level gate that spans the workspace: those are exactly the checks a
+  per-package run would miss, and they are the reason scoping is "those
+  packages plus the root" rather than "those packages".
 - Smoke-test the running app for the affected path: start it, exercise the new
   behavior (HTTP call, CLI invocation, UI action as available), capture output.
 - Walk the numbered acceptance criteria one by one and mark each Met / Not met

@@ -12,8 +12,13 @@ Read `## Plan` acceptance criteria, `## Tests`, `## Implement`, `## Review` in
 `BUILD_STATE.md`.
 
 Run these, and capture the result of each:
-- The FULL test suite, not just this phase's tests.
-- Lint, typecheck, and the production build.
+- The FULL test suite, not just this phase's tests. On a monorepo, "full" is
+  the `Packages:` line from `## Plan` plus every root-level gate that spans the
+  workspace -- not the whole tree. Untouched packages are not evidence about
+  this change, and running them costs minutes per phase. Keep the root gates:
+  they are exactly what a per-package run misses, which is why the scope is
+  "those packages plus the root" rather than "those packages".
+- Lint, typecheck, and the production build, scoped the same way.
 - A smoke test of the running app on the affected path: actually start it and
   exercise the new behavior — an HTTP call, a CLI invocation, a UI action as
   available. Capture the output as evidence.

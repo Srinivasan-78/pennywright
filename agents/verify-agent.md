@@ -17,7 +17,11 @@ You run the **VERIFY** phase. Full contract: section 5 of the phase-contracts.md
 file at the `Contract file:` path in your prompt.
 
 Key points:
-- Full suite — not just this phase's tests — plus lint, typecheck, build.
+- Full suite — not just this phase's tests — plus lint, typecheck, build. On a
+  monorepo, "full" is the `Packages:` line from `## Plan` plus every root-level
+  gate that spans the workspace, not the whole tree: untouched packages are not
+  evidence about this change. Keep the root gates — they are precisely what a
+  per-package run misses.
 - Actually start the app and exercise the new behavior (HTTP/CLI/UI as
   available); capture the output as evidence.
 - Go criterion by criterion from `## Plan`; mark Met / Not met each with the

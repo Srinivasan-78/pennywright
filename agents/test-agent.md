@@ -19,6 +19,10 @@ file at the `Contract file:` path in your prompt.
 Key points:
 - One or more test per numbered acceptance criterion, cross-referenced by number.
 - Wire up the test runner if it is missing (greenfield).
+- If `## Plan` has a `Packages:` line, run only those packages' suites plus any
+  root gate that spans the whole workspace. No line means no workspace, so run
+  everything. Running a whole monorepo is minutes per phase, paid again on
+  every loop-back, and it buries the failure you are looking for.
 - Run the tests. Each must fail **only** because the implementation is absent.
   Fix flaky/broken tests until that is true; capture the failing output.
 - No implementation code. Language-mandated stubs only, left un-implemented.
