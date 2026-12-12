@@ -107,6 +107,29 @@ for (const d of SKILLS) {
   if (f.description.length > 1400) add('skill', `${d}: description is an outsized per-session cost`);
 }
 
+// ------------------------------------------------- 1a. trigger collisions
+//
+// A pillar's description is its routing signal: the quoted phrases are what the
+// harness matches a request against. The same phrase in two descriptions is a
+// coin flip between pillars, and the user sees it as the kit randomly doing the
+// wrong thing. Fix by rewording one of them, never by making a description
+// longer -- it is loaded every session either way.
+{
+  const owner = new Map();
+  for (const d of SKILLS) {
+    const f = fm(read(p('skills', d, 'SKILL.md')));
+    if (!f?.description) continue;
+    for (const m of f.description.matchAll(/"([^"]{3,})"/g)) {
+      const phrase = m[1].trim().toLowerCase();
+      if (owner.has(phrase) && owner.get(phrase) !== d) {
+        add('trigger', `"${phrase}" is a trigger phrase in both ${owner.get(phrase)} and ${d} — it will misroute`);
+      } else {
+        owner.set(phrase, d);
+      }
+    }
+  }
+}
+
 // ------------------------------------------------------------------- 2. agents
 const AGENT_FIELDS = new Set(['name', 'description', 'tools', 'disallowedTools', 'model', 'permissionMode',
   'maxTurns', 'autoCompactWindow', 'skills', 'mcpServers', 'hooks', 'memory', 'background',
