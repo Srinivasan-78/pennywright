@@ -68,7 +68,7 @@ End with exactly this shape, and no prose around it:
 
 ```
 scope:      machine (~/.claude, ~/.codex)
-always-on:  3,144 -> 1,900 tokens
+always-on:  4,620 -> 2,840 tokens   (the kit is ~2,300 of the after)
 eff in/turn (7d): 142,354   [baseline saved as "pre"]
 
 claude:  settings.json (model=opus, effortLevel=xhigh, subagent=sonnet/medium)
@@ -134,8 +134,14 @@ Not sure? Use `/penny`. Choosing is its job.
 
 ### What it costs
 
-5 skills advertise a name and description every session, roughly 500 tokens in all,
-plus a short line per command and per agent. Skill bodies and references load only
-when used. Agents cost nothing beyond that line until spawned, and then they cost
-real money: a council is about eleven runs. On a small codebase with quiet tests
-the kit may not pay for itself. `scripts/miser-bench.mjs` is how you find out.
+About **2,300 tokens every session, before you type anything.** Measured, not
+estimated: 539 for the 5 skill descriptions, 1,575 for the 14 agent
+descriptions, 165 for the 11 command listings. The agents are the bulk of it,
+and they are the part you cannot avoid paying for — a description has to be
+specific enough to route on.
+
+Skill bodies and references load only when read, so they are free until used.
+Agents cost nothing beyond their listing until spawned, and then they cost real
+money: a council is about eleven runs. On a small codebase with quiet tests the
+kit may not pay for itself. `scripts/miser-bench.mjs` is how you find out, and
+`baseline diff` is how you prove it.

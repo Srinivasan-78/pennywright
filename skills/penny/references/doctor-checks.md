@@ -26,12 +26,18 @@ These make the kit look installed while doing nothing. Check them first.
 | A2 | `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` | `=1` | Same, for models. Every agent's `model:` is ignored. |
 | A3 | Filter hook wiring | file exists but no `PreToolUse` entry references it, **or** an entry references a path that does not exist | Either way the filter is inert and nothing tells you. |
 | A4 | `$AGENT_KIT` / `$MISER` | both unset, `~/.claude/pennywright` absent, and no `scripts/` directory two levels above this skill's directory | Every script path in every skill breaks. |
-| A5 | Half-pinned agents | any agent file with `model:` and no `effort:` (Claude), or `model` without `model_reasoning_effort` (Codex) | The unset half resolves from a lower-priority source — usually the parent's expensive value. |
+| A5 | Half-pinned agents | a **Sonnet** agent file with `model:` and no `effort:` (Claude), or any Codex file with `model` and no `model_reasoning_effort` | The unset half resolves from a lower-priority source — usually the parent's expensive value. |
 | A6 | Duplicate skills | the same skill `name` in two of `~/.claude/skills`, `.claude/skills`, `~/.agents/skills` | Both are advertised every session; you pay twice for one skill. |
 
 ```bash
 env | grep -E '^(CLAUDE_CODE_EFFORT_LEVEL|CLAUDE_CODE_SUBAGENT_MODEL_FORCE|CLAUDE_CODE_SUBAGENT_MODEL|CLAUDE_CODE_SUBAGENT_EFFORT|AGENT_KIT|MISER)=' || echo "(none set)"
 ```
+
+A5 exempts the Haiku agents. Their missing `effort:` is deliberate, not a
+half-pin: `model-policy.md` §1.1 explains that the `haiku` alias has pointed at
+models which reject the effort parameter, so the field is omitted to keep the
+spawn working. Flagging the 4 Hands-tier agents would be 4 false fails out of
+14, which teaches the user to ignore section A — the one section they must not.
 
 A1 and A2 may be set in a shell profile rather than settings.json — check both,
 and name the file you found it in. A setting the doctor cannot locate is a
@@ -96,7 +102,7 @@ bash "$AGENT_KIT/scripts/context-report.sh"
 | cache read share | > 90%; under ~80% is a problem | Something mutates the prompt prefix mid-session — an edited CLAUDE.md, a toggled MCP server, a mid-session model switch. Model routing is irrelevant until this is fixed. `/penny-miser session`. |
 | eff input / turn | trending down after setup | The dominant term. `/penny-miser audit` ranks the sinks. |
 | thinking share of output | < ~35% on routine work | Effort too high for what you mostly do. `/penny-miser model`. |
-| always-on tokens | < ~2k | Skill listing, MCP schemas, CLAUDE.md. `/penny-miser audit`. |
+| always-on tokens | < ~3k | The kit itself is ~2.3k of that (measured: 539 for 5 skill descriptions, 1,575 for 14 agents, 165 for 11 commands), so a target under that is unreachable while it is installed. Above ~3k the excess is yours: MCP schemas, CLAUDE.md, skills you never fire. `/penny-miser audit`. |
 
 No session logs yet → report `skip` for section D and say there is nothing to
 measure, rather than reporting zeros as if they were healthy.
@@ -132,7 +138,7 @@ B claude config
 D measured (7d)
   warn  cache read share             71%  (target >90%)
   ok    eff input/turn               38,400
-  ok    always-on                    1,870 tokens
+  ok    always-on                    2,840 tokens  (kit ~2,300 of it)
 
 highest-value fix: reinstall the filter hook — settings.json points at a file
 that is not there, so every Bash result has been entering context unfiltered.
