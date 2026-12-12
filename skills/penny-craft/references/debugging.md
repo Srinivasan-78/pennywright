@@ -95,3 +95,50 @@ Write the number, the machine and the input before changing anything. Profile,
 change the largest cost, measure the same way again. Three runs at least, median
 reported. If the result is surprisingly good, suspect the measurement: warm cache,
 smaller input, skipped work, or an error returned early.
+
+## Production incidents
+
+The method above assumes you can take your time. In an incident you cannot, and
+the order changes.
+
+**Mitigate before you diagnose.** Roll back, disable the flag, scale out, fail
+over. Every minute spent understanding the cause is a minute the users are
+still broken, and the cause is usually easier to find once the pressure is off
+and you can reproduce it somewhere safe. The one exception is a mitigation that
+destroys the evidence: take a snapshot of the logs and the bad data first, then
+mitigate.
+
+**Build the timeline from logs and traces, with every read capped.** Production
+logs are unbounded and an incident is the worst moment to blow up your context:
+
+```bash
+grep -m 20 -i 'error\|fatal\|panic' app.log    # first 20 matches, then stop
+tail -n 200 app.log                            # the end, not the whole file
+```
+
+`-m` and `-n` are not politeness. A 2 GB log read whole leaves no room to think
+about what it said. What you want is four timestamps: when it started, when it
+was noticed, when the last deploy or config change landed, and when it was
+mitigated. The gap between the first two is your detection gap.
+
+**Establish the blast radius before writing any postmortem.** Which users, how
+many, which endpoints, over what window, and whether any data was written wrong.
+"Everything was down" and "0.3% of writes silently dropped a field" need
+different responses, and the second is worse. Durable damage ranks above
+downtime: an outage ends, bad rows persist.
+
+**The postmortem is 5 lines.** Blameless, and written while it is fresh:
+
+```
+Impact:    what broke, for whom, how long, any durable damage
+Cause:     the mechanism, not the person
+Fix:       what was changed, and whether it is permanent or a stopgap
+Detection: how long until someone knew, and why not sooner
+Follow-up: the one change that prevents recurrence, with an owner
+```
+
+Five lines because a five-page postmortem is filed and a five-line one is read.
+If Follow-up lists six items, nothing will happen; pick the one that would have
+prevented this and let the rest be ordinary backlog. "The person should be more
+careful" is not a cause, and a system that depends on nobody making a mistake
+has already failed.
