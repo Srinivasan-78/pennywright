@@ -87,18 +87,21 @@ test.describe('API Interception @example', () => {
 
     await page.goto('https://example.com/form');
 
-    // Fill and submit form
     await page.fill('input[name="email"]', 'test@example.com');
-    await page.click('button[type="submit"]');
 
-    // Wait for request
-    await page.waitForTimeout(1000);
+    // Wait for the request itself, not for a second. A fixed sleep is a bet on
+    // the slowest machine that will ever run this: too short and it flakes in
+    // CI, too long and every run pays it. waitForRequest resolves the moment
+    // the request is made and fails fast if it never is.
+    const [request] = await Promise.all([
+      page.waitForRequest('**/api/submit'),
+      page.click('button[type="submit"]'),
+    ]);
 
-    // Verify request was captured
     expect(capturedRequests.length).toBeGreaterThan(0);
-    if (capturedRequests[0].postData) {
-      expect(capturedRequests[0].postData).toContain('email');
-    }
+    // Assert the payload outright. Wrapping it in `if (postData)` means a
+    // request that sent no body passes this test silently.
+    expect(request.postData()).toContain('email');
   });
 
   test('simulate network conditions', async ({ page }) => {
@@ -151,28 +154,27 @@ test.describe('API Interception @example', () => {
   });
 
   test('track failed requests', async ({ page }) => {
-    const failedRequests: string[] = [];
-
-    page.on('requestfailed', request => {
-      failedRequests.push(request.url());
-    });
-
     await page.route('**/broken/**', route => {
       route.abort('failed');
     });
 
     await page.goto('https://example.com');
 
-    // Trigger request to broken resource
-    await page.evaluate(() => {
-      const img = new Image();
-      img.src = '/broken/image.png';
-    });
+    // Wait for the failure event rather than sleeping, then assert on it.
+    // `toBeGreaterThanOrEqual(0)` was the previous assertion: a length is never
+    // negative, so it passed whether or not the request failed, whether or not
+    // the route matched, and whether or not the listener was ever attached. An
+    // assertion that cannot fail is worse than none, because it reports green.
+    const [failed] = await Promise.all([
+      page.waitForEvent('requestfailed'),
+      page.evaluate(() => {
+        const img = new Image();
+        img.src = '/broken/image.png';
+      }),
+    ]);
 
-    await page.waitForTimeout(500);
-
-    // Verify failure was tracked
-    expect(failedRequests.length).toBeGreaterThanOrEqual(0);
+    expect(failed.url()).toContain('/broken/image.png');
+    expect(failed.failure()?.errorText).toBeTruthy();
   });
 
   test('verify response headers', async ({ page }) => {

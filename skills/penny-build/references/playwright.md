@@ -57,7 +57,17 @@ page.getByTestId('chart')          // last resort
 ```
 
 Assert with `await expect(locator)…`, which retries until true. Never
-`waitForTimeout`: it is both slow and flaky.
+`waitForTimeout`: it is both slow and flaky — a fixed sleep is a bet on the
+slowest machine that will ever run the suite, so it costs its full length on
+every pass and still races on a loaded CI box. What to use instead:
+
+| Waiting for | Use |
+|-------------|-----|
+| text, state, count, visibility | `await expect(locator)…` — it polls |
+| a request or response | `page.waitForRequest` / `waitForResponse`, in a `Promise.all` with the click that triggers it |
+| any other event | `page.waitForEvent('requestfailed')` and friends |
+| a URL change | `page.waitForURL(/…/)` — a RegExp when the value is in the query string, since a glob's `**/` wants a path separator |
+| an animation to settle before a screenshot | `toHaveScreenshot(name, { animations: 'disabled' })`, which fast-forwards to the end state |
 
 ```ts
 test('rejects an expired card', async ({ page }) => {

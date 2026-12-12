@@ -211,5 +211,7 @@ full trail. Do not paste the whole state file into the chat.
 - `references/state-schema.md` — the shape of `BUILD_STATE.md`.
 - `references/playwright.md` — browser tests: setup, patterns, debugging. Read it
   alone, without the loop, when that is all the user asked for. `examples/` holds
-  seven working specs.
+  seven **pattern** specs: they type-check and show the shape, but they point at
+  `example.com`, so none of them passes until you change the URLs and selectors.
+  Calling them "working" sends an agent to run them and report a false failure.
 - `templates/BUILD_STATE.md` — copy this into the working repo per run.

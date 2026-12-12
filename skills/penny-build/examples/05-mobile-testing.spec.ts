@@ -23,24 +23,30 @@ test.describe('Mobile Testing @example', () => {
     await page.goto('https://example.com');
 
     // Get viewport size
+    // 390x664 in Playwright's registry, not 390x844: the descriptor's height is
+    // the visible viewport, with the browser chrome already subtracted.
     const size = page.viewportSize();
     expect(size?.width).toBe(390);
-    expect(size?.height).toBe(844);
+    expect(size?.height).toBe(664);
 
     await context.close();
   });
 
   test('iPad viewport', async ({ browser }) => {
+    // 'iPad Pro 11' is the registry key. There is no plain 'iPad Pro', and a
+    // missing key is undefined, which spreads nothing -- the context would
+    // silently open at the default desktop viewport and the test would pass
+    // while testing the wrong thing.
     const context = await browser.newContext({
-      ...devices['iPad Pro'],
+      ...devices['iPad Pro 11'],
     });
 
     const page = await context.newPage();
     await page.goto('https://example.com');
 
-    // Check tablet layout
     const size = page.viewportSize();
-    expect(size?.width).toBeGreaterThan(500);
+    expect(size?.width).toBe(834);
+    expect(size?.height).toBe(1194);
 
     await context.close();
   });
@@ -83,38 +89,41 @@ test.describe('Mobile Testing @example', () => {
     await page.setViewportSize({ width: 375, height: 667 });
     await page.goto('https://example.com/carousel');
 
-    // Get initial element
-    const initialItem = await page.locator('.carousel-item.active').textContent();
+    const active = page.locator('.carousel-item.active');
+    const initialItem = await active.textContent();
 
-    // Simulate swipe by dragging
-    const carousel = page.locator('.carousel');
-    const box = await carousel.boundingBox();
+    // Assert the box exists instead of wrapping the swipe in `if (box)`: with
+    // the guard, a missing carousel skips the gesture and the test still passes.
+    const box = await page.locator('.carousel').boundingBox();
+    expect(box).not.toBeNull();
 
-    if (box) {
-      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-      await page.mouse.down();
-      await page.mouse.move(box.x + 50, box.y + box.height / 2);
-      await page.mouse.up();
-    }
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box!.x + 50, box!.y + box!.height / 2);
+    await page.mouse.up();
 
-    // Verify carousel changed
-    await page.waitForTimeout(500);
-    const newItem = await page.locator('.carousel-item.active').textContent();
-    expect(typeof newItem).toBe('string');
+    // Wait for the text to change, not for half a second. `expect.not` polls,
+    // so this passes as soon as the slide advances and fails with the actual
+    // value if it never does -- where `typeof newItem === 'string'` passed even
+    // when the carousel had not moved at all.
+    await expect(active).not.toHaveText(initialItem ?? '');
   });
 
   test('landscape orientation', async ({ browser }) => {
+    // Use the registry's landscape descriptor rather than transposing the
+    // portrait numbers by hand: it also flips isMobile, hasTouch and the
+    // device scale factor, which a viewport override leaves on the portrait
+    // values. ('iPhone 12 landscape' is 750x340, not 664x390.)
     const context = await browser.newContext({
-      ...devices['iPhone 12'],
-      viewport: { width: 844, height: 390 }, // landscape
+      ...devices['iPhone 12 landscape'],
     });
 
     const page = await context.newPage();
     await page.goto('https://example.com');
 
-    // Verify landscape layout
     const size = page.viewportSize();
-    expect(size?.width).toBeGreaterThan(size?.height!);
+    expect(size?.width).toBe(750);
+    expect(size?.height).toBe(340);
 
     await context.close();
   });

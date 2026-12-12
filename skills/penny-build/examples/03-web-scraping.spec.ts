@@ -50,7 +50,11 @@ test.describe('Web Scraping @example', () => {
       if (isDisabled) break;
 
       await nextButton.click();
-      await page.waitForURL(`**/page=${currentPage + 1}`);
+      // A RegExp, not a glob. `**/page=2` never matches
+      // `…/listings?page=2`: the page number is in the query string, and a
+      // glob's `**/` wants a path separator before it. The wait would time out
+      // on a working site.
+      await page.waitForURL(new RegExp(`[?&]page=${currentPage + 1}(?:&|$)`));
       currentPage++;
     }
 
@@ -160,7 +164,10 @@ test.describe('Web Scraping @example', () => {
       const content = await page.locator('.content').textContent();
       expect(content).toBeTruthy();
     } catch (error) {
-      console.log('Content did not load:', error.message);
+      // A catch variable is `unknown` under --strict, so `error.message` does
+      // not compile. Narrow it rather than casting to any.
+      const reason = error instanceof Error ? error.message : String(error);
+      console.log('Content did not load:', reason);
       // Fall back to alternative selector
       const fallback = await page.locator('.fallback-content').textContent();
       expect(fallback).toBeTruthy();

@@ -74,12 +74,15 @@ test.describe('Visual Regression @example', () => {
   test('visual regression with animations', async ({ page }) => {
     await page.goto('https://example.com/animations');
 
-    // Wait for animation to complete
-    await page.waitForTimeout(2000);
-
-    // Take screenshot after animation
+    // `animations: 'disabled'` is the right answer here, not a 2-second sleep.
+    // It finishes CSS animations and transitions and fast-forwards them to
+    // their end state before the shot, so the screenshot is deterministic. The
+    // sleep was both slower on every run and still racy on a slow machine,
+    // which is the worst of both.
     const element = page.locator('.animated-element');
-    await expect(element).toHaveScreenshot('animated-state.png');
+    await expect(element).toHaveScreenshot('animated-state.png', {
+      animations: 'disabled',
+    });
   });
 
   test('dark mode comparison', async ({ browser }) => {

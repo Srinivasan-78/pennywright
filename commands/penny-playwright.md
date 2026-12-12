@@ -20,5 +20,6 @@ whole file.
 | `examples` | §5 Examples |
 | `question` | whichever section answers it |
 
-Working specs are in `skills/penny-build/examples/`. Answer from that section,
-then stop.
+Pattern specs are in `skills/penny-build/examples/` — they target `example.com`,
+so they show the shape but do not pass as-is. Answer from that section, then
+stop.

@@ -98,28 +98,30 @@ test.describe('Performance @example', () => {
   });
 
   test('measure API response times', async ({ page }) => {
-    const apiTimes: any[] = [];
+    const apiTimes: { url: string; duration: number }[] = [];
 
-    page.on('response', response => {
-      if (response.url().includes('/api/')) {
-        const request = response.request();
-        const timing = response.timing();
-
-        apiTimes.push({
-          url: response.url(),
-          status: response.status(),
-          duration: timing.responseEnd - timing.requestStart,
-        });
-      }
+    // `timing()` lives on Request, never on Response, so `response.timing()`
+    // does not compile. Read it on 'requestfinished': that is the only point
+    // where responseEnd is populated -- on the 'response' event the body is
+    // still arriving and the field is -1.
+    page.on('requestfinished', request => {
+      if (!request.url().includes('/api/')) return;
+      const timing = request.timing();
+      apiTimes.push({
+        url: request.url(),
+        duration: timing.responseEnd - timing.requestStart,
+      });
     });
 
     await page.goto('https://example.com');
 
-    if (apiTimes.length > 0) {
-      console.table(apiTimes);
-      const slowestApi = apiTimes.sort((a, b) => b.duration - a.duration)[0];
-      expect(slowestApi.duration).toBeLessThan(5000);
-    }
+    // No `if (length > 0)` guard: a wrapped assertion passes loudest when the
+    // listener never fired, which is the one failure worth catching. On a page
+    // with no /api/ calls, delete this test rather than skipping its check.
+    expect(apiTimes.length).toBeGreaterThan(0);
+    console.table(apiTimes);
+    const slowest = apiTimes.sort((a, b) => b.duration - a.duration)[0];
+    expect(slowest.duration).toBeLessThan(5000);
   });
 
   test('measure JavaScript execution time', async ({ page }) => {
