@@ -171,10 +171,59 @@ export AGENT_KIT="/path/to/pennywright"     # in your shell profile
 
 For the hook, see
 [the Claude Code guide](skills/penny/references/claude-setup.md). Copying the file
-is not enough: `settings.json` has to name it. On Windows use `python`, not
-`python3`.
+is not enough: `settings.json` has to name it. Detect the interpreter rather
+than assuming: `python3`, then `python`, then `py -3`. On a standard Windows
+install only the last two exist, and a `settings.json` naming a missing
+interpreter fails silently.
+
+A manual copy has no version marker of its own, so record one when you copy:
+
+```bash
+node -e "console.log(require('./.claude-plugin/plugin.json').version)" \
+  > ~/.claude/.pennywright-version
+```
+
+Keep it outside `skills/*/templates/`, which is copied verbatim into user
+repos — a version header in there would land in their project.
 
 </details>
+
+## Updating and uninstalling
+
+**Plugin install.** `/plugin update pennywright`, or remove it with
+`/plugin uninstall pennywright`. The cache directory goes with it; nothing is
+left in `~/.claude/skills`, `agents` or `commands`, because a plugin never
+wrote there.
+
+**Manual copy.** Update by re-copying the four paths, which overwrites in place:
+
+```bash
+cp -r skills/*    ~/.claude/skills/
+cp agents/*.md    ~/.claude/agents/
+cp commands/*.md  ~/.claude/commands/
+node -e "console.log(require('./.claude-plugin/plugin.json').version)" \
+  > ~/.claude/.pennywright-version
+```
+
+Uninstall by name rather than wildcard, so nothing of yours is caught:
+
+```bash
+rm -rf ~/.claude/skills/penny ~/.claude/skills/penny-{build,craft,design,miser}
+rm -f  ~/.claude/agents/{plan,test,implement,review,verify,remember,improve,scout}-agent.md
+rm -f  ~/.claude/agents/council-{architect,skeptic,pragmatist,operator,economist,referee}.md
+rm -f  ~/.claude/commands/penny*.md
+rm -f  ~/.claude/.pennywright-version
+```
+
+Then remove the `PreToolUse` entry from `settings.json` and `AGENT_KIT` from
+your shell profile. The hook file itself is `~/.claude/hooks/filter-tool-output.py`;
+delete it only if nothing else uses it.
+
+**Do not run both at once.** A plugin install and a manual copy advertise every
+skill, agent and command twice, so you pay about 2,270 tokens a session for
+nothing, and the two can be different versions — which is worse than the
+duplicate cost, because you cannot tell which instructions an agent actually
+followed. `/penny-doctor` checks A6 and A7 for this.
 
 <details>
 <summary>Codex</summary>

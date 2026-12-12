@@ -28,6 +28,8 @@ These make the kit look installed while doing nothing. Check them first.
 | A4 | `$AGENT_KIT` / `$MISER` | both unset, `~/.claude/pennywright` absent, and no `scripts/` directory two levels above this skill's directory | Every script path in every skill breaks. |
 | A5 | Half-pinned agents | a **Sonnet** agent file with `model:` and no `effort:` (Claude), or any Codex file with `model` and no `model_reasoning_effort` | The unset half resolves from a lower-priority source — usually the parent's expensive value. |
 | A6 | Duplicate skills | the same skill `name` in two of `~/.claude/skills`, `.claude/skills`, `~/.agents/skills` | Both are advertised every session; you pay twice for one skill. |
+| A7 | Two installs at once | a plugin install under `~/.claude/plugins/cache/*/pennywright/` **and** a manual copy at `~/.claude/skills/penny` | Every skill, agent and command is advertised twice — about 2,270 wasted tokens a session — and the two can be different versions, so you cannot tell which instructions an agent followed. |
+| A8 | Version drift | a manual copy whose `~/.claude/.pennywright-version` does not match this package's `.claude-plugin/plugin.json` `version`, or is missing | The install is advertising instructions from an older release while the docs you are reading describe this one. |
 
 ```bash
 env | grep -E '^(CLAUDE_CODE_EFFORT_LEVEL|CLAUDE_CODE_SUBAGENT_MODEL_FORCE|CLAUDE_CODE_SUBAGENT_MODEL|CLAUDE_CODE_SUBAGENT_EFFORT|AGENT_KIT|MISER)=' || echo "(none set)"
@@ -38,6 +40,25 @@ half-pin: `model-policy.md` §1.1 explains that the `haiku` alias has pointed at
 models which reject the effort parameter, so the field is omitted to keep the
 spawn working. Flagging the 4 Hands-tier agents would be 4 false fails out of
 14, which teaches the user to ignore section A — the one section they must not.
+
+A7 and A8 together:
+
+```bash
+ls -d ~/.claude/plugins/cache/*/pennywright/*/ 2>/dev/null   # plugin install
+ls -d ~/.claude/skills/penny 2>/dev/null                     # manual copy
+cat ~/.claude/.pennywright-version 2>/dev/null               # what the copy is
+node -e "console.log(require('$AGENT_KIT/.claude-plugin/plugin.json').version)"
+```
+
+A plugin install needs no version marker: its path contains the version. A
+manual copy has none, which is why the install step writes
+`~/.claude/.pennywright-version`. A missing marker is a warn, not a fail —
+older copies predate it — but say that the version cannot be confirmed rather
+than reporting it as current.
+
+If A7 fires, name which one to remove: keep the plugin install, since
+`/plugin update` maintains it, and the manual copy will otherwise drift
+silently. Never delete either without the user saying so.
 
 A1 and A2 may be set in a shell profile rather than settings.json — check both,
 and name the file you found it in. A setting the doctor cannot locate is a
