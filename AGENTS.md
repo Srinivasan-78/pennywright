@@ -102,6 +102,16 @@ The product is prose that another model has to act on, so:
 node tools/audit.mjs
 ```
 
+CI also type-checks `skills/penny-build/examples/*.spec.ts` against real
+Playwright types, in its own job. The pins (`@playwright/test@1.66.0`,
+`typescript@7.0.2`) are inline in `.github/workflows/ci.yml` and are bumped by
+editing them there: Dependabot cannot see them, because by design this repo
+ships no manifest for it to read. It installs into a temp directory for the
+same reason — a `package.json` or `node_modules` must never land in the repo.
+**That job costs about 45–60 s of CI**, almost all of it the npm install, and
+it exists because three example specs shipped calls that do not exist and only
+a type checker finds that class.
+
 Exits 0 when clean, 1 with a grouped report otherwise. CI runs it alongside
 the smoke tests (`node --test tools/smoke.test.mjs`), the hook selftest and the
 `rust-cli` cargo checks.

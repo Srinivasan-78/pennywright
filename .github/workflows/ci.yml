@@ -49,6 +49,40 @@ jobs:
       - name: Run contrast selftest
         run: python skills/penny-design/scripts/contrast.py --selftest
 
+  # The 7 example specs are the first code a user copies, and three of them
+  # shipped calls that did not exist (response.timing(), devices['iPad Pro']).
+  # Only a type checker with the real Playwright types catches that class.
+  #
+  # Installed into a temp directory on purpose: the plugin ships no build and no
+  # dependencies, so a package.json or node_modules must never land in the repo.
+  # Costs about 45-60 s of CI, almost all of it the npm install.
+  #
+  # To bump the pins: change the two versions below. Dependabot does not see
+  # them, because by design there is no manifest here for it to read.
+  playwright-examples-typecheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7
+        with:
+          node-version: '22'
+      - name: Type-check skills/penny-build/examples/*.spec.ts
+        run: |
+          WORK="$(mktemp -d)"
+          cp skills/penny-build/examples/*.spec.ts "$WORK/"
+          cd "$WORK"
+          # Its own package root, or npm walks up and installs nothing.
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund \
+            @playwright/test@1.66.0 typescript@7.0.2
+          ./node_modules/.bin/tsc --noEmit --strict \
+            --module nodenext --moduleResolution nodenext --skipLibCheck \
+            ./*.spec.ts
+
   rust-cli:
     runs-on: ubuntu-latest
     timeout-minutes: 15
