@@ -242,4 +242,8 @@ full trail. Do not paste the whole state file into the chat.
   seven **pattern** specs: they type-check and show the shape, but they point at
   `example.com`, so none of them passes until you change the URLs and selectors.
   Calling them "working" sends an agent to run them and report a false failure.
+- `references/release.md` — cutting a release: the semver rule, a changelog
+  built from commits since the last tag, verifying the built artifact rather
+  than the source, and the rollback note. Publishing always waits for the
+  user's explicit go-ahead.
 - `templates/BUILD_STATE.md` — copy this into the working repo per run.
