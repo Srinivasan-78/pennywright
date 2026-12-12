@@ -29,6 +29,26 @@ Started: <ISO date>
 - `## Loop log` — one line per phase transition and loop-back:
   `2026-09-07 IMPLEMENT→REVIEW iter2` / `REVIEW→IMPLEMENT iter2: 2 blocking (null deref, missing authz)`.
 
+## Resuming
+
+The header exists so a run can be picked up without reading the body. To
+resume:
+
+1. Read the **header only** — `Status`, `Iteration`, `Baseline`. The body is
+   append-mostly and grows every iteration, so by iteration 3 reading it whole
+   costs more than the phase you are about to run. The verbose evidence is in
+   this file exactly so it stays out of the orchestrator's context; reading it
+   to find your place defeats the design.
+2. Compare the last `## Loop log` line to `Status`. A phase appends its
+   Loop-log line as its final act, so a `Status` with no matching line for the
+   current `Iteration` means that phase died part-way.
+3. An interrupted phase is **re-run from scratch**, not continued. A
+   half-written section is indistinguishable from a finished one to the next
+   phase, which is how a loop ends up trusting tests that were never run.
+4. `Baseline` is never re-recorded on resume. REVIEW and VERIFY diff against
+   it, so replacing it with the current HEAD hides every change the run has
+   already made.
+
 ## Rules
 
 - A subagent edits only its own section, the `## Loop log`, and the header

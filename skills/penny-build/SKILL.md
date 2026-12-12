@@ -40,6 +40,34 @@ Phases, in order:
 
 ### Step 0 — set up the run
 
+**If `./BUILD_STATE.md` already exists, or the user said `resume`, do this
+instead of the rest of Step 0:**
+
+1. **Read only the header**, the first ~10 lines: `Status`, `Iteration`,
+   `Baseline`. Nothing else. The state file grows every iteration — three
+   iterations of a real feature is thousands of lines of logs and diffs, which
+   is deliberate, because that evidence is in the file precisely so it is not
+   in your context. Reading it whole to find out where you are costs more than
+   the next phase will.
+2. **Check the last phase actually finished.** Read the final line of
+   `## Loop log` and compare it to `Status`. Every phase appends a Loop-log line
+   as its last act, so:
+   - the log's latest transition matches `Status` → the phase completed, go to 3;
+   - `Status` names a phase with **no** Loop-log line for this iteration → that
+     phase was interrupted part-way. **Re-run it from scratch.** Do not continue
+     it: a half-written section looks like a finished one to the next phase, and
+     IMPLEMENT resuming its own partial work is how a loop silently skips the
+     tests it never ran.
+3. **Continue from `Status`.** Spawn that phase's agent with the usual brief.
+   Say in one line what you resumed and whether you re-ran an interrupted
+   phase, so the user can stop you if the state is stale.
+
+Then skip to Step 1. Do not re-fill the header, do not re-record `Baseline` —
+REVIEW and VERIFY diff against the original, and a fresh `git rev-parse HEAD`
+would silently exclude everything the run has already built.
+
+For a fresh run:
+
 1. Confirm the working repo (the app being built), not this skill's repo. Note
    its absolute path and this skill's own base directory (given to you when the
    skill loads) — you pass both to every subagent.
