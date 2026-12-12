@@ -59,6 +59,7 @@ words from the start: placeholder text hides every real layout problem.
 | Headlines, buttons, errors, empty states, prose | `references/copy.md` |
 | Dashboards, tables, charts, forms, and every UI state | `references/screens.md` |
 | Animation, loading, images, page speed | `references/motion-speed.md` |
+| READMEs, ADRs, API docs, developer-facing error messages | `references/docs.md` |
 
 Read the ones the task touches. A button color does not need all seven.
 

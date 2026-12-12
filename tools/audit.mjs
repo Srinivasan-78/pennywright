@@ -250,6 +250,13 @@ for (const f of DOCS) {
       if (!fs.existsSync(path.join(dir, m[1]))) add('ref', `${rel(f)}: missing ${m[1]}`);
     }
   }
+  // Skill-qualified paths: `penny-design/references/docs.md`. Neither the
+  // skill-relative nor the repo-root check saw these, so a cross-pillar
+  // pointer could name a file that was never written — the worst failure in
+  // this design, because the agent spawns anyway and runs with no contract.
+  for (const m of src.matchAll(/`(penny(?:-[a-z]+)?)\/((?:references|templates|scripts|examples)\/[A-Za-z0-9_.\-]+\.(?:md|py|ts|mjs|sh|json))`/g)) {
+    if (!fs.existsSync(p('skills', m[1], m[2]))) add('ref', `${rel(f)}: missing skills/${m[1]}/${m[2]}`);
+  }
   // Repo-root-relative paths quoted in backticks.
   for (const m of src.matchAll(/`((?:skills|agents|commands|codex|scripts|hooks|reference|tools)\/[A-Za-z0-9_.\-/]*\.(?:md|mjs|sh|py|json|toml|sample))`/g)) {
     const local = inSkill && fs.existsSync(p(inSkill[0], m[1]));

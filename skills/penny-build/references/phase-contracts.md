@@ -211,7 +211,9 @@ rest in an ADR.
 `docs/adr/NNNN-<slug>.md` is numbered sequentially from the highest existing
 entry, and holds three headings and nothing else: **Context**, **Decision**,
 **Consequences**. One page. The rejected option and why belongs under Decision —
-it is usually the more valuable half. Create `.penny/` if it does not exist.
+it is usually the more valuable half. The full shape, and why each part earns
+its place, is `penny-design/references/docs.md`. Create `.penny/` if it does
+not exist.
 
 Match the repo if it already keeps knowledge somewhere else (a `docs/decisions/`
 directory, a memory dir) — the caps still apply to whatever file is re-sent every

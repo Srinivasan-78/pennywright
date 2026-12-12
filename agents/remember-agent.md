@@ -28,7 +28,8 @@ Key points:
     an unrelated task wrong without this?"
   - **a decision and its rationale → `docs/adr/NNNN-<slug>.md`**, numbered from
     the highest existing entry: three headings, Context, Decision,
-    Consequences, one page, with the rejected option under Decision.
+    Consequences, one page, with the rejected option under Decision. The shape
+    is `penny-design/references/docs.md`.
   - **a fact, gotcha or env quirk → `.penny/notes.md`**, appended. Create
     `.penny/` if absent.
 - If more than 5 notes pass the every-turn test, pick the 5 that matter most and
