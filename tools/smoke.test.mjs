@@ -1,11 +1,15 @@
 #!/usr/bin/env node
 /**
  * Smoke tests: no network, no dependencies, no writes outside a temp dir.
- *   node test/smoke.test.mjs
+ *   node --test tools/smoke.test.mjs
  *
  * Covers the two places a bug is expensive: the session-log accounting
  * (double counting inflates every number) and the Bash filter hook
  * (a bad rewrite changes what actually runs).
+ *
+ * It exercises the shipped copies under scripts/ and hooks/, and the installer
+ * CLI under tokenmiser/bin/. The tokenmiser/ copies are covered only because
+ * CI diffs them against the shipped ones.
  */
 
 import fs from 'node:fs';
@@ -165,14 +169,14 @@ test('hook emits valid JSON on garbage input', () => {
 
 test('installer dry run writes nothing', () => {
   const dest = path.join(fakeHome, 'skills');
-  const r = run(process.execPath, [path.join(ROOT, 'bin', 'tokenmiser.mjs'), 'install', '--dry-run', '--yes']);
+  const r = run(process.execPath, [path.join(ROOT, 'tokenmiser', 'bin', 'tokenmiser.mjs'), 'install', '--dry-run', '--yes']);
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /install\s+miser-/);
   assert.equal(fs.existsSync(dest), false, 'dry run must not create the skills directory');
 });
 
 test('installer copies skills into a scoped target', () => {
-  const r = run(process.execPath, [path.join(ROOT, 'bin', 'tokenmiser.mjs'), 'install', '--yes', '--copy', '--only', 'help,bench']);
+  const r = run(process.execPath, [path.join(ROOT, 'tokenmiser', 'bin', 'tokenmiser.mjs'), 'install', '--yes', '--copy', '--only', 'help,bench']);
   assert.equal(r.status, 0, r.stderr);
   assert.ok(fs.existsSync(path.join(fakeHome, 'skills', 'miser-help', 'SKILL.md')));
   assert.ok(fs.existsSync(path.join(fakeHome, 'skills', 'miser-bench', 'SKILL.md')));
@@ -180,13 +184,13 @@ test('installer copies skills into a scoped target', () => {
 });
 
 test('installer rejects an unknown skill name', () => {
-  const r = run(process.execPath, [path.join(ROOT, 'bin', 'tokenmiser.mjs'), 'install', '--yes', '--only', 'nope']);
+  const r = run(process.execPath, [path.join(ROOT, 'tokenmiser', 'bin', 'tokenmiser.mjs'), 'install', '--yes', '--only', 'nope']);
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /unknown skill/);
 });
 
 test('uninstall removes what install wrote', () => {
-  const r = run(process.execPath, [path.join(ROOT, 'bin', 'tokenmiser.mjs'), 'uninstall', '--yes']);
+  const r = run(process.execPath, [path.join(ROOT, 'tokenmiser', 'bin', 'tokenmiser.mjs'), 'uninstall', '--yes']);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(fs.existsSync(path.join(fakeHome, 'skills', 'miser-help')), false);
 });

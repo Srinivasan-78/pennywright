@@ -400,11 +400,14 @@ tokenmiser/
 │   └── rates.json              optional USD prices, so reports show dollars
 ├── hooks/filter-tool-output.py the PreToolUse filter (has a --selftest)
 ├── reference/techniques.md     52 techniques, with sources and reported numbers
-├── bench/results.md            your own A/B log
-└── test/smoke.test.mjs         20 tests, no network, no dependencies
+└── bench/results.md            your own A/B log
 ```
 
-Run the tests with `npm test`. Every pull request and push to main runs these smoke tests automatically via GitHub Actions.
+The smoke tests live one level up, at `../tools/smoke.test.mjs`: 20 tests, no
+network, no dependencies. They run the pennywright copies of these scripts, and
+CI diffs those against this tree, so a divergence fails rather than going
+untested. Run them with `npm test`. Every pull request and push to main runs
+them automatically via GitHub Actions.
 
 ---
 

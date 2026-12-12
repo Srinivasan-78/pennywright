@@ -19,7 +19,8 @@ changes what "correct" means, so read this before editing.
 | `scripts/`, `hooks/`, `reference/` | the executable substrate the skills call |
 | `tools/audit.mjs` | maintainer consistency check — run it before committing |
 | `rust-cli/` | standalone Rust port of `scripts/context-report.sh` (a Cargo project; the plugin never loads it) |
-| `tokenmiser/` | in-tree copy of upstream tokenmiser, with its own `package.json` and CLI (the plugin never loads it; CI runs its smoke tests) |
+| `tools/smoke.test.mjs` | the smoke tests — `node --test tools/smoke.test.mjs` |
+| `tokenmiser/` | in-tree copy of upstream tokenmiser, with its own `package.json` and CLI (the plugin never loads it; CI exercises its installer) |
 | `.github/` | CI, secret scan, Dependabot, issue and PR templates |
 
 ## Hard rules
@@ -97,7 +98,8 @@ node tools/audit.mjs
 ```
 
 Exits 0 when clean, 1 with a grouped report otherwise. CI runs it alongside
-the tokenmiser smoke tests, the hook selftest and the `rust-cli` cargo checks.
+the smoke tests (`node --test tools/smoke.test.mjs`), the hook selftest and the
+`rust-cli` cargo checks.
 It checks the things that are invisible at a glance and make the kit quietly
 worse rather than loudly broken:
 
@@ -133,7 +135,8 @@ agent rather than passing silently, so you will be told.
 [tokenmiser](https://github.com/Srinivasan-78/tokenmiser), by the same author, as
 did the first version of `penny-miser`. That tree is also kept here at
 `tokenmiser/`. Four files must stay byte-identical between the two, and CI fails
-when they are not, because the smoke tests run the `tokenmiser/` copies:
+when they are not, because the smoke tests run the shipped copies and the diff
+step is the only thing covering the `tokenmiser/` ones:
 `hooks/filter-tool-output.py`, `scripts/context-report.sh`,
 `scripts/miser-bench.mjs` and `scripts/rates.json`. Change both in the same commit.
 

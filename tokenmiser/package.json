@@ -27,7 +27,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "test": "node test/smoke.test.mjs"
+    "test": "node --test ../tools/smoke.test.mjs"
   },
   "keywords": [
     "claude",
