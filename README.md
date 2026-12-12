@@ -218,10 +218,10 @@ their entries from `settings.json` too: the files they point at are gone.
 |---|---|---|
 | Skills | 31 | 5 |
 | Skill descriptions, every session | about 2,300 tokens | 539 |
-| Skill, command and agent descriptions together | about 4,300 | 2,279 |
+| Skill, command and agent descriptions together | about 4,300 | 2,270 |
 
 The "Now" column is measured at four characters per token: 539 for 5 skill
-descriptions, 1,575 for 14 agent descriptions, 165 for 11 command listings. The
+descriptions, 1,566 for 14 agent descriptions, 165 for 11 command listings. The
 agents are the bulk, and the part you cannot trim without making routing worse.
 Beyond that you pay when you use something,
 and a council or a full build loop is many agent runs. On a small project with

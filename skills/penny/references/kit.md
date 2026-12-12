@@ -135,7 +135,7 @@ Not sure? Use `/penny`. Choosing is its job.
 ### What it costs
 
 About **2,300 tokens every session, before you type anything.** Measured, not
-estimated: 539 for the 5 skill descriptions, 1,575 for the 14 agent
+estimated: 539 for the 5 skill descriptions, 1,566 for the 14 agent
 descriptions, 165 for the 11 command listings. The agents are the bulk of it,
 and they are the part you cannot avoid paying for — a description has to be
 specific enough to route on.

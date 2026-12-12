@@ -72,6 +72,43 @@ fn is_pruned(entry: &DirEntry) -> bool {
     false
 }
 
+/// `<plugin root>/<sub>` for every installed plugin, where the root is the
+/// directory holding `.claude-plugin/`.
+///
+/// That marker is the only reliable signal: the cache layout
+/// (`cache/<marketplace>/<plugin>/<version>/`) is an implementation detail that
+/// has changed before. Claude Code loads `agents/` and `commands/` from the
+/// plugin root only, so this never recurses -- pennywright also ships
+/// `codex/agents/`, which is not loaded.
+///
+/// Must stay in step with PLUGIN_ROOTS in `scripts/context-report.sh`.
+fn plugin_dirs(claude_home: &Path, sub: &str) -> Vec<PathBuf> {
+    let plugins = claude_home.join("plugins");
+    if !plugins.exists() {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    for entry in WalkDir::new(&plugins)
+        .max_depth(6)
+        .into_iter()
+        .filter_entry(|e| !is_pruned(e))
+        .flatten()
+    {
+        if !entry.file_type().is_dir() || entry.file_name() != ".claude-plugin" {
+            continue;
+        }
+        if let Some(root) = entry.path().parent() {
+            let dir = root.join(sub);
+            if dir.is_dir() {
+                out.push(dir);
+            }
+        }
+    }
+    out.sort();
+    out.dedup();
+    out
+}
+
 fn count_frontmatter(dirs: &[PathBuf], file_name: Option<&str>) -> (usize, usize) {
     let mut count = 0usize;
     let mut chars = 0usize;
@@ -259,13 +296,12 @@ fn build_report(
         );
     }
 
-    let (ag_n, ag_t) = count_frontmatter(
-        &[
-            claude_home.join("agents"),
-            cwd.join(".claude").join("agents"),
-        ],
-        None,
-    );
+    let mut agent_dirs = vec![
+        claude_home.join("agents"),
+        cwd.join(".claude").join("agents"),
+    ];
+    agent_dirs.extend(plugin_dirs(claude_home, "agents"));
+    let (ag_n, ag_t) = count_frontmatter(&agent_dirs, None);
     if ag_n > 0 {
         add(
             ag_t,
@@ -274,13 +310,12 @@ fn build_report(
         );
     }
 
-    let (cmd_n, _) = count_frontmatter(
-        &[
-            claude_home.join("commands"),
-            cwd.join(".claude").join("commands"),
-        ],
-        None,
-    );
+    let mut cmd_dirs = vec![
+        claude_home.join("commands"),
+        cwd.join(".claude").join("commands"),
+    ];
+    cmd_dirs.extend(plugin_dirs(claude_home, "commands"));
+    let (cmd_n, _) = count_frontmatter(&cmd_dirs, None);
     if cmd_n > 0 {
         add(
             cmd_n * 15,

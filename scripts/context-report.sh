@@ -97,6 +97,31 @@ PRUNE=(
   -not \( -path '*/pennywright/*' -a -path '*/tokenmiser/*' \)
 )
 
+# Claude Code loads a plugin's agents/ and commands/ from the plugin root. The
+# root is the directory holding .claude-plugin/, which is the only reliable
+# marker: the cache layout (cache/<marketplace>/<plugin>/<version>/) is an
+# implementation detail and has changed before. Without this, a /plugin install
+# left every plugin's agents and commands out of "always-on" -- so this kit
+# undercounted its own 14 agents and 11 commands, which is the opposite of the
+# honesty it asks for everywhere else.
+PLUGIN_ROOTS=()
+while IFS= read -r marker; do
+  [ -n "$marker" ] && PLUGIN_ROOTS+=("$(dirname "$marker")")
+done < <(find "$CLAUDE_HOME/plugins" -maxdepth 6 -type d -name '.claude-plugin' "${PRUNE[@]}" 2>/dev/null)
+
+# Only <root>/<sub>, never a recursive search: pennywright also ships
+# codex/agents/, which Claude Code does not load.
+plugin_dirs() {
+  local sub="$1" r
+  for r in ${PLUGIN_ROOTS[@]+"${PLUGIN_ROOTS[@]}"}; do
+    [ -d "$r/$sub" ] && printf '%s\n' "$r/$sub"
+  done
+  return 0
+}
+PLUGIN_AGENT_DIRS=(); PLUGIN_CMD_DIRS=()
+while IFS= read -r d; do [ -n "$d" ] && PLUGIN_AGENT_DIRS+=("$d"); done < <(plugin_dirs agents)
+while IFS= read -r d; do [ -n "$d" ] && PLUGIN_CMD_DIRS+=("$d"); done < <(plugin_dirs commands)
+
 count_frontmatter() { # pattern dir... -> "count<TAB>tokens"
   local pat="$1"; shift
   local count=0 chars=0 f
@@ -111,10 +136,10 @@ count_frontmatter() { # pattern dir... -> "count<TAB>tokens"
 read -r SK_N SK_T < <(count_frontmatter "SKILL.md" "$CLAUDE_HOME/skills" "$CLAUDE_HOME/plugins" "$PWD/.claude/skills")
 [ "${SK_N:-0}" -gt 0 ] && add "$SK_T" "$SK_N skills advertised" "~$(( SK_T / SK_N )) tokens each — delete the ones you never fire"
 
-read -r AG_N AG_T < <(count_frontmatter "*.md" "$CLAUDE_HOME/agents" "$PWD/.claude/agents")
+read -r AG_N AG_T < <(count_frontmatter "*.md" "$CLAUDE_HOME/agents" "$PWD/.claude/agents" ${PLUGIN_AGENT_DIRS[@]+"${PLUGIN_AGENT_DIRS[@]}"})
 [ "${AG_N:-0}" -gt 0 ] && add "$AG_T" "$AG_N subagent definitions" "name + description listed every session"
 
-CMD_N=$(find "$CLAUDE_HOME/commands" "$PWD/.claude/commands" -name '*.md' "${PRUNE[@]}" 2>/dev/null | wc -l)
+CMD_N=$(find "$CLAUDE_HOME/commands" "$PWD/.claude/commands" ${PLUGIN_CMD_DIRS[@]+"${PLUGIN_CMD_DIRS[@]}"} -name '*.md' "${PRUNE[@]}" 2>/dev/null | wc -l)
 [ "${CMD_N:-0}" -gt 0 ] && add $(( CMD_N * 15 )) "$CMD_N slash commands" "rough estimate, ~15 tokens of listing each"
 
 # ------------------------------------------------------------------ mcp servers
