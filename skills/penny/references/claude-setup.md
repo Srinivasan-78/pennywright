@@ -92,8 +92,22 @@ echo '{"tool_input":{"command":"npm test"}}' | python3 ~/.claude/hooks/filter-to
 
 and `/hooks` in session must list it under `PreToolUse`.
 
-**Windows:** the interpreter is `python`, not `python3`. Check
-`python3 --version` first and fall back to `python` in the settings entry.
+**Detect the interpreter before writing the settings entry.** Try `python3`,
+then `python`, then `py -3`, and put the one that answered into the `command`
+string:
+
+```bash
+for i in python3 python "py -3"; do
+  $i --version >/dev/null 2>&1 && echo "use: $i" && break
+done
+```
+
+`python3` is absent on a standard Windows install. Getting this wrong fails
+silently and expensively: Claude Code runs the command, the interpreter is not
+found, the hook outputs nothing, and the Bash result enters context unfiltered.
+Nothing reports it, so the user believes the filter is working. `/penny-doctor`
+check B12a compares the settings entry against the interpreter that actually
+resolves, for exactly this reason.
 
 **Read the hook before installing it.** It executes shell commands with the
 user's permissions. That is not a formality — say it to the user.

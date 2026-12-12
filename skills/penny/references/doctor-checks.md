@@ -60,12 +60,34 @@ setting the user cannot fix.
 | B9 | `MAX_THINKING_TOKENS` | **absent.** If present, warn: it is ignored on adaptive-reasoning models, so it reads as a cap while doing nothing. Offer removal. |
 | B10 | Agents present | 14 in `agents/`, each with `model:` and a `tools:` allowlist |
 | B11 | Skills present | 5 (`penny`, `penny-build`, `penny-design`, `penny-craft`, `penny-miser`) |
-| B12 | Hook selftest | `python3 ~/.claude/hooks/filter-tool-output.py --selftest` exits 0 |
+| B12 | Hook selftest | the detected interpreter (see below) runs `~/.claude/hooks/filter-tool-output.py --selftest` and exits 0 |
+| B12a | Interpreter match | the interpreter in the `PreToolUse` command in settings.json is the one that actually works. Fail if settings says `python3` and only `python` or `py -3` resolves: the hook then silently never runs |
 | B13 | Project `CLAUDE.md` size | under 200 lines and ~2.5k tokens. Warn above either: it is re-sent on every turn of every session, so it is the one file whose size multiplies by your whole workload. Offer `/penny-miser compress`, and check whether a build loop has been appending to it — REMEMBER is capped at 5 lines a run for this reason |
 
 B1 and B2 are *defaults for new sessions*. Report them as configured defaults,
 not as the current session's state — a user who typed `/model sonnet` has
 overridden them on purpose.
+
+B12 and B12a: **detect the interpreter, never assume `python3`.** Try them in
+this order and report which one answered:
+
+```bash
+for i in python3 python "py -3"; do
+  $i --version >/dev/null 2>&1 && echo "interpreter: $i" && break
+done
+```
+
+`python3` does not exist on a standard Windows install; `python` does, and
+`py -3` is the launcher that works when neither is on `PATH`. Report the one
+that answered, and use it in every command you print afterwards — a fix
+instruction that names a missing interpreter cannot be followed.
+
+B12a is the check that matters more than B12. A `PreToolUse` entry naming
+`python3` on a machine where only `python` resolves fails silently: Claude Code
+runs the command, the command is not found, the hook produces nothing, and the
+tool call proceeds unfiltered. Nothing in the UI says so, so the user believes
+the filter is installed and pays full price for every Bash result. Fix text:
+rewrite the `command` in settings.json to the interpreter that answered.
 
 B13 measures, it does not guess: `wc -l CLAUDE.md` and `wc -c CLAUDE.md`, then
 divide the bytes by 4. Report both numbers, because 150 dense lines can cost

@@ -28,7 +28,7 @@ chmod +x ~/.claude/hooks/filter-tool-output.py
 Verify: `/hooks` lists it under PreToolUse; `claude --debug` shows `modified tool input keys: [command]` on a rewritten command. Test offline:
 
 ```bash
-python3 ~/.claude/hooks/filter-tool-output.py --selftest                      # 14 cases
+python3 ~/.claude/hooks/filter-tool-output.py --selftest                      # 14 cases + 2 structural guards per rule
 echo '{"tool_input":{"command":"npm test"}}' | python3 ~/.claude/hooks/filter-tool-output.py
 ```
 
@@ -41,6 +41,21 @@ Left untouched: anything already piped or redirected, any compound command (`&&`
 Filtered test and build commands re-exit with `${PIPESTATUS[0]:-${pipestatus[1]}}` and print a one-line `[tokenmiser] exit=N` marker, so a suppressed failure can never read as a pass. The fallback covers zsh, which has no `PIPESTATUS` and indexes arrays from 1; without it every filtered command reports exit 0 under zsh.
 
 Output caps use `awk 'NR<=N'`, not `head -N`. `head` closes the pipe once it has N lines, which SIGPIPEs the producer, so a suite that passes after 10,000 lines reports exit 141 and reads as a failure. `awk` reads to EOF and the status survives. The honest cost: the command still runs to completion, so this buys context, not time.
+
+The `python3` above is the Linux and macOS name. On Windows it is `python`, or
+`py -3` when neither is on `PATH`. Detect it rather than assuming, and write
+the one that answered into the settings entry:
+
+```bash
+for i in python3 python "py -3"; do
+  $i --version >/dev/null 2>&1 && echo "use: $i" && break
+done
+```
+
+A settings entry naming an interpreter that does not exist fails silently: the
+command is not found, the hook emits nothing, and the tool output enters
+context unfiltered with no warning. `/penny-doctor` B12a checks for exactly
+this mismatch.
 
 Turn it off for one shell: `TOKENMISER_FILTER_OFF=1`.
 
