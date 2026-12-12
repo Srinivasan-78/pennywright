@@ -28,7 +28,7 @@ These make the kit look installed while doing nothing. Check them first.
 | A4 | `$AGENT_KIT` / `$MISER` | both unset, `~/.claude/pennywright` absent, and no `scripts/` directory two levels above this skill's directory | Every script path in every skill breaks. |
 | A5 | Half-pinned agents | a **Sonnet** agent file with `model:` and no `effort:` (Claude), or any Codex file with `model` and no `model_reasoning_effort` | The unset half resolves from a lower-priority source — usually the parent's expensive value. |
 | A6 | Duplicate skills | the same skill `name` in two of `~/.claude/skills`, `.claude/skills`, `~/.agents/skills` | Both are advertised every session; you pay twice for one skill. |
-| A7 | Two installs at once | a plugin install under `~/.claude/plugins/cache/*/pennywright/` **and** a manual copy at `~/.claude/skills/penny` | Every skill, agent and command is advertised twice — about 2,270 wasted tokens a session — and the two can be different versions, so you cannot tell which instructions an agent followed. |
+| A7 | Two installs at once | a plugin install (found by its `.claude-plugin/` marker, not a path pattern) **and** a manual copy at `~/.claude/skills/penny` | Every skill, agent and command is advertised twice — about 2,270 wasted tokens a session — and the two can be different versions, so you cannot tell which instructions an agent followed. |
 | A8 | Version drift | a manual copy whose `~/.claude/.pennywright-version` does not match this package's `.claude-plugin/plugin.json` `version`, or is missing | The install is advertising instructions from an older release while the docs you are reading describe this one. |
 
 ```bash
@@ -44,13 +44,25 @@ spawn working. Flagging the 4 Hands-tier agents would be 4 false fails out of
 A7 and A8 together:
 
 ```bash
-ls -d ~/.claude/plugins/cache/*/pennywright/*/ 2>/dev/null   # plugin install
+# Find the plugin by its .claude-plugin/ marker, not by a path pattern. The
+# cache layout is an implementation detail that has changed before, which is
+# why context-report.sh and rust-cli key off the marker too. A glob on
+# cache/*/pennywright/*/ reports "not installed" the day that layout moves,
+# and then the duplicate-install warning below silently stops firing.
+find ~/.claude/plugins -maxdepth 6 -type d -name '.claude-plugin' \
+  -not -path '*/marketplaces/*' 2>/dev/null |
+  while read -r m; do
+    d=$(dirname "$m")
+    [ -d "$d/skills/penny" ] && echo "plugin install: $d"
+  done
 ls -d ~/.claude/skills/penny 2>/dev/null                     # manual copy
 cat ~/.claude/.pennywright-version 2>/dev/null               # what the copy is
 node -e "console.log(require('$AGENT_KIT/.claude-plugin/plugin.json').version)"
 ```
 
-A plugin install needs no version marker: its path contains the version. A
+A plugin install needs no version marker: the `version` in its own
+`.claude-plugin/plugin.json` is authoritative, and its path usually carries it
+too. A
 manual copy has none, which is why the install step writes
 `~/.claude/.pennywright-version`. A missing marker is a warn, not a fail —
 older copies predate it — but say that the version cannot be confirmed rather
