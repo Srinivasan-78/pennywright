@@ -37,10 +37,13 @@ someone's decision: report it.
   has copied it into your terminal scrollback, your session log and this
   conversation, which is the leak it was meant to prevent:
   ```bash
-  # names and line numbers only; -o keeps the value itself off screen
-  git diff --cached | grep -noEi 'api[_-]?key|secret|token|passw|PRIVATE KEY'
+  # per file, so you get a real path and line number; -o keeps the value off screen
+  git diff --cached --name-only -z |
+    xargs -0 -I{} grep -noEHi 'api[_-]?key|secret|token|passw|PRIVATE KEY' {}
   ```
-  Then open the reported line yourself if you need to see it. If one of these
+  Piping the whole `git diff --cached` into one `grep` gives line numbers in
+  the *combined diff*, not in any file, so `7:password` tells you nothing you
+  can open. Then open the reported `file:line` yourself if you need to see it. If one of these
   does fire inside a tool whose output is logged, treat the secret as exposed
   and rotate it, exactly as below.
 - Found one committed? Replacing the key is the fix. Removing it from history is

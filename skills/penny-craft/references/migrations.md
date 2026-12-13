@@ -26,7 +26,13 @@ you stop there.
    to drain, then **deploy a version that writes only the new shape and verify
    it is the only one running.** Only after that, drop the old column: dropping
    it while any instance still dual-writes makes every one of those writes fail.
-   The waits are not ceremony — they are how long a rollback stays free.
+
+   **The rollback window closes at the new-only-write deploy, not at the drop.**
+   From the moment a write touches only the new column, rolling back to a
+   version that reads the old one serves stale data — the column still exists,
+   so nothing errors and nothing tells you. Treat steps 1 and 2 as freely
+   reversible and everything after as fix-forward, and say which side of that
+   line you are on before you deploy.
 
 The contract step is where you find out whether you did the first two properly.
 If dropping the old shape is scary, something still reads it — go and find out

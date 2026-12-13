@@ -1,5 +1,5 @@
 name = "council_economist"
-description = "Council member 5 of 5. Argues total cost — infrastructure, licences, LLM tokens, engineer time, and the maintenance tail."
+description = "Council member 5 of 5. Argues total cost — infrastructure, licences, LLM tokens, engineer time, and the maintenance tail. Spawned by the council chair, not directly."
 model = "gpt-6-luna"
 model_reasoning_effort = "high"
 

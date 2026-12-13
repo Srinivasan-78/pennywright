@@ -92,16 +92,19 @@ RULES: list[tuple[str, str]] = [
      "{cmd} 2>&1 | grep -E -v '^\\s*$' | awk 'NR<=80'" + STATUS),
     # log sources: error lines only
     (r"^(docker logs|kubectl logs|journalctl|heroku logs)\b",
-     "{cmd} 2>&1 | grep -E -i '(error|fatal|panic|exception|traceback)' | tail -60"),
-    (r"^git log\b", "{cmd} --oneline | awk 'NR<=30'"),
-    (r"^git diff\b", "{cmd} | awk 'NR<=400'"),
-    (r"^git show\b", "{cmd} | awk 'NR<=300'"),
+     "{cmd} 2>&1 | grep -E -i '(error|fatal|panic|exception|traceback)' | tail -60" + STATUS),
+    (r"^git log\b", "{cmd} --oneline | awk 'NR<=30'" + STATUS),
+    (r"^git diff\b", "{cmd} | awk 'NR<=400'" + STATUS),
+    (r"^git show\b", "{cmd} | awk 'NR<=300'" + STATUS),
     # Pipe the command the agent asked for into tail; do not swap `cat` for
     # `tail`, which would break design rule 1 and silently change what runs
     # (`less` and `more` are pagers, not readers, and take different flags).
-    (r"^(cat|less|more) \S+\.(log|jsonl|ndjson|csv)\b", "{cmd} | tail -100"),
+    # STATUS is required here, not optional: `cat missing.log` exits 1, but
+    # `cat missing.log | tail -100` exits 0 because tail succeeded, so a missing
+    # file would read as success.
+    (r"^(cat|less|more) \S+\.(log|jsonl|ndjson|csv)\b", "{cmd} | tail -100" + STATUS),
     # unbounded directory walks
-    (r"^find [^-]*(-name|-type)\b", "{cmd} | awk 'NR<=100'"),
+    (r"^find [^-]*(-name|-type)\b", "{cmd} | awk 'NR<=100'" + STATUS),
 ]
 
 
@@ -277,8 +280,29 @@ def selftest() -> int:
         if "PIPESTATUS" in template and "pipestatus[1]" not in template:
             failures += 1
             print(f"FAIL {pattern}: PIPESTATUS with no zsh fallback")
+        # Any rule that pipes the wrapped command must recover its status, or a
+        # failing command reports the status of the last stage instead.
+        if "{cmd} |" in template and "PIPESTATUS" not in template:
+            failures += 1
+            print(f"FAIL {pattern}: pipes {{cmd}} without recovering its exit status")
 
-    checks = len(CASES) + 2 * len(RULES)
+    # The user-rule validators are the only thing between a bad config and a
+    # hook that hangs or crashes on every Bash call, so exercise them directly.
+    rule_cases = [
+        ("^(a+)+$", "nested quantifier"),
+        ("^((a)+)+$", "nested quantifier behind a group"),
+        ("^(a|aa)+$", "quantified alternation"),
+    ]
+    for pattern, why in rule_cases:
+        if not has_nested_quantifier(pattern):
+            failures += 1
+            print(f"FAIL {pattern!r} should be rejected ({why})")
+    for pattern in ("^my-runner\\b", "^npm (run )?test$", "^(cat|less) \\S+[.]log$"):
+        if has_nested_quantifier(pattern):
+            failures += 1
+            print(f"FAIL {pattern!r} is safe and must not be rejected")
+
+    checks = len(CASES) + 3 * len(RULES) + len(rule_cases) + 3
     print(f"\n{checks - failures}/{checks} passed")
     return 1 if failures else 0
 

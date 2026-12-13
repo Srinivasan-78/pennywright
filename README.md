@@ -169,7 +169,10 @@ reasoning, and the Codex tiers, are in
 
 ## What it costs
 
-**2,270 tokens every session, before you type anything.** Measured, not estimated:
+**About 2,270 tokens every session, before you type anything.** Counted from
+the real files rather than guessed, but still an estimate: frontmatter bytes
+divided by four, plus a flat 15 tokens per command listing. Good enough to rank
+what to cut; cross-check with `/context` in session.
 
 | | Tokens |
 |---|---|

@@ -43,12 +43,25 @@ Phases, in order:
 **If `./BUILD_STATE.md` already exists, or the user said `resume`, read its
 header first and branch on `Status`:**
 
-- **`Status: DONE` (or `BLOCKED`) and the user has given a new request** →
-  that run is over and has no phase left to spawn. Archive the file
-  (`mv BUILD_STATE.md BUILD_STATE.<date>.md`, or delete it if the user prefers)
+- **`Status: BLOCKED` and the user has answered what blocked it** → the run is
+  not over, it is waiting. Append their answer to `## Request`, set `Status` to
+  the phase that blocked (it is named in the last `## Loop log` line), and
+  resume with the steps below. Starting fresh here would discard a completed
+  PLAN over one missing decision.
+- **`Status: DONE` or `BLOCKED`, and the user has given a genuinely new
+  request** → that run is over and has no phase left to spawn. Archive the file
   and start a **fresh run** from "For a fresh run" below, with a new `Baseline`.
-  Resuming a finished run would record the new request against the old run's
-  baseline and spawn nothing. Say in one line that you archived it.
+  Resuming would record the new request against the old run's baseline and
+  spawn nothing. Pick an unused filename rather than a fixed one — two runs on
+  the same day would otherwise overwrite the first archive:
+
+  ```bash
+  n=1; while [ -e "BUILD_STATE.$(date +%F).$n.md" ]; do n=$((n+1)); done
+  mv BUILD_STATE.md "BUILD_STATE.$(date +%F).$n.md"
+  ```
+
+  Say in one line which file you archived it to, or delete it instead if the
+  user prefers.
 - **`Status: DONE` and the user said `resume` with no new request** → say the
   run already finished and stop. Do not invent work.
 - **Any live phase** → resume it with the steps below.

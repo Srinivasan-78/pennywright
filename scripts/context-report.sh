@@ -96,7 +96,7 @@ done
 PRUNE=(
   -not -path '*/node_modules/*'
   -not -path '*/plugins/marketplaces/*'
-  -not \( -path '*/pennywright/*' -a -path '*/tokenmiser/*' \)
+  -not \( -path '*/plugins/*' -a -path '*/pennywright/*' -a -path '*/tokenmiser/*' \)
 )
 
 # Claude Code loads a plugin's agents/ and commands/ from the plugin root. The

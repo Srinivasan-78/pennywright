@@ -39,7 +39,7 @@ jobs:
             --offline
             --include-fragments
             --no-progress
-            docs/**/*.html README.md CONTRIBUTING.md AGENTS.md
+            'docs/**/*.html' README.md CONTRIBUTING.md AGENTS.md
           fail: true
 
       # External links are someone else's uptime. A third-party outage must not
@@ -55,7 +55,7 @@ jobs:
             --max-retries 2
             --accept 200,206,429
             --exclude-path docs/assets
-            docs/**/*.html README.md
+            'docs/**/*.html' README.md
           fail: false
           output: lychee-external.md
 

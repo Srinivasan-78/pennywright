@@ -43,7 +43,15 @@ def luminance(rgb):
 
 
 def ratio(foreground, background, underlayer="#ffffff"):
-    under, _ = parse(underlayer)
+    under, under_alpha = parse(underlayer)
+    # A translucent underlayer has nothing behind it to blend over, so its own
+    # alpha would simply be discarded and the result would silently describe a
+    # stack that does not exist. Refuse rather than answer the wrong question.
+    if under_alpha < 1:
+        raise ValueError(
+            f"underlayer {underlayer!r} is translucent; give the opaque colour "
+            "behind the whole stack"
+        )
     ground = blend(*parse(background), under)
     ink = blend(*parse(foreground), ground)
     light, dark = sorted((luminance(ink), luminance(ground)), reverse=True)
@@ -62,13 +70,19 @@ def selftest():
     assert abs(over_white - 4.54) < 0.01, over_white
     assert abs(over_dark - 1.42) < 0.02, over_dark
     assert ratio("#000", "#fff", "#000") == ratio("#000", "#fff"), "opaque bg ignores underlayer"
+    try:
+        ratio("#fff", "#0000", "#0000")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("accepted a translucent underlayer")
     for bad in ("red", "#12345", ""):
         try:
             parse(bad)
         except ValueError:
             continue
         raise AssertionError(f"accepted {bad!r}")
-    print(f"{len(cases) + 6} passed")
+    print(f"{len(cases) + 7} passed")
 
 
 def main(args):

@@ -66,7 +66,14 @@ fn is_pruned(entry: &DirEntry) -> bool {
     {
         return true;
     }
-    if name == "tokenmiser" && path.components().any(|c| c.as_os_str() == "pennywright") {
+    // Scoped to an installed plugin tree, not to any path containing both
+    // names. Without the `plugins` check this also excluded a user's own
+    // project-local skill at /work/pennywright/.claude/skills/tokenmiser,
+    // which is a real skill they pay for every session.
+    if name == "tokenmiser"
+        && path.components().any(|c| c.as_os_str() == "plugins")
+        && path.components().any(|c| c.as_os_str() == "pennywright")
+    {
         return true;
     }
     false

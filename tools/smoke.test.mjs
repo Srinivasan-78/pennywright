@@ -347,7 +347,11 @@ test('uninstall removes what install wrote', () => {
 });
 
 test('every skill has frontmatter with a name and a description', () => {
-  for (const dir of fs.readdirSync(path.join(ROOT, 'skills'))) {
+  // Directories only. A stray .DS_Store would otherwise be read as
+  // `skills/.DS_Store/SKILL.md` and fail the suite with ENOTDIR — and the
+  // audit deliberately ignores such files, so the two would disagree.
+  const entries = fs.readdirSync(path.join(ROOT, 'skills'), { withFileTypes: true });
+  for (const dir of entries.filter((e) => e.isDirectory()).map((e) => e.name)) {
     const file = path.join(ROOT, 'skills', dir, 'SKILL.md');
     const text = fs.readFileSync(file, 'utf8');
     const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n/);

@@ -25,7 +25,7 @@ These make the kit look installed while doing nothing. Check them first.
 | A1 | `CLAUDE_CODE_EFFORT_LEVEL` | set to anything other than `auto`/`unset` | Overrides every agent's own `effort:`. Four tiers collapse into one and every Haiku agent bills at the forced level. |
 | A2 | `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` | `=1` | Same, for models. Every agent's `model:` is ignored. |
 | A3 | Filter hook wiring | file exists but no `PreToolUse` entry references it, **or** an entry references a path that does not exist | Either way the filter is inert and nothing tells you. |
-| A4 | `$AGENT_KIT` / `$MISER` | both unset, `~/.claude/pennywright` absent, and no `scripts/` directory two levels above this skill's directory | Every script path in every skill breaks. |
+| A4 | `$AGENT_KIT` / `$MISER` | the resolved root **does not exist**, or exists but has no `scripts/` directory. Being set is not enough: `/plugin update` replaces the versioned cache path, so a still-set variable can point at a directory that is gone | Every script path in every skill breaks, and section D then measures nothing while appearing to run. |
 | A5 | Half-pinned agents | a **Sonnet** agent file with `model:` and no `effort:` (Claude), or any Codex file with `model` and no `model_reasoning_effort` | The unset half resolves from a lower-priority source — usually the parent's expensive value. |
 | A6 | Duplicate skills | the same skill `name` in two of `~/.claude/skills`, `.claude/skills`, `~/.agents/skills` | Both are advertised every session; you pay twice for one skill. |
 | A7 | Two installs at once | a plugin install (found by its `.claude-plugin/` marker, not a path pattern) **and** a manual copy at `~/.claude/skills/penny` | Every skill, agent and command is advertised twice — about 2,270 wasted tokens a session — and the two can be different versions, so you cannot tell which instructions an agent followed. |
@@ -105,8 +105,11 @@ B1 and B2 are *defaults for new sessions*. Report them as configured defaults,
 not as the current session's state — a user who typed `/model sonnet` has
 overridden them on purpose.
 
-B12 and B12a: **detect the interpreter, never assume `python3`.** Try them in
-this order and report which one answered:
+B12 and B12a: **detect the interpreter, never assume `python3`.** Do this
+*before* running anything else in this section, and use the result in every
+command you run and every command you print — the selftest above is written
+`python3` for readability, and on a machine where only `python` resolves it
+fails for the wrong reason. Try them in this order and report which answered:
 
 ```bash
 for i in python3 python "py -3"; do
@@ -145,6 +148,11 @@ both are re-sent, and the user-level one is the easier to forget.
 | C6 | `~/.codex/agents/*.toml` | 14 files, each with `name`, `description`, `developer_instructions`, `model`, `model_reasoning_effort` |
 | C7 | `AGENTS.md` | present, and under `project_doc_max_bytes` |
 | C8 | `~/.agents/skills/` | 3 shared pillars: `penny-design`, `penny-craft`, `penny-miser`. Warn on leftover `miser-*` directories: those are the retired single-purpose skills, and each still costs a listing every session |
+
+**C1, C6 and C8 have project-scoped equivalents.** A repo-scoped install puts
+them in `.codex/config.toml`, `.codex/agents/` and `.agents/skills/`, so
+checking only the home paths reports a perfectly good install as missing. Check
+the project location first, fall back to the home one, and say which you found.
 
 C7 is worth measuring, not eyeballing: `wc -c AGENTS.md` against the configured
 `project_doc_max_bytes`. Over the limit it is silently truncated mid-file, and

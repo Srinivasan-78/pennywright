@@ -18,8 +18,11 @@ Run these, and capture the result of each:
   this change, and running them costs minutes per phase. Keep the root gates:
   they are exactly what a per-package run misses, which is why the scope is
   "those packages plus the root" rather than "those packages".
-  Reconcile that list against `git diff --name-only <Baseline>` and its
-  dependents before trusting it. PLAN wrote it before the code existed, and a
+  Reconcile that list against the real change set before trusting it: both
+  `git diff --name-only <Baseline>` and `git status --porcelain` for files
+  IMPLEMENT created but never staged. A new file in an unlisted package is
+  invisible to the diff, and a brand-new package is exactly where nothing else
+  would catch it. Then add the dependents of everything in that set. PLAN wrote it before the code existed, and a
   blocking review returns to IMPLEMENT rather than PLAN, so a review fix can
   touch a package the list never named. Use the union, and say if it grew.
 - Lint, typecheck, and the production build, scoped the same way.

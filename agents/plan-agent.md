@@ -26,8 +26,10 @@ Key points:
   or `turbo.json` — add a `Packages:` line naming the workspace packages the
   change touches **and everything that depends on them**, since a change inside
   `shared` breaks `app` without editing a line of `app`, and a root lint gate
-  does not run `app`'s tests. Walk one level out with the workspace's own
-  affected/why command. A list naming only the edited package is worse than no
+  does not run `app`'s tests. Walk the dependency graph **transitively**, not
+  one level: if `app` depends on `adapter` and `adapter` on the changed
+  `shared`, stopping at `adapter` still leaves `app` untested. Use the
+  workspace's own affected command, which already does the transitive closure. A list naming only the edited package is worse than no
   line, because it silences the full-suite fallback. Give each package's name
   and the command that runs its suite. You are the only phase that reads the
   repo structure, so without that line TEST and VERIFY run the whole tree:

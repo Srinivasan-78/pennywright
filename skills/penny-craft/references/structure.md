@@ -86,12 +86,15 @@ alone:
 4. **Read** the new.
 5. **Remove** the old.
 
-Each step deploys by itself, and steps 1 to 4 revert by themselves. **Step 5
-does not.** Once the old shape is gone, rolling the application back to a
-version that still reads it fails — the rollback target expects a column that no
-longer exists. So treat "Remove the old" as the end of the rollback window, not
-another reversible step: keep the old shape for as long as you might want to
-roll back, and only drop it once you are prepared to fix forward instead.
+Each step deploys by itself, but they are not all reversible. **Steps 1 to 3
+revert freely. Step 4 closes the rollback window, and step 5 is final.** Once
+reads move to the new shape and writes stop maintaining the old one, rolling
+back to a version that reads the old shape serves stale data — the old column
+still exists, so nothing errors and nothing tells you. After step 5 the same
+rollback fails outright, on a column that is gone.
+
+So decide before step 4 whether you are still willing to roll back, and treat
+everything from there as fix-forward.
 
 With no outside callers, skip this and
 change every caller in one pass: a compatibility layer nobody needs is the

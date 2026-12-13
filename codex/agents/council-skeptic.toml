@@ -1,5 +1,5 @@
 name = "council_skeptic"
-description = "Council member 2 of 5. Attacks the premise and the failure modes — what breaks, under what load, at what boundary, and what the proposal quietly assumes."
+description = "Council member 2 of 5. Attacks the premise and the failure modes — what breaks, under what load, at what boundary, and what the proposal quietly assumes. Spawned by the council chair, not directly."
 model = "gpt-6.2-sol"
 model_reasoning_effort = "high"
 

@@ -46,7 +46,10 @@ deletion need all of it, however small the diff.
 
 ## Pick the reference
 
-Read only the one that matches. Loading all ten costs more than most tasks.
+Start with the one that matches, and follow any reference it explicitly sends
+you to — `migrations.md`, `upgrade.md` and `security.md` all hand destructive
+or third-party steps to `guard.md` and cannot complete them without it. Do not
+read the rest: loading all ten costs more than most tasks.
 
 | Job | Read |
 |-----|------|

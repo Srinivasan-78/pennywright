@@ -51,12 +51,25 @@ the user before continuing.
 
 ## Run the official codemod, then the full suite
 
-If the maintainer publishes a migration tool, **run `references/guard.md` over
-the tool before installing or executing it**, then run the vetted tool. The
-re-vet below covers the upgraded release, not the codemod — which is usually a
-separate package, often with a different maintainer, and which you are about to
-let rewrite your whole source tree. That is the single most privileged thing in
-this process and the easiest to run on reflex because the changelog suggested it.
+If the maintainer publishes a migration tool, vet it **before** it executes —
+and note that `npx some-codemod` gives you no chance to: it resolves, installs
+and runs in one step, from whatever version is latest at that moment. Separate
+those steps:
+
+```bash
+npm view <codemod> versions --json          # what exists
+npm install --no-save <codemod>@<exact>     # fetch a pinned version, run nothing
+```
+
+`--ignore-scripts` on that install if your package manager supports it, since
+install scripts run before you have read anything. Then run
+`references/guard.md` over the fetched package, and only then execute it from
+`node_modules/.bin/`.
+
+The re-vet below covers the upgraded release, not the codemod — usually a
+separate package, often a different maintainer, and the thing you are about to
+let rewrite your whole source tree. It is the most privileged step in this
+process and the easiest to run on reflex because the changelog suggested it.
 
 Once vetted, use it. It encodes decisions you would otherwise guess at, and a
 hand-migration that diverges from it will diverge again at the next major.
@@ -84,7 +97,8 @@ upgrade react 17 -> 18  (one major, as required)
 changelog:  read 17.0.2..18.3.1 — 3 breaking: render API, strict-mode
             double-invoke, removed default export shim
 lockfile:   +412 / -380 lines (stat only); 6 transitive majors moved
-codemod:    npx react-codemod update-react-imports — 38 files, diff reviewed
+codemod:    react-codemod@5.4.4 installed pinned, guarded, then run from
+            node_modules/.bin — 38 files, diff reviewed
 checks:     full suite green, typecheck green, build green
 guard:      same maintainer, no new install scripts
 next:       18 -> 19 is a separate commit, not this one

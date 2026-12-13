@@ -48,8 +48,16 @@ writes the code. The cycle applies to the smaller tests added along the way.
 | No assertion, or only "does not throw" | cannot fail | say what should be true |
 | Skipped with no reason | a hole that looks like coverage | fix or delete |
 
-**Never edit a test to make it pass** unless the requirement changed, and say so if
-it did. Loosening an assertion deletes the evidence.
+**Never weaken a test to make it pass.** Deleting a case, loosening an
+assertion, widening a tolerance or adding a skip removes the evidence that the
+code works, which is the only thing the test was for.
+
+Correcting a test is different and allowed: if the expected value is simply
+wrong — a typo, a miscomputed fixture, an assertion that never matched the
+stated requirement — fix it and say what was wrong and why the new value is
+right. The test for which one you are doing: does the change make the test
+able to catch fewer bugs? Then it is weakening. If the requirement itself
+changed, say that too.
 
 ## Is this suite any good?
 

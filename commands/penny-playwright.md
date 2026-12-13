@@ -19,6 +19,7 @@ the mode names.
 | `verify` | §5 Verify the install |
 | `examples` | §6 Examples |
 | `question` | whichever section answers it |
+| *(no argument)* | list the modes above and stop; do not read a section |
 
 Pattern specs are in `skills/penny-build/examples/` — they target `example.com`,
 so they show the shape but do not pass as-is. Answer from that section, then

@@ -128,9 +128,13 @@ different reason, so run them in order and stop at the first failure.
 
 ```bash
 npx playwright test --version          # the runner resolves
-npx playwright install --dry-run       # which browsers are missing, if any
-npx playwright install chromium        # only if the line above says it is absent
+npx playwright install chromium        # idempotent: a no-op if already present
 ```
+
+Do not try to detect a missing browser with `install --dry-run`: it prints the
+planned install location and download URL whether or not the browser is already
+there, so its output does not answer the question. `install` itself is
+idempotent, so just run it.
 
 Then a smoke spec that depends on nothing of yours:
 
@@ -142,6 +146,17 @@ test('toolchain works', async ({ page }) => {
   await expect(page.getByRole('heading')).toHaveText('ok');
 });
 ```
+
+Run it with its own config, not the project's:
+
+```bash
+npx playwright test smoke.spec.ts --config=/dev/null   # or a bare config file
+```
+
+Your `playwright.config.ts` has a `webServer` block, so the project config
+starts `npm run dev` before any test runs. If the app fails to boot, this spec
+never executes and the failure says nothing about the install — which is the
+one thing it exists to isolate.
 
 `setContent` is the point: it needs no server, no network and no fixtures, so if
 this fails the problem is the install, and if it passes every later failure is
@@ -166,6 +181,9 @@ selectors before expecting them to pass.
 | `07-performance.spec.ts` | load timing, web vitals |
 
 ```bash
+# Resolve AGENT_KIT first, or this expands to /skills/... and copies nothing.
+# Fallbacks, in order: $MISER, ~/.claude/pennywright, two levels above this skill.
+: "${AGENT_KIT:=${MISER:-$HOME/.claude/pennywright}}"
 cp "$AGENT_KIT"/skills/penny-build/examples/*.spec.ts e2e/
 ```
 

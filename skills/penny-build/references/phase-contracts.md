@@ -33,10 +33,12 @@ enough to plan accurately.
   **List the dependents too, not just the packages whose files change.** If
   `app` depends on `shared` and the change is confined to `shared`, `app` can
   break without a single line of its own changing — and a root lint gate does
-  not run `app`'s tests. Walk the dependency graph one level out from each
-  changed package (`pnpm why`, `cargo tree -i`, `nx show projects --affected`,
-  or the workspace's own affected command) and include anything that depends on
-  them. A `Packages:` line that lists only the edited package is worse than no
+  not run `app`'s tests. Walk the dependency graph **transitively** from each
+  changed package — if `app` depends on `adapter` and `adapter` on the changed
+  `shared`, stopping one level out leaves `app` untested. Prefer the
+  workspace's own affected command (`nx show projects --affected`,
+  `turbo run test --filter=...[HEAD]`, `cargo tree -i`, `pnpm why`), which
+  already computes the closure. A `Packages:` line that lists only the edited package is worse than no
   line at all, because it silences the full-suite fallback.
 
   This is PLAN's job because PLAN is the only phase that reads the repo
@@ -159,8 +161,10 @@ scenario. State the count of unresolved `BLOCKING` findings.
   written by PLAN before any code existed, and a blocking review sends the run
   back to IMPLEMENT, not to PLAN — so a review fix that touched a package PLAN
   never listed is invisible to the list. Derive the touched packages from
-  `git diff --name-only <Baseline>`, add their dependents, and union that with
-  `Packages:`. If the union is larger, say so in `## Verify` and use the union.
+  `git diff --name-only <Baseline>` **and `git status --porcelain`** — a file
+  IMPLEMENT created but never staged does not appear in the diff, and a
+  brand-new package is exactly where nothing else would catch it. Add their
+  dependents, and union that with `Packages:`. If the union is larger, say so in `## Verify` and use the union.
   Without this the loop can report PASS having never run the tests for a
   package it changed.
 - Run the **full** test suite, not just the phase tests. "Full" means every

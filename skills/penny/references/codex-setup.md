@@ -170,9 +170,14 @@ or copy the scripts too and point the variable at their new home:
 
 ```bash
 mkdir -p ~/.agents/pennywright
-cp -r "$AGENT_KIT"/{scripts,hooks,reference} ~/.agents/pennywright/
+cp -r "$AGENT_KIT"/{scripts,hooks,reference,skills} ~/.agents/pennywright/
 export AGENT_KIT=~/.agents/pennywright     # in your shell profile
 ```
+
+Copy `skills/` alongside them, or keep `AGENT_KIT` on a full checkout. The
+Codex `AGENTS.md` SETUP lane points at
+`$AGENT_KIT/skills/penny/references/kit.md`, so a scripts-only copy leaves that
+lane pointing at a file that is not there.
 
 Do not leave `AGENT_KIT` pointing into a plugin cache directory: that path
 contains a version number and is replaced on the next `/plugin update`, so the

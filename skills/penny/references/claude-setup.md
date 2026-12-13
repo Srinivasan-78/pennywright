@@ -83,12 +83,27 @@ Then wire the `PreToolUse` entry from Step 1. Copying the file is not enough on
 its own — a hook on disk that `settings.json` does not reference does nothing,
 and nothing warns you.
 
-**That is also what keeps repo-only scope honest here.** The script lives in
-`~/.claude/hooks/` either way, and an unreferenced script is inert, so copying
-it changes nothing for your other projects. The behaviour comes entirely from
-the `PreToolUse` entry — so on repo-only scope, write that entry to
-`.claude/settings.json` and leave `~/.claude/settings.json` untouched. Putting
-it in the home settings is what would leak the choice.
+**On repo-only scope, keep the file in the repo too:**
+
+```bash
+mkdir -p .claude/hooks
+cp "$AGENT_KIT/hooks/filter-tool-output.py" .claude/hooks/
+```
+
+and point `.claude/settings.json` at `.claude/hooks/filter-tool-output.py`,
+leaving `~/.claude/settings.json` untouched.
+
+Copying into `~/.claude/hooks/` under repo-only scope is not harmless, even
+though an unreferenced script does nothing on its own: if that file already
+exists, the copy **overwrites the hook every other project is using** and
+discards any local edits made to it. Silently changing another project's
+behaviour is exactly what the user declined. So if `~/.claude/hooks/` already
+has one, never overwrite it without asking, whatever the scope.
+
+Then confirm it actually fires — `/penny-doctor` B12 and B12a run the selftest
+and compare the interpreter in the entry against the one that resolves. A hook
+wired to a path that does not resolve from where the hook runs fails silently,
+and that is the whole failure mode this step exists to avoid.
 
 Verify, in this order — all three, because each catches a different failure:
 

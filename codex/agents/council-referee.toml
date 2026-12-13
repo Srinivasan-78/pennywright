@@ -1,5 +1,5 @@
 name = "council_referee"
-description = "Reads all five council member files and adjudicates — what they agree on, what is genuinely in conflict, which claims nobody verified, and what evidence would settle each dispute. Advises; does not decide."
+description = "Reads all five council member files and adjudicates — what they agree on, what is genuinely in conflict, which claims nobody verified, and what evidence would settle each dispute. Advises; does not decide. Spawned by the council chair, not directly."
 model = "gpt-6.2-sol"
 model_reasoning_effort = "high"
 

@@ -118,7 +118,8 @@ cd rust-cli &amp;&amp; cargo fmt --check &amp;&amp; cargo clippy --all-targets -
     files:
   </p>
 
-<pre><code>cp -r skills/*    ~/.claude/skills/
+<pre><code>mkdir -p ~/.claude/{skills,agents,commands}
+cp -r skills/*    ~/.claude/skills/
 cp agents/*.md    ~/.claude/agents/
 cp commands/*.md  ~/.claude/commands/
 export AGENT_KIT="/path/to/pennywright"     # in your shell profile
@@ -143,8 +144,15 @@ done</code></pre>
     plugin never wrote into <code>~/.claude/skills</code>.
   </p>
   <p>
-    Manual copy: re-run the copy commands to update. To remove, delete by name
-    rather than by wildcard so nothing of yours is caught:
+    Manual copy: re-run the copy commands to update. <strong>Copying does not
+    delete anything that was removed upstream</strong>, so an upgrade from an
+    older layout leaves the retired <code>penny-kit</code> skill and the old
+    standalone <code>miser-*</code> skills installed, each still advertising
+    itself every session. Run the uninstall below first, then copy.
+  </p>
+  <p>
+    To remove, delete by name rather than by wildcard so nothing of yours is
+    caught:
   </p>
 
 <pre><code>rm -rf ~/.claude/skills/penny ~/.claude/skills/penny-{build,craft,design,miser}

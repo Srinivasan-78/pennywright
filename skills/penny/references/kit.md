@@ -49,8 +49,21 @@ A setup that cannot show a before and after cannot be defended.
 ```bash
 bash "$AGENT_KIT/scripts/context-report.sh"
 node "$AGENT_KIT/scripts/miser-bench.mjs" report --since 7d
+node "$AGENT_KIT/scripts/miser-bench.mjs" baseline list     # does "pre" exist?
 node "$AGENT_KIT/scripts/miser-bench.mjs" baseline save pre
 ```
+
+Two things to get right here, both of which quietly destroy the measurement:
+
+- **On a Codex-only machine, add `--codex`** to the report. Without it the
+  command reads Claude Code's session directory, which is absent, and reports
+  nothing while looking like it worked. `baseline` has no Codex mode at all, so
+  say that plainly and skip it rather than saving an empty snapshot.
+- **Never overwrite an existing `pre`.** Setup is safe to re-run, and a second
+  run would replace the original snapshot — so the later `diff pre post` would
+  silently exclude everything between the two setups, which is usually the
+  period you most wanted to measure. If `baseline list` already shows `pre`,
+  ask before replacing it, or save under a dated label instead.
 
 `$AGENT_KIT` is this package's root. If unset, use the first that exists and
 export it for the session:

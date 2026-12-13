@@ -10,7 +10,8 @@ node "$B" report --since 7d --top 10     # heaviest sessions, totals, ratios
 node "$B" report --project . --since 24h # this repo only
 node "$B" session latest                 # one session: tools, models, per-turn
 node "$B" compare <sessA> <sessB>        # two runs of the same task
-node "$B" baseline save pre              # snapshot everything
+node "$B" baseline save pre              # snapshot everything, before the change
+node "$B" baseline save post             # again, after a week of real work
 node "$B" baseline diff pre post         # "post" row is only what was added after "pre"
 node "$B" report --main-only             # exclude subagent (sidechain) turns
 node "$B" baseline list                  # what snapshots exist
@@ -49,7 +50,7 @@ Totals across sessions are not a scorecard — a big task legitimately costs mor
 3. Apply exactly one change (the hook, the CLAUDE.md diet, terse mode, a model switch).
 4. Run B in a fresh session with the identical prompt.
 5. `node "$B" compare <A> <B>`.
-6. Record the result in `.penny/bench.md`: date, change, per-turn delta, and whether the task still succeeded. On the first run the file does not exist — copy `templates/BENCH_RESULTS.md` to `.penny/bench.md`, creating `.penny/` if needed, then append a row to it on every run after that. Never rewrite earlier rows: the value of the ledger is that it shows the change you tried twice and the one you reverted.
+6. Record the result in `.penny/bench.md`: date, change, per-turn delta, and whether the task still succeeded. On the first run the file does not exist — copy `"$AGENT_KIT/skills/penny-miser/templates/BENCH_RESULTS.md"` to `.penny/bench.md`, creating `.penny/` if needed — a bare `templates/…` resolves against the user's project, not the installed kit — then append a row to it on every run after that. Never rewrite earlier rows: the value of the ledger is that it shows the change you tried twice and the one you reverted.
 
 Rules: one variable per run, fresh session each time (history skews everything), and record failures — a change that saves 30% of tokens and gets the answer wrong is a loss. Cache state differs between runs, so read `eff input` and `output` separately rather than only the total.
 
