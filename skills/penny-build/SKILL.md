@@ -101,9 +101,14 @@ evaluating terminal status branches (`DONE`, `BLOCKED`). Then branch on
    not in your context. Reading it whole to find out where you are costs more
    than the next phase will.
 2. **Check `Active` before trusting `Status`.** Before spawning a phase, acquire
-   ownership exclusively: confirm no live worker is still writing, generate a
-   unique `<attempt-id>`, write `Active: <PHASE> (<attempt-id>)` to the header,
-   and pass `<attempt-id>` in the phase brief. The phase verifies `Active` still
+   ownership atomically using a lock directory (`mkdir BUILD_STATE.lock`, which
+   is atomic on POSIX and Windows): inside the lock, re-read the header, confirm
+   `Active` still equals the expected value (`none`, or the dead phase being
+   reclaimed after confirming no live worker owns it), generate a unique
+   `<attempt-id>`, write `Active: <PHASE> (<attempt-id>)`, and then release
+   `rmdir BUILD_STATE.lock`. If `mkdir` fails or `Active` changed before the
+   write, report the current `Active` owner and stop without spawning a worker.
+   Pass `<attempt-id>` in the phase brief. The phase verifies `Active` still
    matches its `<attempt-id>` before committing `Active: none` and
    `Gate: pending <PHASE> iter<N>` together in one header update alongside its
    `## Loop log` line (late completions from a superseded `<attempt-id>` are
@@ -198,8 +203,9 @@ Wait for the subagent to finish. Then:
 
 - Read **only** the relevant section of `BUILD_STATE.md` (not the whole file if
   it has grown large).
-- If the phase reports `BLOCKED`, preserve its pending gate and resolve or
-  report the blocker. Otherwise, apply the gate for that phase.
+- If the phase sets `Status: BLOCKED`, preserve its pending gate and resolve or
+  report the blocker. Otherwise, apply the phase gate, including when REVIEW or
+  VERIFY reports `BLOCKED`.
 - If the gate passes, commit `Status` (the next phase) and
   `Gate: applied <PHASE> iter<N> -> <NEXT_STATUS>` together in one header update
   and continue.

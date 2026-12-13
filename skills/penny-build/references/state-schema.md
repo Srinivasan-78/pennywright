@@ -70,9 +70,13 @@ resume:
    `PlanReentries` is missing, read `## Loop log` once to reconstruct the number
    of completed loop-backs to `PLAN` and persist only that count before applying
    header-only resume rules — if the count cannot be recovered, stop and ask
-   the user; revalidate `REMEMBER`/`IMPROVE`/`DONE` via `VERIFY`). Acquire ownership
-   exclusively before spawning: confirm no live worker holds it, set
-   `Active: <PHASE> (<attempt-id>)`, and pass `<attempt-id>` to the worker. A
+   the user; revalidate `REMEMBER`/`IMPROVE`/`DONE` via `VERIFY`). Acquire
+   ownership atomically before spawning via `mkdir BUILD_STATE.lock`: inside the
+   lock, re-read `Active`, confirm it still holds the expected value (`none`, or
+   the dead phase being reclaimed with no live worker), write
+   `Active: <PHASE> (<attempt-id>)`, then `rmdir BUILD_STATE.lock`; if the lock
+   is held or `Active` changed, report the owning attempt and abort without
+   spawning a worker. Pass `<attempt-id>` to the worker. A
    phase verifies `Active` still matches its `<attempt-id>` before committing
    `Status`, `Active: none`, and `Gate: pending <PHASE> iter<N> (<attempt-id>)`
    together in one header update alongside its `## Loop log` line (including

@@ -9,7 +9,9 @@ outside this machine.
 
 1. **Look at the target.** List what would be removed. Print the variable: an
    empty `$DIR` turns `rm -rf "$DIR/"` into something else entirely.
-2. **Know the way back.** A commit, a backup, a dry run. Without one, stop.
+2. **Know the way back.** A verified backup or restore point that covers the
+   target (never treat a dry run as a recovery path). When no recovery path
+   exists, stop or obtain explicit approval before an irreversible operation.
 3. **Ask,** naming the exact target, unless the user asked for exactly this.
 4. **Do the narrow version.** One path, one row, one branch.
 

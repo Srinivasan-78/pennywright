@@ -90,10 +90,14 @@ vet the exact candidate release:
    install scripts, or widened its dependency tree since you last looked. New
    maintainer plus a new postinstall script is the supply-chain shape worth
    stopping for.
-3. Restore `node_modules` from the project's declared dependencies and lockfile
+3. Update the declared dependency version in the manifest and resolve the
+   updated lockfile with install scripts disabled (e.g.
+   `npm install --package-lock-only --ignore-scripts`). Vet every new or
+   changed package in that updated lockfile before restoring dependencies.
+4. Restore `node_modules` from the project's declared dependencies and lockfile
    (so the `--no-save` codemod and its dependencies are not left behind for
    generated imports to resolve).
-4. Run the **full** suite plus lint, typecheck and the production build. Not
+5. Run the **full** suite plus lint, typecheck and the production build. Not
    the tests for the package you touched: an upgrade's failures appear where the
    dependency is used, which is everywhere, and a type error after a major bump
    is the normal case rather than a surprise.

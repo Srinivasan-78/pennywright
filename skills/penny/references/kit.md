@@ -66,7 +66,8 @@ node "$AGENT_KIT/scripts/miser-bench.mjs" report --since 7d
 # Machine-wide Claude setup only (skip under repo-only scope unless the user
 # explicitly consents to saving a machine-wide snapshot in ~/.claude/tokenmiser/):
 node "$AGENT_KIT/scripts/miser-bench.mjs" baseline list     # does "pre" exist?
-node "$AGENT_KIT/scripts/miser-bench.mjs" baseline save pre
+# Save under "pre" only after confirming it is absent; if it already exists,
+# ask the user to approve replacement or choose another label (e.g. pre-YYYY-MM-DD).
 ```
 
 Two things to get right here, both of which quietly destroy the measurement:

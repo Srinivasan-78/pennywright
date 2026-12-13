@@ -27,7 +27,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "test": "node -e \"const fs=require('fs'),cp=require('child_process'); const t=fs.existsSync('../tools/smoke.test.mjs')?'../tools/smoke.test.mjs':'test/smoke.test.mjs'; cp.execFileSync(process.execPath,['--test',t],{stdio:'inherit'})\""
+    "test": "node -e \"const fs=require('fs'),path=require('path'),cp=require('child_process'); const inPenny=path.basename(process.cwd())==='tokenmiser'&&fs.existsSync('../.claude-plugin/plugin.json')&&fs.existsSync('../tools/smoke.test.mjs'); const t=inPenny?'../tools/smoke.test.mjs':'test/smoke.test.mjs'; cp.execFileSync(process.execPath,['--test',t],{stdio:'inherit'})\""
   },
   "keywords": [
     "claude",

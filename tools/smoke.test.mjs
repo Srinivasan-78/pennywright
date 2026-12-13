@@ -148,8 +148,8 @@ test('--codex credits each snapshot delta to the model in effect', () => {
   assert.equal(r.status, 0, `exit ${r.status}: ${r.stderr}`);
   const [row] = JSON.parse(r.stdout);
   assert.equal(row.turns, 2, 'a re-emitted snapshot that added nothing is not a turn');
-  // input_tokens includes the cached share, so input is 500 - 200.
-  assert.equal(row.input, 300, 'summing the cumulative snapshots would give 400');
+  // input_tokens includes cached and cache-write shares, so input is 500 - 200 - 10.
+  assert.equal(row.input, 290, 'summing the cumulative snapshots would give 400');
   assert.equal(row.cacheRead, 200);
   assert.equal(row.output, 50);
   assert.equal(row.thinking, 20);
@@ -167,9 +167,9 @@ test('--codex credits each snapshot delta to the model in effect', () => {
     [path.join(ROOT, 'scripts', 'miser-bench.mjs'), 'report', '--codex', '--json'],
     { encoding: 'utf8', env: { ...process.env, CODEX_HOME: ch } }).stdout)
     .find((r) => r.id === 'rollout-two');
-  assert.equal(two.perModel['model-a'].input, 100, 'model-a keeps what it spent');
+  assert.equal(two.perModel['model-a'].input, 90, 'model-a keeps what it spent');
   assert.equal(two.perModel['model-b'].input, 200, 'model-b gets only the delta after the switch');
-  assert.equal(two.input, 300);
+  assert.equal(two.input, 290);
 
   const empty = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'miser-bench.mjs'), 'report', '--codex'],
     { encoding: 'utf8', env: { ...process.env, CODEX_HOME: path.join(tmp, 'no-codex') } });
@@ -394,11 +394,12 @@ function buildContextFixture(root) {
   for (const n of ['c1', 'c2']) write(path.join(ch, 'commands', `${n}.md`), '---\ndescription: fixture command\n---\n\nbody\n');
 
   // An installed plugin: its skill, agent and command all count.
-  // Also declare an already-default agent path to verify directory/file overlap
-  // is deduplicated rather than counted twice.
+  // Also declare an already-default skills dir to verify overlap deduplication
+  // is counted once rather than twice.
   const plug = path.join(ch, 'plugins', 'cache', 'mkt', 'plug', '1.0.0');
   write(path.join(plug, '.claude-plugin', 'plugin.json'), JSON.stringify({
     name: 'plug',
+    skills: ['./skills/'],
     agents: ['./agents/pa.md'],
   }));
   write(path.join(plug, 'skills', 'ps', 'SKILL.md'), skill('ps'));
@@ -443,17 +444,24 @@ function buildContextFixture(root) {
 
   // The tokenmiser/ mirror nested inside a pennywright install: present on
   // disk, never loaded, and it carries its own .claude-plugin/.
-  const nested = path.join(ch, 'plugins', 'cache', 'pennywright', 'pennywright', '1.0.0', 'tokenmiser');
+  const pwRoot = path.join(ch, 'plugins', 'cache', 'pennywright', 'pennywright', '1.0.0');
+  write(path.join(pwRoot, '.claude-plugin', 'plugin.json'), '{"name":"pennywright"}');
+  const nested = path.join(pwRoot, 'tokenmiser');
   write(path.join(nested, '.claude-plugin', 'plugin.json'), '{"name":"tokenmiser"}');
   write(path.join(nested, 'skills', 'miser-x', 'SKILL.md'), skill('miser-x'));
   write(path.join(nested, 'agents', 'mx.md'), agent('mx'));
+
+  // A standalone tokenmiser install from the pennywright marketplace MUST count.
+  const standaloneTm = path.join(ch, 'plugins', 'cache', 'pennywright', 'tokenmiser', '1.0.0');
+  write(path.join(standaloneTm, '.claude-plugin', 'plugin.json'), '{"name":"tokenmiser"}');
+  write(path.join(standaloneTm, 'skills', 'tm-standalone', 'SKILL.md'), skill('tm-standalone'));
 
   // Forward slashes: Git Bash and Rust both accept them, backslashes do not.
   const fwd = (x) => x.replace(/\\/g, '/');
   return {
     env: { HOME: fwd(home), USERPROFILE: fwd(home), CLAUDE_CONFIG_DIR: fwd(ch) },
     cwd: workdir,
-    expect: { skills: 4, agents: 6, commands: 5, mcpServers: 2 },
+    expect: { skills: 5, agents: 6, commands: 5, mcpServers: 2 },
   };
 }
 
@@ -462,7 +470,7 @@ const countFrom = (rows, suffix) => {
   return row ? Number(row.source.trim().split(/\s+/)[0]) : null;
 };
 
-const ctxFixture = buildContextFixture(fs.mkdtempSync(path.join(os.tmpdir(), 'ctx-fixture-')));
+const ctxFixture = buildContextFixture(fs.mkdtempSync(path.join(tmp, 'ctx-fixture-')));
 let shellReport = null;
 
 test('context-report.sh counts each source exactly once', () => {
@@ -569,7 +577,7 @@ test('audit catches Claude-only cap removal in mirror drift check', () => {
     fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(/\s*\|\s*head -30/, ''));
   });
   assert.equal(r.status, 1, 'removing a cap on Claude side only must fail the audit');
-  assert.match(r.stdout, /missing cap cmd:30/);
+  assert.match(r.stdout, /missing cap head:30/);
 });
 
 test('audit catches removed /miser-* command with arguments', () => {
@@ -598,6 +606,26 @@ test('audit catches removal of inline-code prohibition in scout mirror', () => {
   });
   assert.equal(r.status, 1, 'removing Never `cat` from scout mirror must fail the audit');
   assert.match(r.stdout, /missing prohibition/);
+});
+
+test('audit catches target change in mirrored prohibition', () => {
+  const r = auditFixture((dir) => {
+    const p = path.join(dir, 'codex', 'agents', 'scout-agent.toml');
+    const txt = fs.readFileSync(p, 'utf8').replace(/Never `cat`/i, 'Never `head`');
+    fs.writeFileSync(p, txt);
+  });
+  assert.equal(r.status, 1, 'changing prohibition target in scout mirror must fail the audit');
+  assert.match(r.stdout, /missing prohibition/);
+});
+
+test('audit catches swapped command limits in mirror drift check', () => {
+  const r = auditFixture((dir) => {
+    const p = path.join(dir, 'codex', 'agents', 'scout-agent.toml');
+    const txt = fs.readFileSync(p, 'utf8').replace(/head -30/i, 'tail -30');
+    fs.writeFileSync(p, txt);
+  });
+  assert.equal(r.status, 1, 'swapping head/tail limit in scout mirror must fail the audit');
+  assert.match(r.stdout, /cap/);
 });
 
 // ----------------------------------------------------------------- teardown

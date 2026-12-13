@@ -78,29 +78,30 @@ STATUS = (
 # so those rules are already safe.
 
 def _wrap(pipeline: str) -> str:
-    # Keep {cmd} outside conditional contexts so `errexit` inside shell
-    # functions is preserved; chain any existing EXIT trap (in a subshell with
-    # $__tm_s restored as $?) and capture PIPESTATUS[0] before EXIT clears it.
+    # Detect any existing EXIT trap (or zsh TRAPEXIT function) first; if one is
+    # already installed, run {cmd} unchanged in the owning shell so its cleanup
+    # (e.g. `wait "$worker"` or TRAPEXIT) runs in the owning shell untouched.
+    # Otherwise, install our EXIT trap, keep {cmd} outside conditionals so
+    # `errexit` is preserved, and capture PIPESTATUS[0] before EXIT clears it.
     return (
-        "__tm_s=''; "
+        "__tm_prev=''; "
         "if [ -n \"${{ZSH_VERSION:-}}\" ]; then "
         "__tm_prev=$(trap | sed -n 's/^trap -- \\(.*\\) EXIT$/\\1/p'); "
+        "if typeset -f TRAPEXIT >/dev/null 2>&1; then __tm_prev='TRAPEXIT'; fi; "
         "else "
         "__tm_prev=$(trap -p EXIT); "
         "__tm_prev=${{__tm_prev#trap -- }}; __tm_prev=${{__tm_prev% EXIT}}; "
         "fi; "
+        "if [ -n \"$__tm_prev\" ]; then {cmd}; "
+        "else "
+        "__tm_s=''; "
         "trap '__tm_ps=${{PIPESTATUS[0]:-${{pipestatus[1]}}}} __tm_es=$?; "
         "if [ -z \"$__tm_s\" ]; then __tm_s=${{__tm_ps:-$__tm_es}}; fi; "
         "if [ -z \"$__tm_s\" ]; then __tm_s=$__tm_es; fi; "
         "echo \"[tokenmiser] exit=$__tm_s, output filtered\"; "
-        "if [ -n \"$__tm_prev\" ]; then "
-        "case $- in *e*) __tm_e=1; set +e ;; *) __tm_e=0 ;; esac; "
-        "( [ \"$__tm_e\" -eq 1 ] && set -e; "
-        "if [ \"$__tm_s\" -eq 0 ]; then eval \"eval $__tm_prev\"; "
-        "else (exit $__tm_s) || eval \"eval $__tm_prev\"; fi ); fi; "
         "exit $__tm_s' EXIT; "
         f"{pipeline}; "
-        "__tm_s=${{PIPESTATUS[0]:-${{pipestatus[1]}}}}"
+        "__tm_s=${{PIPESTATUS[0]:-${{pipestatus[1]}}}}; fi"
     )
 
 
@@ -165,7 +166,7 @@ def has_nested_quantifier(pattern: str) -> bool:
             after = pattern[i + 1: i + 2]
             if after and after in "+*{":
                 inner = pattern[start + 1: i]
-                if re.search(r"(?<!\\)[+*|]|(?<!\\)\{\d", inner):
+                if re.search(r"(?<!\\)[+*?|]|(?<!\\)\{\d", inner):
                     return True
         i += 1
     return False
@@ -322,6 +323,7 @@ def selftest() -> int:
         ("^(a+)+$", "nested quantifier"),
         ("^((a)+)+$", "nested quantifier behind a group"),
         ("^(a|aa)+$", "quantified alternation"),
+        ("^echo (a?a)+$", "optional quantifier inside repeated group"),
     ]
     for pattern, why in rule_cases:
         if not has_nested_quantifier(pattern):
@@ -344,16 +346,16 @@ def selftest() -> int:
         fail_cmd = rewrite("git log")
         pass_cmd = rewrite("git log")
         if fail_cmd and pass_cmd:
-            fail_wrapped = fail_cmd.replace("git log --oneline", "(exit 7)")
-            pass_wrapped = pass_cmd.replace("git log --oneline", "true")
+            fail_wrapped = fail_cmd.replace("git log --oneline", "(exit 7)").replace("git log;", "(exit 7);")
+            pass_wrapped = pass_cmd.replace("git log --oneline", "true").replace("git log;", "true;")
             checks += 3
             r1 = subprocess.run(
                 [sh, "-s"],
-                input=f"trap 's=$?; echo CLEANUP:$s; exit 0' EXIT\n{fail_wrapped}\n".encode("utf-8"),
+                input=f"trap 's=$?; echo CLEANUP:$s' EXIT\n{fail_wrapped}\n".encode("utf-8"),
                 capture_output=True, timeout=10,
             )
             out1 = r1.stdout.decode("utf-8", "replace")
-            if r1.returncode != 7 or "CLEANUP:7" not in out1 or "[tokenmiser] exit=7" not in out1:
+            if r1.returncode != 7 or "CLEANUP:7" not in out1:
                 failures += 1
                 print(f"FAIL {sh} trap-fail: rc={r1.returncode} out={out1!r} err={r1.stderr.decode('utf-8', 'replace')!r}")
             r2 = subprocess.run(
@@ -362,18 +364,29 @@ def selftest() -> int:
                 capture_output=True, timeout=10,
             )
             out2 = r2.stdout.decode("utf-8", "replace")
-            if r2.returncode != 0 or "CLEANUP" not in out2 or "[tokenmiser] exit=0" not in out2:
+            if r2.returncode != 0 or "CLEANUP" not in out2:
                 failures += 1
                 print(f"FAIL {sh} trap-pass: rc={r2.returncode} out={out2!r} err={r2.stderr.decode('utf-8', 'replace')!r}")
             r3 = subprocess.run(
                 [sh, "-s"],
-                input=f"set -euo pipefail\ntrap 's=$?; echo CLEANUP:$s; exit 0' EXIT\n{fail_wrapped}\n".encode("utf-8"),
+                input=f"set -euo pipefail\ntrap 's=$?; echo CLEANUP:$s' EXIT\n{fail_wrapped}\n".encode("utf-8"),
                 capture_output=True, timeout=10,
             )
             out3 = r3.stdout.decode("utf-8", "replace")
-            if r3.returncode != 7 or "CLEANUP:7" not in out3 or "[tokenmiser] exit=7" not in out3:
+            if r3.returncode != 7 or "CLEANUP:7" not in out3:
                 failures += 1
                 print(f"FAIL {sh} trap-errexit: rc={r3.returncode} out={out3!r} err={r3.stderr.decode('utf-8', 'replace')!r}")
+            if sh == "zsh":
+                checks += 1
+                r4 = subprocess.run(
+                    [sh, "-s"],
+                    input=f"TRAPEXIT() {{ s=$?; echo CLEANUP:$s; }}\n{fail_wrapped}\n".encode("utf-8"),
+                    capture_output=True, timeout=10,
+                )
+                out4 = r4.stdout.decode("utf-8", "replace")
+                if r4.returncode != 7 or "CLEANUP:7" not in out4:
+                    failures += 1
+                    print(f"FAIL {sh} trapexit-fn: rc={r4.returncode} out={out4!r} err={r4.stderr.decode('utf-8', 'replace')!r}")
     print(f"\n{checks - failures}/{checks} passed")
     return 1 if failures else 0
 

@@ -96,7 +96,6 @@ done
 PRUNE=(
   -not -path '*/node_modules/*'
   -not -path '*/plugins/marketplaces/*'
-  -not \( -path '*/plugins/*' -a -path '*/pennywright/*' -a -path '*/tokenmiser/*' \)
 )
 
 # Claude Code loads a plugin's agents/ and commands/ from the plugin root. The
@@ -211,7 +210,12 @@ PY
 fi
 if [ "$USE_CACHE_FALLBACK" -eq 1 ]; then
   while IFS= read -r -d '' marker; do
-    [ -n "$marker" ] && PLUGIN_ROOTS+=("$(dirname "$marker")")
+    [ -n "$marker" ] || continue
+    _r="$(dirname "$marker")"
+    case "$_r" in
+      */tokenmiser) [ -f "${_r%/tokenmiser}/.claude-plugin/plugin.json" ] && continue ;;
+    esac
+    PLUGIN_ROOTS+=("$_r")
   done < <(find "$CLAUDE_HOME/plugins" -maxdepth 6 -type d -name '.claude-plugin' "${PRUNE[@]}" -print0 2>/dev/null)
 fi
 
@@ -268,8 +272,12 @@ if key == "commands" and isinstance(declared, dict):
 # A string, a list of strings, or a dict of command objects (with optional `source`).
 if isinstance(declared, dict):
     entries = [v.get("source") for v in declared.values() if isinstance(v, dict) and isinstance(v.get("source"), str)]
+elif isinstance(declared, str):
+    entries = [declared]
+elif isinstance(declared, list):
+    entries = declared
 else:
-    entries = [declared] if isinstance(declared, str) else declared or []
+    sys.exit(0)
 for entry in entries:
     if not isinstance(entry, str) or "\n" in entry or "\r" in entry:
         continue
@@ -325,16 +333,21 @@ if isinstance(declared, dict):
     for v in declared.values():
         if not isinstance(v, dict):
             continue
-        src = v.get("source")
-        if not isinstance(src, str):
+        has_src = "source" in v
+        has_content = "content" in v
+        if has_src == has_content:
+            continue
+        if has_src:
+            src = v.get("source")
+            if isinstance(src, str) and "\n" not in src and "\r" not in src:
+                try:
+                    p = os.path.realpath(os.path.join(root, src))
+                    if "\n" not in p and "\r" not in p and os.path.commonpath([root, p]) == root and os.path.isfile(p) and p.endswith(".md"):
+                        n += 1
+                except (OSError, ValueError):
+                    continue
+        elif isinstance(v.get("content"), str):
             n += 1
-        elif "\n" not in src and "\r" not in src:
-            try:
-                p = os.path.realpath(os.path.join(root, src))
-                if "\n" not in p and "\r" not in p and os.path.commonpath([root, p]) == root and os.path.exists(p):
-                    n += 1
-            except (OSError, ValueError):
-                continue
 print(n)
 PY
 )
@@ -356,7 +369,10 @@ count_frontmatter() { # [--by-path] pattern dir... -> "count<TAB>tokens"
     [ -f "$f" ] && [ ! -L "$f" ] && [ -r "$f" ] || continue
     case "$f" in
       */node_modules|*/node_modules/*|*/plugins/marketplaces|*/plugins/marketplaces/*) continue ;;
-      */plugins/*pennywright*/tokenmiser|*/plugins/*pennywright*/tokenmiser/*) continue ;;
+      */tokenmiser|*/tokenmiser/*)
+        _tm_parent="${f%/tokenmiser*}"
+        [ -f "$_tm_parent/.claude-plugin/plugin.json" ] && continue
+        ;;
     esac
     if [ "$by_path" -eq 1 ]; then
       real=$(readlink -f "$f" 2>/dev/null || printf '%s' "$f")
@@ -404,7 +420,9 @@ MCP_N=$(printf '%s' "$MCP_LIST" | grep -c . || true)
 # ---------------------------------------------------------------------- output
 
 if [ "$JSON" -eq 1 ]; then
-  printf '{\n  "estimatedAlwaysOnTokens": %s,\n  "mcpServers": %s,\n  "rows": [\n' "$TOTAL" "${MCP_N:-0}"
+  _psrc="registry"; _incomp="false"
+  [ "$USE_CACHE_FALLBACK" -eq 1 ] && _psrc="cache-fallback" && _incomp="true"
+  printf '{\n  "estimatedAlwaysOnTokens": %s,\n  "mcpServers": %s,\n  "pluginSource": "%s",\n  "incomplete": %s,\n  "rows": [\n' "$TOTAL" "${MCP_N:-0}" "$_psrc" "$_incomp"
   first=1
   for r in ${ROWS[@]+"${ROWS[@]}"}; do
     IFS=$'\t' read -r t l note <<<"$r"
@@ -419,6 +437,7 @@ fi
 
 if [ "$QUIET" -eq 0 ]; then
   echo "=== always-on context (estimate, chars/4) ==="
+  [ "$USE_CACHE_FALLBACK" -eq 1 ] && echo "  note: plugin inventory from cache fallback (python unavailable; may include disabled or stale plugins)"
   printf '%8s  %-52s %s\n' "tokens" "source" "note"
   if [ ${#ROWS[@]} -gt 0 ]; then
     printf '%s\n' "${ROWS[@]}" | sort -t$'\t' -k1 -nr | while IFS=$'\t' read -r t l note; do

@@ -6,7 +6,10 @@ description: >-
   argue a decision), bounded code lookups, and kit setup and health checks. Use
   for "I have an idea", "not sure how to approach this", "which option should we
   take", "argue both sides", "where is X in this repo", "set up the kit", "kit
-  doctor", "what can you do".
+  doctor", "what can you do". NOT FOR building software end-to-end
+  (`penny-build`), visual/layout/accessibility/copy design (`penny-design`),
+  refactoring/debugging/reviewing/testing/security/upgrading (`penny-craft`), or
+  token/context cost audits (`penny-miser`).
 ---
 
 # penny — intake and routing

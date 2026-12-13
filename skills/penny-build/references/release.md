@@ -51,6 +51,9 @@ git log --oneline --merges <last-tag>..HEAD        # conflict resolutions can br
 git diff --stat <last-tag>..HEAD                   # inspect the full release-range diff
 ```
 
+If no matching tag exists (first release), review all commits through `HEAD`
+and compare `HEAD` with the empty tree (`git hash-object -t tree /dev/null`).
+
 Then:
 
 - **Group by type**: Breaking, Added, Fixed, Changed, Internal. Breaking first,
@@ -128,7 +131,7 @@ tag:       v2.4.0 at 9c1f2ab (the commit VERIFY passed)
 artifact:  built clean, installed into an empty dir, imported, one path run
            12 files, no .env, entry point present
 changelog: 14 lines, 0 breaking
-rollback:  pin 2.3.1; cannot unpublish, so a revert ships as 2.4.1
+rollback:  pin 2.3.1; restore the old code as 3.0.0, or retain X in 2.4.1
 not run:   nothing
 
 publish? this is public and permanent.

@@ -189,10 +189,22 @@ The commands below use the global paths; swap in `.agents/skills/` and
 `.codex/agents/` for project-scoped installs.
 
 ```bash
-mkdir -p ~/.agents/skills
+# machine-wide (or swap ~/.agents/skills for .agents/skills on repo-only scope)
+skills_dir=~/.agents/skills   # or .agents/skills
+if [ "$skills_dir" = ".agents/skills" ]; then
+  repo_root=$(git rev-parse --show-toplevel 2>/dev/null || pwd -P)
+  repo_real=$(cd "$repo_root" && pwd -P)
+  parent_real=$(cd "$(dirname "$skills_dir")" && pwd -P)
+  case "$parent_real" in "$repo_real"|"$repo_real"/*) ;; *) echo "Refusing to write outside repo: $parent_real" >&2; exit 1 ;; esac
+  if [ -e "$skills_dir" ] || [ -L "$skills_dir" ]; then
+    dst_real=$(cd "$skills_dir" 2>/dev/null && pwd -P) || { echo "Invalid destination: $skills_dir" >&2; exit 1; }
+    case "$dst_real" in "$repo_real"|"$repo_real"/*) ;; *) echo "Refusing symlink outside repo: $dst_real" >&2; exit 1 ;; esac
+  fi
+fi
+mkdir -p "$skills_dir"
 for s in penny-design penny-craft penny-miser; do
   src="$AGENT_KIT/skills/$s"
-  dst="$HOME/.agents/skills/$s"
+  dst="$skills_dir/$s"
   if [ -L "$dst" ] && [ "$(cd "$dst" 2>/dev/null && pwd -P)" = "$(cd "$src" 2>/dev/null && pwd -P)" ]; then
     continue
   elif [ -e "$dst" ] || [ -L "$dst" ]; then

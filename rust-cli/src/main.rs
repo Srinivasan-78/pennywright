@@ -79,11 +79,14 @@ fn path_is_pruned(path: &Path) -> bool {
     {
         return true;
     }
-    if comps.iter().any(|c| *c == "plugins")
-        && comps.iter().any(|c| *c == "pennywright")
-        && comps.iter().any(|c| *c == "tokenmiser")
-    {
-        return true;
+    for anc in path.ancestors() {
+        if anc.file_name().is_some_and(|n| n == "tokenmiser") {
+            if let Some(parent) = anc.parent() {
+                if parent.join(".claude-plugin").join("plugin.json").is_file() {
+                    return true;
+                }
+            }
+        }
     }
     false
 }
@@ -116,8 +119,10 @@ fn read_plugin_manifest(root: &Path) -> ManifestState {
         return ManifestState::Rejected;
     };
     let manifest = root.join(".claude-plugin").join("plugin.json");
-    let Ok(meta) = fs::symlink_metadata(&manifest) else {
-        return ManifestState::Absent;
+    let meta = match fs::symlink_metadata(&manifest) {
+        Ok(m) => m,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return ManifestState::Absent,
+        Err(_) => return ManifestState::Rejected,
     };
     if !meta.file_type().is_file() {
         return ManifestState::Rejected;
@@ -436,10 +441,22 @@ fn inline_commands(claude_home: &Path, cwd: &Path) -> usize {
                     let Some(obj) = v.as_object() else {
                         return false;
                     };
-                    match obj.get("source").and_then(|s| s.as_str()) {
-                        Some(src) => fs::canonicalize(root.join(src))
-                            .is_ok_and(|p| p.starts_with(&root_real)),
-                        None => true,
+                    let has_src = obj.contains_key("source");
+                    let has_content = obj.contains_key("content");
+                    if has_src == has_content {
+                        return false;
+                    }
+                    if has_src {
+                        let Some(src) = obj.get("source").and_then(|s| s.as_str()) else {
+                            return false;
+                        };
+                        fs::canonicalize(root.join(src)).is_ok_and(|p| {
+                            p.starts_with(&root_real)
+                                && p.is_file()
+                                && p.extension().is_some_and(|e| e == "md")
+                        })
+                    } else {
+                        obj.get("content").is_some_and(|c| c.is_string())
                     }
                 })
                 .count();
@@ -448,7 +465,7 @@ fn inline_commands(claude_home: &Path, cwd: &Path) -> usize {
     count
 }
 
-fn count_frontmatter(dirs: &[PathBuf], file_name: Option<&str>) -> (usize, usize) {
+fn count_frontmatter(dirs: &[PathBuf], file_name: Option<&str>, by_path: bool) -> (usize, usize) {
     let mut count = 0usize;
     let mut chars = 0usize;
     let mut seen = HashSet::new();
@@ -475,7 +492,14 @@ fn count_frontmatter(dirs: &[PathBuf], file_name: Option<&str>) -> (usize, usize
             if path_is_pruned(entry.path()) {
                 continue;
             }
-            if !seen.insert(file_id(entry.path())) {
+            let key = if by_path {
+                FileId::Path(
+                    fs::canonicalize(entry.path()).unwrap_or_else(|_| entry.path().to_path_buf()),
+                )
+            } else {
+                file_id(entry.path())
+            };
+            if !seen.insert(key) {
                 continue;
             }
             if let Ok(content) = fs::read_to_string(entry.path()) {
@@ -630,7 +654,7 @@ fn build_report(
         cwd.join(".claude").join("skills"),
     ];
     skill_dirs.extend(plugin_dirs(claude_home, cwd, "skills"));
-    let (sk_n, sk_t) = count_frontmatter(&skill_dirs, Some("SKILL.md"));
+    let (sk_n, sk_t) = count_frontmatter(&skill_dirs, Some("SKILL.md"), false);
     if sk_n > 0 {
         add(
             sk_t,
@@ -644,7 +668,7 @@ fn build_report(
         cwd.join(".claude").join("agents"),
     ];
     agent_dirs.extend(plugin_dirs(claude_home, cwd, "agents"));
-    let (ag_n, ag_t) = count_frontmatter(&agent_dirs, None);
+    let (ag_n, ag_t) = count_frontmatter(&agent_dirs, None, false);
     if ag_n > 0 {
         add(
             ag_t,
@@ -658,7 +682,7 @@ fn build_report(
         cwd.join(".claude").join("commands"),
     ];
     cmd_dirs.extend(plugin_dirs(claude_home, cwd, "commands"));
-    let (file_cmd_n, _) = count_frontmatter(&cmd_dirs, None);
+    let (file_cmd_n, _) = count_frontmatter(&cmd_dirs, None, true);
     let cmd_n = file_cmd_n + inline_commands(claude_home, cwd);
     if cmd_n > 0 {
         add(

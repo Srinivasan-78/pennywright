@@ -162,10 +162,11 @@ for (const d of SKILLS) {
   for (const d of SKILLS) {
     const f = fm(read(p('skills', d, 'SKILL.md')));
     if (!f?.description) continue;
-    for (const m of f.description.matchAll(/"([^"]{3,})"/g)) {
+    const positive = f.description.split(/\bNOT\s+FOR\b/i)[0];
+    for (const m of positive.matchAll(/"([^"]{3,})"/g)) {
       const phrase = m[1].trim().toLowerCase();
       if (owner.has(phrase) && owner.get(phrase) !== d) {
-        add('trigger', `"${phrase}" is a trigger phrase in both ${owner.get(phrase)} and ${d} — it will misroute`);
+        add('trigger', `"${phrase}" is a trigger phrase in both ${owner.get(phrase)} and ${d} — routing risk`);
       } else {
         owner.set(phrase, d);
       }
@@ -239,7 +240,7 @@ const POLICY_SRC = read(p('skills', 'penny', 'references', 'model-policy.md'));
 // stale copy. Columns: | Tier | Model | model_reasoning_effort |
 const CODEX_TIERS = (() => {
   const section = POLICY_SRC.split(/^##\s+2\.\s+Codex/m)[1] || '';
-  const out = {};
+  const out = Object.create(null);
   for (const line of section.split(/\r?\n/)) {
     if (!/^\|/.test(line)) continue;
     const cells = line.split('|').slice(1, -1).map((c) => c.replace(/[`*]/g, '').trim());
@@ -306,7 +307,7 @@ for (const f of DOCS) {
     // so a bare path can legitimately mean either. Flag it only when it
     // resolves in neither place.
     const RES = 'references|templates|scripts|examples|bench|assets|hooks';
-    for (const m of src.matchAll(new RegExp(`\`((?:${RES})\\/[A-Za-z0-9_.\\-]+\\.(?:md|py|ts|mjs|sh|json))\``, 'g'))) {
+    for (const m of src.matchAll(new RegExp(`\`((?:${RES})\\/[A-Za-z0-9_.\\-/]+\\.(?:md|py|ts|mjs|sh|json))\``, 'g'))) {
       if (!fs.existsSync(p(inSkill[0], m[1])) && !fs.existsSync(p(m[1]))) {
         add('ref', `${rel(f)}: missing ${m[1]} (not in the skill, not at the repo root)`);
       }
@@ -324,7 +325,7 @@ for (const f of DOCS) {
   // against its `Contract file:` directory (skills/penny-build/references/), so
   // `../../penny-craft/...` lands in skills/. Without this, moving a cross-pillar
   // pointer to the resolvable form would take it out of every check.
-  for (const m of src.matchAll(/`(?:\.\.\/\.\.\/|\$AGENT_KIT\/skills\/)?(penny(?:-[a-z]+)?)\/((?:references|templates|scripts|examples)\/[A-Za-z0-9_.\-]+\.(?:md|py|ts|mjs|sh|json))`/g)) {
+  for (const m of src.matchAll(/`(?:\.\.\/\.\.\/|\$AGENT_KIT\/skills\/)?(penny(?:-[a-z]+)?)\/((?:references|templates|scripts|examples)\/[A-Za-z0-9_.\-/]+\.(?:md|py|ts|mjs|sh|json))`/g)) {
     if (!fs.existsSync(p('skills', m[1], m[2]))) add('ref', `${rel(f)}: missing skills/${m[1]}/${m[2]}`);
   }
   // A cross-pillar pointer needs an anchor, or it is read as a path under the
@@ -405,7 +406,7 @@ for (const t of CTOML) {
   const rows = (txt) => {
     const claudeOnly = txt.split(/^##\s+2\.\s+Codex/m)[0];
     const clean = (c) => c.replace(/[`*]/g, '').replace(/\(unset\)|—|–/g, '').trim();
-    const out = {};
+    const out = Object.create(null);
     for (const line of claudeOnly.split(/\r?\n/)) {
       if (!/^\|/.test(line)) continue;
       const cells = line.split('|').slice(1, -1).map((c) => c.trim());
@@ -505,15 +506,16 @@ for (const t of CTOML) {
   ];
   for (const [name, src] of counted) {
     for (const [n, noun, re] of [
-      // `(?!\s+runs?)` so "a council is ~11 agent runs" is read as the cost
-      // figure it is, not as a count of agent definitions.
-      [AGENTS.length, 'agents', /(\d+)\s+(?:Claude\s+)?(?:subagent|agent)s?(?!\s+runs?)\b/g],
-      [CMDS.length, 'commands', /(\d+)\s+(?:slash\s+)?commands?\b/g],
-      [EXAMPLES.length, 'examples', /(\d+)\s+examples?\b/g],
+      // Match explicit inventory totals/fields rather than arbitrary subset counts
+      // like "Try 2 commands".
+      [AGENTS.length, 'agents', /(?:skills\s+\d+\s*\|\s*agents\s+(\d+)|(\d+)\s+(?:Claude\s+)?(?:subagent|agent)(?:\s+definitions?)?(?!\s+runs?))\b/g],
+      [CMDS.length, 'commands', /(?:agents\s+\d+\s*\|\s*commands\s+(\d+)|(\d+)\s+(?:slash\s+)?commands?)\b/g],
+      [EXAMPLES.length, 'examples', /(\d+)\s+(?:Playwright\s+)?examples?\b/g],
       [TOPICS.length, 'topics', /(\d+)\s+topics?\b/g],
     ]) {
       for (const m of src.matchAll(re)) {
-        if (+m[1] !== n) add('count', `${name}: says "${m[0]}" but there are ${n} ${noun}`);
+        const val = +(m[1] ?? m[2]);
+        if (val !== n) add('count', `${name}: says "${m[0]}" but there are ${n} ${noun}`);
       }
     }
   }
@@ -580,8 +582,8 @@ for (const t of CTOML) {
 {
   const caps = (s) => {
     const out = new Set();
-    for (const m of s.matchAll(/\b(?:head|tail|grep)\s+-[a-zA-Z]*\s*(\d+)/g)) out.add(`cmd:${m[1]}`);
-    for (const m of s.matchAll(/\bNR<=(\d+)/g)) out.add(`cmd:${m[1]}`);
+    for (const m of s.matchAll(/\b(head|tail|grep)\s+-[a-zA-Z]*\s*(\d+)/g)) out.add(`${m[1].toLowerCase()}:${m[2]}`);
+    for (const m of s.matchAll(/\bNR<=(\d+)/g)) out.add(`awk:${m[1]}`);
     for (const m of s.matchAll(/\b(\d+)[-\s]+lines?\b/g)) out.add(`lines:${m[1]}`);
     for (const m of s.matchAll(/\b(\d+)\s+findings?\b/g)) out.add(`findings:${m[1]}`);
     // Word budgets drift as silently as line caps: raising one side's "400
@@ -591,19 +593,18 @@ for (const t of CTOML) {
     for (const m of s.matchAll(/\bat most (\d+)\b/g)) out.add(`atmost:${m[1]}`);
     return out;
   };
-  // The verb immediately after the negation, nothing more. The object wording
-  // is expected to differ -- one side is markdown prose, the other plain text --
-  // but a prohibition that exists on one platform and not the other always
-  // shows up as a missing verb.
+  // Verb parity on prose prohibitions, plus exact target when the target is a
+  // backticked identifier/command (e.g. "Never read `credentials`" vs "Never
+  // read `fixtures`"), since prose phrasing varies between Markdown and TOML.
   const bans = (s) => {
     const out = new Set();
-    const clean = s.replace(/\*\*|`/g, '');
-    for (const m of clean.matchAll(/\b(?:never|do\s+not|don't)\s+([a-z]+)/gi)) {
+    const clean = s.replace(/\*\*/g, '');
+    for (const m of clean.matchAll(/\b(?:never|do\s+not|don't)\s+`?([a-z]+)`?(?:\s+`([^`]+)`)?/gi)) {
       const v = m[1].toLowerCase().replace(/s$/, '');
       // Past-tense / descriptive observations ("never touched", "never tested",
       // "do not sum", "never Met-by-assumption") are not prohibitions.
       if (['sum', 'tested', 'touched', 'met'].includes(v)) continue;
-      out.add(v);
+      out.add(m[2] ? `${v}:${m[2].toLowerCase()}` : v);
     }
     return out;
   };

@@ -152,7 +152,8 @@ test('toolchain works', async ({ page }) => {
 EOF
 printf 'import { defineConfig } from "@playwright/test";\nexport default defineConfig({});\n' > "$TMP_CFG"
 rc=0
-npx playwright test "$(basename "$TMP_SPEC")" --config="$TMP_CFG" || rc=$?
+npx playwright test "$(basename "$TMP_SPEC")" --config="$TMP_CFG" --output="$TMP_DIR/results" || rc=$?
+rm -rf "$TMP_DIR/results"
 rm -f "$TMP_SPEC" "$TMP_CFG"
 rmdir "$TMP_DIR"
 (exit "$rc")

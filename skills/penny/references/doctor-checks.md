@@ -182,6 +182,8 @@ it is silently truncated mid-file, and whatever was at the bottom never loads.
 Configuration is intent. These are outcomes.
 
 ```bash
+# Under repo-only Codex installs, ask for consent to read cross-project logs
+# before running --codex (otherwise skip it and report Codex metrics unavailable):
 node "$AGENT_KIT/scripts/miser-bench.mjs" report --since 7d          # or --codex on Codex installs
 node "$AGENT_KIT/scripts/miser-bench.mjs" session latest              # Claude only; skip on Codex-only installs (per-session measurement unavailable)
 bash "$AGENT_KIT/scripts/context-report.sh"                          # Claude only; on Codex-only installs skip and report always-on: unavailable

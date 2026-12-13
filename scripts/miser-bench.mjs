@@ -262,7 +262,29 @@ function scanCodex(file) {
   //     the whole session's spend between rows.
   const KEYS = ['input', 'cacheRead', 'cacheWrite', 'output', 'thinking'];
   let prev = null, model = 'codex';
-  let isFork = false, forkTs = null;
+  let sawSessionMeta = false, forkedFrom = null, parentSnapshots = null, inheritedDone = false;
+  const loadParentSnapshots = (parentId) => {
+    if (!parentId) return null;
+    const match = listCodexSessions(null).find((s) => s.id === parentId || s.id.endsWith(parentId));
+    if (!match) return null;
+    let praw;
+    try { praw = fs.readFileSync(match.file, 'utf8'); } catch { return null; }
+    const snaps = new Set();
+    for (const pl of praw.split('\n')) {
+      if (!pl) continue;
+      let po;
+      try { po = JSON.parse(pl); } catch { continue; }
+      if (po?.type !== 'event_msg') continue;
+      const pev = po.payload?.event || po.payload;
+      const pu = pev?.type === 'token_count' ? pev.info?.total_token_usage : null;
+      if (!pu) continue;
+      const pc = Math.max(0, pu.cached_input_tokens || 0);
+      const pcw = Math.max(0, pu.cache_write_input_tokens || 0);
+      const pi = Math.max(0, (pu.input_tokens || 0) - pc - pcw);
+      snaps.add(`${pi}:${pc}:${pcw}:${Math.max(0, pu.output_tokens || 0)}:${Math.max(0, pu.reasoning_output_tokens || 0)}`);
+    }
+    return snaps.size ? snaps : null;
+  };
   for (const line of raw.split('\n')) {
     if (!line) continue;
     let o;
@@ -276,10 +298,12 @@ function scanCodex(file) {
     if (o.type === 'session_meta') {
       const meta = o.payload?.payload || o.payload;
       model = meta?.model || model;
-      if (meta?.forked_from_id) {
-        isFork = true;
-        const mts = meta.timestamp ? Date.parse(meta.timestamp) : ts;
-        if (Number.isFinite(mts)) forkTs = mts;
+      if (!sawSessionMeta) {
+        sawSessionMeta = true;
+        if (meta?.forked_from_id) {
+          forkedFrom = meta.forked_from_id;
+          parentSnapshots = loadParentSnapshots(forkedFrom);
+        }
       }
     }
     if (o.type === 'turn_context') model = o.payload?.model || model;
@@ -289,24 +313,27 @@ function scanCodex(file) {
     const u = ev.info?.total_token_usage;
     if (!u) continue;
 
-    // input_tokens includes the cached share: TokenUsage::non_cached_input() is
-    // (input_tokens - cached_input_tokens).max(0) in codex-rs/protocol.
+    // input_tokens includes cached and cache-write shares: subtract both so
+    // effIn and cost do not double-count them.
     const cached = Math.max(0, u.cached_input_tokens || 0);
+    const cacheWrite = Math.max(0, u.cache_write_input_tokens || 0);
     const cur = {
-      input: Math.max(0, (u.input_tokens || 0) - cached),
+      input: Math.max(0, (u.input_tokens || 0) - cached - cacheWrite),
       cacheRead: cached,
-      cacheWrite: Math.max(0, u.cache_write_input_tokens || 0),
+      cacheWrite,
       output: Math.max(0, u.output_tokens || 0),
       thinking: Math.max(0, u.reasoning_output_tokens || 0),
     };
-    // Codex legacy forks copy persisted parent history and TokenCount counters
-    // at fork time (within milliseconds of session_meta.timestamp). Establish
-    // prev from those pre-fork/copied snapshots without counting them as new
-    // usage, while leaving paginated forks (which do not copy parent records)
-    // untouched.
-    if (isFork && forkTs !== null && Number.isFinite(ts) && ts - forkTs < 500) {
-      prev = cur;
-      continue;
+    // Codex legacy forks copy persisted parent history and TokenCount counters.
+    // Match the leading inherited prefix against the parent rollout's snapshots
+    // and retain the last inherited counters as prev before counting child turns.
+    if (parentSnapshots && !inheritedDone) {
+      const snapKey = `${cur.input}:${cur.cacheRead}:${cur.cacheWrite}:${cur.output}:${cur.thinking}`;
+      if (parentSnapshots.has(snapKey)) {
+        prev = cur;
+        continue;
+      }
+      inheritedDone = true;
     }
     const delta = {};
     let advanced = false;

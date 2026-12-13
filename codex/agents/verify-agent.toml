@@ -13,10 +13,11 @@ Read `## Plan` acceptance criteria, `## Tests`, `## Implement`, `## Review` in
 
 Run these, and capture the result of each:
 - The FULL test suite, not just this phase's tests. On a monorepo, "full" is
-  the `Packages:` line from `## Plan` plus every root-level gate that spans the
-  workspace. If `## Plan` has no `Packages:` line, run the whole workspace and
-  say so in `## Verify`. If it has one, the scope is that list, not the whole
-  tree. Untouched packages are not evidence about
+  the reconciled `Packages:` list from `## Plan`, **every suite recorded as run
+  by TEST**, plus every root-level gate that spans the workspace. If `## Plan`
+  has no `Packages:` line, run the whole workspace and say so in `## Verify`. If
+  it has one, the scope is that list plus TEST's recorded suites and root gates,
+  not the whole tree. Untouched packages are not evidence about
   this change, and running them costs minutes per phase. Keep the root gates:
   they are exactly what a per-package run misses, which is why the scope is
   "those packages plus the root" rather than "those packages".
