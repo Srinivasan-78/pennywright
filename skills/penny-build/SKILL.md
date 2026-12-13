@@ -197,7 +197,9 @@ For a fresh run:
    phases — each subagent reads it for input and writes its section for output.
    It keeps orchestrator context lean.
 3. Still inside `BUILD_STATE.lock` for the newly created `./BUILD_STATE.md`,
-   fill the header before PLAN runs (then release the lock when ready to spawn):
+   fill the header and the `## Request` section (with the user's ask verbatim
+   plus one line on why you chose that scenario) before releasing the lock and
+   running PLAN:
    - `Status: PLAN`, `Active: none`, `Gate: applied`, `Iteration: 1`, and
      `PlanReentries: 0`.
    - `Scenario:` the token you detect — `greenfield` | `feature` | `bugfix` |
@@ -211,9 +213,7 @@ For a fresh run:
    way. The loop works at a lower tier; it just gates less well, and the user
    should know which they are getting rather than infer it from the output. Do
    not stop to wait for an answer.
-5. Fill the `## Request` section with the user's ask, verbatim, plus one line on
-   why you chose that scenario.
-6. Decide whether `BUILD_STATE.md` is committed or gitignored (see "Committing
+5. Decide whether `BUILD_STATE.md` is committed or gitignored (see "Committing
    it" in `references/state-schema.md`) and say which in one line.
 
 ### Step 1..7 — run each phase
@@ -221,7 +221,13 @@ For a fresh run:
 For each phase, first acquire ownership by setting `Active: <PHASE> (<attempt-id>; launcher <pid>@<host>)`
 in `BUILD_STATE.md` under `BUILD_STATE.lock` before launching the subagent (so a
 live launcher awaiting worker startup is treated as an active owner and an
-interrupted phase is never indistinguishable from work that never started), then
+interrupted phase is never indistinguishable from work that never started; after
+a confirmed startup failure with no worker running, the owning launcher must
+acquire `BUILD_STATE.lock`, re-read the header, clear `Active` only if its
+phase, attempt ID, and launcher identity still match while leaving `Status`,
+`Gate`, and counters unchanged, release the lock, and claim a new attempt ID on
+retry — keeping the live-launcher guard when startup is pending or its result
+is unknown), then
 spawn its subagent with the Agent tool. The prompt you give the subagent is
 always the same shape:
 

@@ -23,17 +23,10 @@ the repository).
     "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "1",
     "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "6",
     "CLAUDE_CODE_GOAL_CHECKIN_MINUTES": "0"
-  },
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Bash",
-        "hooks": [{ "type": "command", "command": "python3 ~/.claude/hooks/filter-tool-output.py" }]
-      }
-    ]
   }
 }
 ```
+(Add the `hooks.PreToolUse` entry for `filter-tool-output.py` only in Step 2 after installing the kit hook or obtaining explicit approval to use an existing hook.)
 
 ### Line by line
 
@@ -229,7 +222,7 @@ into skills, not having none. `/penny-miser audit` produces the ranked cut list 
 ## Step 4 — MCP prune
 
 ```bash
-python3 -c "import json,os;d=json.load(open(os.path.expanduser('~/.claude.json')));print('\n'.join((d.get('mcpServers') or {}).keys()))"
+"${PY[@]}" -c "import json,os;d=json.load(open(os.path.expanduser('~/.claude.json')));print('\n'.join((d.get('mcpServers') or {}).keys()))"
 ```
 
 Per server: used in the last month? No → disable via `/mcp`. Rarely → disable

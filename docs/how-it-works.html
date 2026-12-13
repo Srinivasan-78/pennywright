@@ -189,7 +189,7 @@
     <thead><tr><th>Phase</th><th>Produces</th><th>Gate</th></tr></thead>
     <tbody>
       <tr><td>PLAN</td><td>Goal, non-goals, ordered tasks, numbered acceptance criteria</td><td>Blocks if a question genuinely prevents planning</td></tr>
-      <tr><td>TEST</td><td>Tests encoding each criterion, confirmed failing</td><td>Each must fail for the <em>intended</em> reason</td></tr>
+      <tr><td>TEST</td><td>Tests encoding each criterion, with results recorded</td><td>Tests for absent or incorrect behavior fail for the intended reason; already-working criteria and characterization tests pass</td></tr>
       <tr><td>IMPLEMENT</td><td>The minimal code that passes them</td><td>Will not edit a test to force it green — bounces to TEST</td></tr>
       <tr><td>REVIEW</td><td>Findings ranked BLOCKING / SHOULD / NICE on the real diff</td><td>Any blocking finding sends it back to IMPLEMENT</td></tr>
       <tr><td>VERIFY</td><td>Full suite, lint, typecheck, build, smoke test, criteria walked</td><td>Emits <code>RESULT: PASS</code> or <code>FAIL</code></td></tr>

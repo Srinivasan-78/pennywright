@@ -120,7 +120,10 @@ logs are unbounded and an incident is the worst moment to blow up your context:
 # Redact credentials/tokens before printing timestamps and summary fields for the timeline
 python3 - <<'PY'
 import re, sys
-pat = re.compile(r'([A-Za-z0-9+.-]*://)[^/\s:@]+:[^/\s@]+@|(?i)(api[_-]?key|token|secret|password)\s*[=:]\s*\S+')
+pat = re.compile(
+    r'([A-Za-z0-9+.-]*://)[^/\s:@]+:[^/\s@]+@|(api[_-]?key|token|secret|password)\s*[=:]\s*\S+',
+    re.IGNORECASE,
+)
 hits = 0
 with open("app.log", encoding="utf-8", errors="replace") as fh:
     for line in fh:

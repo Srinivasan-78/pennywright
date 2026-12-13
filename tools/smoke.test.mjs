@@ -209,13 +209,13 @@ test('--by-agent totals sidechain turns per agent name', () => {
     rows.map((l) => JSON.stringify(l)).join('\n'));
 
   const [row] = json('report', '--project', '-by-agent');
-  assert.deepEqual(Object.keys(row.byAgent).sort(), ['plan-agent', 'test-agent', 'unnamed:abcdef12']);
+  assert.deepEqual(Object.keys(row.byAgent).sort(), ['plan-agent', 'test-agent', 'unnamed:abcdef1234567']);
   assert.equal(row.byAgent['plan-agent'].turns, 2);
   assert.equal(row.byAgent['plan-agent'].input, 300);
   assert.equal(row.byAgent['plan-agent'].output, 30);
   assert.equal(row.byAgent['test-agent'].turns, 1, 'the duplicate requestId must not be counted twice');
   assert.equal(row.byAgent['test-agent'].input, 50);
-  assert.equal(row.byAgent['unnamed:abcdef12'].input, 7);
+  assert.equal(row.byAgent['unnamed:abcdef1234567'].input, 7);
   // The main-session turn has no agent, so it is in neither bucket.
   const agentInput = Object.values(row.byAgent).reduce((s, g) => s + g.input, 0);
   assert.equal(agentInput, 357);
@@ -606,17 +606,31 @@ test('registry-backed fixture filters disabled and out-of-scope plugins in both 
 
 const auditFixture = (mutate) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'audit-fixture-'));
-  // Everything the audit reads or the README links to. A missing file here
-  // shows up as a broken link, not as the thing under test.
-  for (const entry of ['skills', 'agents', 'commands', 'codex', 'tools', 'scripts',
-    'hooks', 'reference', 'README.md', 'AGENTS.md', 'CONTRIBUTING.md',
-    'SECURITY.md', 'LICENSE', '.claude-plugin']) {
-    fs.cpSync(path.join(ROOT, entry), path.join(dir, entry), { recursive: true });
-  }
-  for (const mf of ['scripts/context-report.sh', 'scripts/miser-bench.mjs', 'hooks/filter-tool-output.py', 'scripts/rates.json']) {
-    const dst = path.join(dir, 'tokenmiser', mf);
-    fs.mkdirSync(path.dirname(dst), { recursive: true });
-    fs.copyFileSync(path.join(ROOT, 'tokenmiser', mf), dst);
+  // Copy tracked checkout files (excluding generated artifacts like target/) so
+  // any valid repo-relative link in README/docs resolves faithfully.
+  const listed = spawnSync('git', ['ls-files', '-z'], { cwd: ROOT });
+  if (listed.status === 0 && listed.stdout) {
+    for (const rel of listed.stdout.toString('utf8').split('\0').filter(Boolean)) {
+      if (rel.startsWith('rust-cli/target/')) continue;
+      const src = path.join(ROOT, rel);
+      if (!fs.existsSync(src) || fs.statSync(src).isDirectory()) continue;
+      const dst = path.join(dir, rel);
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      fs.copyFileSync(src, dst);
+    }
+  } else {
+    for (const entry of ['skills', 'agents', 'commands', 'codex', 'tools', 'scripts',
+      'hooks', 'reference', 'README.md', 'AGENTS.md', 'CONTRIBUTING.md',
+      'SECURITY.md', 'LICENSE', '.claude-plugin', 'rust-cli/Cargo.toml']) {
+      const dst = path.join(dir, entry);
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      fs.cpSync(path.join(ROOT, entry), dst, { recursive: true });
+    }
+    for (const mf of ['scripts/context-report.sh', 'scripts/miser-bench.mjs', 'hooks/filter-tool-output.py', 'scripts/rates.json']) {
+      const dst = path.join(dir, 'tokenmiser', mf);
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      fs.copyFileSync(path.join(ROOT, 'tokenmiser', mf), dst);
+    }
   }
   mutate(dir);
   const r = spawnSync(process.execPath, [path.join(dir, 'tools', 'audit.mjs')],

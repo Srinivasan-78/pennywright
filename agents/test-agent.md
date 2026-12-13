@@ -24,9 +24,10 @@ Key points:
   root gate that spans the whole workspace. No line means no workspace, so run
   everything. Running a whole monorepo is minutes per phase, paid again on
   every loop-back, and it buries the failure you are looking for.
-- Run the selected suites. Existing tests and characterization tests must pass,
-  except tests that reproduce the requested bug (record those expected
-  failures separately; IMPLEMENT and VERIFY must make them pass). On the initial
+- Run the selected suites. Existing tests must pass, except requested-bug
+  reproductions and feature tests from this build whose implementation is still
+  incomplete (record each expected failure separately; IMPLEMENT and VERIFY must
+  make them pass). On the initial
   TEST pass, new feature and bug-reproduction tests must fail for the intended
   reason when the required behavior is absent or incorrect. Record criteria that
   already pass separately, and preserve valid implementation. On a loop-back, record

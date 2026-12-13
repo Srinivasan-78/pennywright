@@ -21,9 +21,10 @@ root gate that spans the whole workspace. No line means PLAN found no workspace,
 phase, paid again on every loop-back, and it buries the failure you are looking
 for in output from packages the diff never touched.
 
-Then run the selected suites. Existing tests and characterization tests must
-pass, except tests that reproduce the requested bug (record those expected
-failures separately; IMPLEMENT and VERIFY must make them pass). On the initial
+Then run the selected suites. Existing tests must pass, except requested-bug
+reproductions and feature tests from this build whose implementation is still
+incomplete (record each expected failure separately; IMPLEMENT and VERIFY must
+make them pass). On the initial
 TEST pass, new feature and bug-reproduction tests must fail for the intended
 reason when the required behavior is absent or incorrect (not from an import
 error, a typo, or a missing fixture). Record criteria that already pass

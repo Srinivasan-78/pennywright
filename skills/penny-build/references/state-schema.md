@@ -93,7 +93,13 @@ resume:
    reclaim an attempt only after confirming that neither its launcher nor its
    worker is live (otherwise stop without spawning), and **re-run it from
    scratch** under a new `<attempt-id>` before applying the next gate —
-   even if it already wrote the next `Status` before stopping. A half-written
+   even if it already wrote the next `Status` before stopping. After a confirmed
+   startup failure with no worker running, the owning launcher must acquire
+   `BUILD_STATE.lock`, re-read the header, and clear `Active` only if its phase,
+   attempt ID, and launcher identity still match (leaving `Status`, `Gate`, and
+   counters unchanged), then release the lock; a later retry must claim a new
+   attempt ID (keep the live-launcher guard when startup is pending or its
+   result is unknown). A half-written
    section is indistinguishable from a finished one to the next phase, which is
    how a loop ends up trusting tests that were never run.
 3. Check `Gate` (already resolved under `BUILD_STATE.lock` in Step 2; do not

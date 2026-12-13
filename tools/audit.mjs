@@ -517,11 +517,14 @@ for (const t of CTOML) {
 {
   const kit = read(p('skills', 'penny', 'references', 'kit.md'));
   const doc = read(p('skills', 'penny', 'references', 'doctor-checks.md'));
-  const row = (id) => doc.match(new RegExp(`\\| ${id} \\|.*`))?.[0] || '';
-  if (!new RegExp(`${SKILLS.length} skills`).test(kit)) add('count', `kit.md does not state "${SKILLS.length} skills"`);
-  if (!new RegExp(`\\b${SKILLS.length}\\b`).test(row('B11'))) add('count', `doctor-checks B11 != ${SKILLS.length} skills`);
-  if (!new RegExp(`\\b${AGENTS.length}\\b`).test(row('B10'))) add('count', `doctor-checks B10 != ${AGENTS.length} agents`);
-  if (!new RegExp(`\\b${CTOML.length}\\b`).test(row('C6'))) add('count', `doctor-checks C6 != ${CTOML.length} codex agents`);
+  const expectedCell = (id) => (doc.match(new RegExp(`\\| ${id} \\|.*`))?.[0] || '').split('|')[3]?.trim() || '';
+  const leadingInt = (cell) => {
+    const m = /^(\d+)\b/.exec(cell);
+    return m ? Number(m[1]) : null;
+  };
+  if (leadingInt(expectedCell('B11')) !== SKILLS.length) add('count', `doctor-checks B11 != ${SKILLS.length} skills`);
+  if (leadingInt(expectedCell('B10')) !== AGENTS.length) add('count', `doctor-checks B10 != ${AGENTS.length} agents`);
+  if (leadingInt(expectedCell('C6')) !== CTOML.length) add('count', `doctor-checks C6 != ${CTOML.length} codex agents`);
 
   // Counts stated in prose. A wrong count here is not cosmetic: it is how a
   // reader decides whether their install is complete, and how an agent decides
@@ -634,12 +637,16 @@ for (const t of CTOML) {
   const bans = (s) => {
     const out = new Set();
     const clean = s.replace(/\*\*/g, '');
-    for (const m of clean.matchAll(/\b(?:never|do\s+not|don't)\s+`?([a-z]+)`?(?:\s+`([^`]+)`)?/gi)) {
-      const v = m[1].toLowerCase().replace(/s$/, '');
-      // Past-tense / descriptive observations ("never touched", "never tested",
-      // "do not sum", "never Met-by-assumption") are not prohibitions.
-      if (['sum', 'tested', 'touched', 'met'].includes(v)) continue;
-      out.add(m[2] ? `${v}:${m[2].toLowerCase()}` : v);
+    for (const m of clean.matchAll(/\b(?:never|do\s+not|don't)\s+(?:`([^`]+)`|([a-z]+)(?:\s+`([^`]+)`)?)/gi)) {
+      if (m[1]) {
+        out.add(`cmd:${m[1].toLowerCase()}`);
+      } else {
+        const v = m[2].toLowerCase().replace(/s$/, '');
+        // Past-tense / descriptive observations ("never touched", "never tested",
+        // "do not sum", "never Met-by-assumption") are not prohibitions.
+        if (['sum', 'tested', 'touched', 'met'].includes(v)) continue;
+        out.add(m[3] ? `${v}:${m[3].toLowerCase()}` : v);
+      }
     }
     return out;
   };
@@ -648,7 +655,7 @@ for (const t of CTOML) {
     if (!CTOML.includes(t)) continue;                 // 9b already reported it
     const claude = read(p('agents', a));
     const codex = read(p('codex', 'agents', t));
-    if (/^#\s*codex-differs:\s*\S/m.test(codex)) continue;
+    if (/^#[ \t]*codex-differs:[ \t]*\S/m.test(codex)) continue;
     const body = (s) => {
       const m = s.match(/developer_instructions\s*=\s*"""([\s\S]*?)"""/);
       if (m) return m[1];

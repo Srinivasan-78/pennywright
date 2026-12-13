@@ -16,5 +16,5 @@ Report back only the final summary, not the whole state file.
 `resume`, or any run that finds an existing `BUILD_STATE.md`, takes the resume
 path in Step 0: read the header first, confirm whether the user wants to resume
 or replace the existing request before touching `Active` or `Gate`, then check
-`Active`, check the last loop-log entry, and reapply the previous gate only if
-`Gate: pending`.
+`Active` and the last loop-log entry. If `Status` is `BLOCKED`, follow Step 0's
+blocked-run branch; otherwise, reapply the previous gate only if `Gate: pending`.

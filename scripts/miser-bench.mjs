@@ -111,7 +111,7 @@ const emptyAgent = () => ({
  * one bucket, and the `unnamed:` prefix makes clear the figure is not a name.
  */
 const agentOf = (o) =>
-  o.attributionAgent || (o.agentId ? `unnamed:${String(o.agentId).slice(0, 8)}` : 'unnamed');
+  o.attributionAgent || (o.agentId ? `unnamed:${String(o.agentId)}` : 'unnamed');
 
 /**
  * One pass over a session log.

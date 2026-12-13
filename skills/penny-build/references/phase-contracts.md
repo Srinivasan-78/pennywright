@@ -97,8 +97,9 @@ in which case leave `Status` for the orchestrator to set.
   it buries the failure you are looking for in output from packages the diff
   never touched. With no `Packages:` line, run the whole suite — a missing line
   means PLAN found no workspace, not that scoping was skipped.
-- Run the selected suites. Existing tests and characterization tests must pass,
-  except tests that reproduce the requested bug — record those expected failures
+- Run the selected suites. Existing tests must pass, except requested-bug
+  reproductions and feature tests from this build whose implementation is still
+  incomplete — record each expected failure separately.
   On the initial TEST pass, new feature and bug-reproduction tests are required
   to **fail** (each for the intended reason: assertion not met / route missing,
   not from a typo, import error, or missing fixture) whenever their acceptance

@@ -146,9 +146,19 @@ fn read_plugin_manifest(root: &Path) -> ManifestState {
 }
 
 fn declared_paths_from(root: &Path, val: &serde_json::Value, sub: &str) -> (Vec<PathBuf>, bool) {
+    let mut missing = false;
     let entries: Vec<&str> = match val.get(sub) {
         Some(serde_json::Value::String(s)) => vec![s.as_str()],
-        Some(serde_json::Value::Array(a)) => a.iter().filter_map(|v| v.as_str()).collect(),
+        Some(serde_json::Value::Array(a)) => a
+            .iter()
+            .filter_map(|v| match v.as_str() {
+                Some(s) => Some(s),
+                None => {
+                    missing = true;
+                    None
+                }
+            })
+            .collect(),
         Some(serde_json::Value::Object(_)) if sub == "commands" => return (Vec::new(), false),
         Some(serde_json::Value::Object(m)) => m
             .values()
@@ -160,10 +170,9 @@ fn declared_paths_from(root: &Path, val: &serde_json::Value, sub: &str) -> (Vec<
     // components, so a declared "../../etc" still "starts with" the root until
     // the `..` is resolved away.
     let Ok(root_real) = fs::canonicalize(root) else {
-        return (Vec::new(), !entries.is_empty());
+        return (Vec::new(), missing || !entries.is_empty());
     };
     let mut out = Vec::new();
-    let mut missing = false;
     for e in entries {
         match fs::canonicalize(root.join(e)) {
             Ok(p) if p.starts_with(&root_real) && p.exists() => out.push(p),
@@ -302,6 +311,9 @@ fn enabled_plugins_map(
         local_sf,
         managed,
     ] {
+        if !sf.is_file() {
+            continue;
+        }
         let Ok(raw) = fs::read_to_string(&sf) else {
             continue;
         };

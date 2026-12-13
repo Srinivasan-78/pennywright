@@ -121,9 +121,13 @@ run, re-read `BUILD_STATE.md` inside the lock, and initialize the fresh header
 only if `BUILD_STATE.md` is still absent (recording `Status`, `Active: none`,
 `Gate: applied`, `Iteration: 1`, `PlanReentries: 0`, the scenario (`greenfield`
 | `feature` | `bugfix` | `refactor` | `spike`), and `Baseline:` as the current
-`git rev-parse HEAD`); if `BUILD_STATE.md` already exists, preserve its header
-and follow the resume procedure (never re-recording `PlanReentries` or
-`Baseline`). Before spawning any phase, confirm that no live worker owns
+`git rev-parse HEAD`); if `BUILD_STATE.md` already exists, check if the run is
+terminal (`Status: DONE` or `BLOCKED` with no pending user answer) and the user
+has supplied a genuinely new request — if so, resolve any pending final gate,
+archive the terminal run under `BUILD_STATE.lock` (using the owner and
+run-identity checks), and initialize a fresh header with a new `Baseline`;
+otherwise preserve its header and follow the resume procedure (never
+re-recording `PlanReentries` or `Baseline`). Before spawning any phase, confirm that no live worker owns
 `Active` — if a worker is live, wait for it without changing `Active`.
 If this invocation already holds `BUILD_STATE.lock` from initialization,
 continue under that lock; otherwise, acquire `BUILD_STATE.lock` with

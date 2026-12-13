@@ -94,8 +94,7 @@ done
 #                          plugin and still counts, which is why this is matched
 #                          on both names together rather than on tokenmiser/.
 PRUNE=(
-  -not -path '*/node_modules/*'
-  -not -path '*/plugins/marketplaces/*'
+  \( -name 'node_modules' -o -path '*/plugins/marketplaces' \) -prune -o
 )
 
 # Claude Code loads a plugin's agents/ and commands/ from the plugin root. The
@@ -180,6 +179,8 @@ except Exception:
     sys.exit(2)
 enabled = {}
 for sf in sys.argv[3:]:
+    if not os.path.isfile(sf):
+        continue
     try:
         sdata = json.load(open(sf, encoding="utf-8"))
         ep = sdata.get("enabledPlugins") if isinstance(sdata, dict) else None
@@ -264,7 +265,7 @@ if [ "$USE_CACHE_FALLBACK" -eq 1 ]; then
       */tokenmiser) [ -f "${_r%/tokenmiser}/.claude-plugin/plugin.json" ] && continue ;;
     esac
     PLUGIN_ROOTS+=("$_r")
-  done < <(find "$CLAUDE_HOME/plugins" -maxdepth 6 -type d -name '.claude-plugin' "${PRUNE[@]}" -print0 2>/dev/null)
+  done < <(find "$CLAUDE_HOME/plugins" -maxdepth 6 "${PRUNE[@]}" -type d -name '.claude-plugin' -print0 2>/dev/null)
 fi
 
 # The default `<root>/<sub>`, plus any path the manifest declares. A plugin may
@@ -420,7 +421,7 @@ count_frontmatter() { # [--by-path] pattern dir... -> "count<TAB>tokens<TAB>err"
     return 0
   fi
   if [ -n "$PY_BIN" ]; then
-    _out=$(find "${_existing[@]}" -name "$pat" "${PRUNE[@]}" -print0 2>/dev/null | "$PY_BIN" -c '
+    _out=$(find "${_existing[@]}" "${PRUNE[@]}" -name "$pat" -print0 2>/dev/null | "$PY_BIN" -c '
 import errno, os, sys
 by_path = sys.argv[1] == "1"
 raw = sys.stdin.buffer.read().split(b"\0")
@@ -468,6 +469,7 @@ for bpath in raw:
             had_err = 1
         continue
     except UnicodeDecodeError:
+        had_err = 1
         continue
     seen.add(key)
     fm_chars = 0
@@ -522,7 +524,7 @@ sys.stdout.buffer.write(f"{count}\t{chars // 4}\t{had_err}\n".encode("utf-8"))
     seen+="$real"$'\n'
     count=$(( count + 1 ))
     chars=$(( chars + ${fm_chars:-0} ))
-  done < <(find "${_existing[@]}" -name "$pat" "${PRUNE[@]}" -print0 2>/dev/null)
+  done < <(find "${_existing[@]}" "${PRUNE[@]}" -name "$pat" -print0 2>/dev/null)
   printf '%s\t%s\t%s\n' "$count" "$(( chars / 4 ))" "$had_err"
 }
 
