@@ -71,6 +71,7 @@ function listSessions(projectFilter, onError, exact = false) {
     const dir = path.join(ROOT, proj);
     try {
       const lst = fs.lstatSync(dir);
+      if (lst.isFile()) continue;
       if (lst.isSymbolicLink() || !lst.isDirectory()
         || (typeof process.getuid === 'function' && lst.uid !== process.getuid())) {
         if (onError) onError();

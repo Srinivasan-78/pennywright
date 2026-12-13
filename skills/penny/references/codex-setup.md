@@ -239,11 +239,18 @@ or copy the scripts too and point the variable at their new home:
 # overwriting it. Stage, back up the existing directory, swap, and restore on failure:
 
 # machine-wide
-if [ ! -e ~/.agents/pennywright ]; then
-  latest_bak=$(ls -dt ~/.agents/pennywright.bak.* 2>/dev/null | head -n 1)
-  if [ -n "$latest_bak" ] && [ -d "$latest_bak" ]; then
-    mv "$latest_bak" ~/.agents/pennywright || { echo "Failed to recover $latest_bak" >&2; exit 1; }
+mkdir -p ~/.agents
+if mkdir ~/.agents/.pennywright.lock 2>/dev/null; then
+  trap 'rmdir ~/.agents/.pennywright.lock 2>/dev/null || true' EXIT
+  if [ ! -e ~/.agents/pennywright ] && [ ! -L ~/.agents/pennywright ]; then
+    latest_bak=$(ls -dt ~/.agents/pennywright.bak.* 2>/dev/null | head -n 1)
+    if [ -n "$latest_bak" ] && [ ! -L "$latest_bak" ] && [ -d "$latest_bak" ]; then
+      mv "$latest_bak" ~/.agents/pennywright || { rmdir ~/.agents/.pennywright.lock 2>/dev/null; echo "Failed to recover $latest_bak" >&2; exit 1; }
+    fi
   fi
+  rmdir ~/.agents/.pennywright.lock 2>/dev/null || true
+else
+  echo "Another setup is running; restart classification." >&2; exit 1
 fi
 mkdir -p ~/.agents/pennywright
 src=$(cd "$AGENT_KIT" && pwd -P); dst=$(cd ~/.agents/pennywright && pwd -P)
@@ -271,11 +278,19 @@ fi
 if [ -L "$kit_dst" ]; then
   echo "refusing symlinked destination: $kit_dst" >&2; exit 1
 fi
-if [ ! -e "$kit_dst" ]; then
-  latest_bak=$(ls -dt "$kit_dst.bak."* 2>/dev/null | head -n 1)
-  if [ -n "$latest_bak" ] && [ ! -L "$latest_bak" ] && [ -d "$latest_bak" ]; then
-    mv "$latest_bak" "$kit_dst" || { echo "Failed to recover $latest_bak" >&2; exit 1; }
+mkdir -p "$parent_dir"
+parent_real=$(cd "$parent_dir" && pwd -P)
+if mkdir "$parent_real/.pennywright.lock" 2>/dev/null; then
+  trap 'rmdir "$parent_real/.pennywright.lock" 2>/dev/null || true' EXIT
+  if [ ! -e "$kit_dst" ] && [ ! -L "$kit_dst" ]; then
+    latest_bak=$(ls -dt "$kit_dst.bak."* 2>/dev/null | head -n 1)
+    if [ -n "$latest_bak" ] && [ ! -L "$latest_bak" ] && [ -d "$latest_bak" ]; then
+      mv "$latest_bak" "$kit_dst" || { rmdir "$parent_real/.pennywright.lock" 2>/dev/null; echo "Failed to recover $latest_bak" >&2; exit 1; }
+    fi
   fi
+  rmdir "$parent_real/.pennywright.lock" 2>/dev/null || true
+else
+  echo "Another setup is running; restart classification." >&2; exit 1
 fi
 mkdir -p "$kit_dst"
 src=$(cd "$AGENT_KIT" && pwd -P); dst=$(cd "$kit_dst" && pwd -P)
