@@ -1,11 +1,18 @@
 #!/usr/bin/env python3
 """WCAG contrast ratio between two hex colors. Standard library only.
 
-    contrast.py FOREGROUND BACKGROUND     exits 0 at 4.5:1 or more, else 1
+    contrast.py FOREGROUND BACKGROUND [UNDERLAYER]   exits 0 at 4.5:1, else 1
     contrast.py --selftest
 
 Colors are #rgb, #rgba, #rrggbb or #rrggbbaa. A translucent foreground is blended
-over the background; a translucent background is blended over white.
+over the background; a translucent background is blended over UNDERLAYER, which
+defaults to white.
+
+Pass the real UNDERLAYER whenever the background is translucent. The default is
+an assumption, not a measurement, and it is optimistic in exactly the case that
+matters: #767676 on #ffffff80 reads 4.54:1 over white and 1.42:1 over #202020 —
+a pass and an unreadable control from the same two colors. The script says so
+on stderr rather than letting the number stand alone.
 """
 
 import re
@@ -35,8 +42,9 @@ def luminance(rgb):
     return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
 
 
-def ratio(foreground, background):
-    ground = blend(*parse(background), (255, 255, 255))
+def ratio(foreground, background, underlayer="#ffffff"):
+    under, _ = parse(underlayer)
+    ground = blend(*parse(background), under)
     ink = blend(*parse(foreground), ground)
     light, dark = sorted((luminance(ink), luminance(ground)), reverse=True)
     return (light + 0.05) / (dark + 0.05)
@@ -47,27 +55,41 @@ def selftest():
              ("#777", "#fff", 4.48), ("#00000080", "#fff", 4.0), ("#000", "#fff0", 21.0)]
     for fg, bg, expected in cases:
         assert abs(ratio(fg, bg) - expected) < 0.01, (fg, bg, ratio(fg, bg))
+    # The underlayer must actually change the answer for a translucent
+    # background: same two colors, pass over white and fail over dark.
+    over_white = ratio("#767676", "#ffffff80")
+    over_dark = ratio("#767676", "#ffffff80", "#202020")
+    assert abs(over_white - 4.54) < 0.01, over_white
+    assert abs(over_dark - 1.42) < 0.02, over_dark
+    assert ratio("#000", "#fff", "#000") == ratio("#000", "#fff"), "opaque bg ignores underlayer"
     for bad in ("red", "#12345", ""):
         try:
             parse(bad)
         except ValueError:
             continue
         raise AssertionError(f"accepted {bad!r}")
-    print(f"{len(cases) + 3} passed")
+    print(f"{len(cases) + 6} passed")
 
 
 def main(args):
     if args == ["--selftest"]:
         selftest()
         return 0
-    if len(args) != 2:
+    if len(args) not in (2, 3):
         print(__doc__.strip(), file=sys.stderr)
         return 2
     try:
         value = ratio(*args)
+        _, bg_alpha = parse(args[1])
     except ValueError as error:
         print(error, file=sys.stderr)
         return 2
+    # A translucent background makes the result depend on what is behind it, so
+    # a bare pass here is not evidence. Warn unless the caller named it.
+    if bg_alpha < 1 and len(args) == 2:
+        print(f"warning: {args[1]} is translucent and was blended over white. "
+              "Pass the real underlayer as a third argument; over a dark one "
+              "this ratio can be several times lower.", file=sys.stderr)
     # Compare unrounded: 4.499 displays as 4.50 but still fails.
     print(f"{value:.2f}:1")
     for label, minimum in (("text", 4.5), ("large text, control edges", 3.0)):

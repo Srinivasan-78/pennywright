@@ -32,10 +32,17 @@ someone's decision: report it.
 ## Secrets
 
 - Never print, commit, log, or put one in a URL. Refer to them by name.
-- Check before committing:
+- Check before committing. Match on the key's *name*, never print the line, and
+  keep the output out of anywhere it gets stored — a grep that echoes the secret
+  has copied it into your terminal scrollback, your session log and this
+  conversation, which is the leak it was meant to prevent:
   ```bash
-  git diff --cached | grep -nEi 'api[_-]?key|secret|token|passw|PRIVATE KEY'
+  # names and line numbers only; -o keeps the value itself off screen
+  git diff --cached | grep -noEi 'api[_-]?key|secret|token|passw|PRIVATE KEY'
   ```
+  Then open the reported line yourself if you need to see it. If one of these
+  does fire inside a tool whose output is logged, treat the secret as exposed
+  and rotate it, exactly as below.
 - Found one committed? Replacing the key is the fix. Removing it from history is
   not, since anyone may already have it. Tell the user.
 

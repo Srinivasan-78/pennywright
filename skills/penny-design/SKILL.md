@@ -77,7 +77,10 @@ an unseen interface is unverified.
 **Must pass. No exceptions, because each one breaks the page for somebody.**
 
 - [ ] Text contrast at least 4.5:1, large text and control edges 3:1. Measured
-      with `scripts/contrast.py`, not judged by eye.
+      with `scripts/contrast.py`, not judged by eye. If the background is
+      translucent, pass the real underlayer as the third argument — the default
+      assumes white, and the same two colors can read 4.54:1 over white and
+      1.42:1 over a dark surface.
 - [ ] Everything works by keyboard, with focus always visible.
 - [ ] No sideways scroll at 320 px. Nothing cut off at 200% zoom.
 - [ ] Every control does something. No dead links, no fake buttons.
@@ -115,6 +118,8 @@ harm: cannot use it, misled by it, slowed by it, unimpressed by it.
 ```bash
 python3 scripts/contrast.py "#6b7280" "#ffffff"
 python3 scripts/contrast.py "#ffffff80" "#0f172a"    # translucent text
+python3 scripts/contrast.py "#767676" "#ffffff80" "#202020"   # translucent bg,
+                                                     # over its real underlayer
 ```
 
 The path is relative to this skill's directory. Exits 1 below 4.5:1, so it works

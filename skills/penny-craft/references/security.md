@@ -77,8 +77,15 @@ user-supplied avatar URL is the classic.
 - A blocklist of `localhost` and `127.0.0.1` is not a control: `0.0.0.0`,
   `[::1]`, `169.254.169.254`, a DNS name that resolves to a private range, and a
   redirect to any of them all defeat it.
-- The controls that work: an allowlist of hosts, resolving the address and
-  checking it is public *before* connecting, and refusing to follow redirects.
+- The controls that work: an allowlist of hosts; resolving the address,
+  rejecting non-public ones, and then **connecting to that resolved address**,
+  not to the hostname again; and refusing to follow redirects.
+- Resolve-then-check-then-reconnect-by-name is still vulnerable, and this is the
+  bug most "we validate the URL" code actually has. Between the check and the
+  connection the name is resolved a second time, and a DNS record with a short
+  TTL can return a public address for the first lookup and `169.254.169.254` for
+  the second. Refusing redirects does not help: there is no redirect. Pin the
+  connection to the address you validated, or validate in the connect callback.
 - Cloud metadata endpoints are the prize. On a hosted box, SSRF is usually
   credential theft rather than a curiosity.
 

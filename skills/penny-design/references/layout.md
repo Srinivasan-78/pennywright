@@ -80,8 +80,11 @@ section showing, so people know to scroll. Respect notches with
 ## Navigation
 
 - Up to five destinations: show them. A menu icon hides what it holds.
-- If you need one, label it "Menu", trap focus while open, close on Escape, and
-  return focus to the button.
+- If you need one, label it "Menu", close on Escape, and return focus to the
+  button. Trap focus **only if the menu is modal** — a full-screen drawer over
+  an inert page. A non-modal dropdown must let Tab move out of it and on to the
+  rest of the page, which is what `references/accessibility.md` expects;
+  trapping there strands the keyboard user until they find Escape.
 - Mark the current page with more than color, plus `aria-current="page"`.
 - A fixed bar costs height on every screen. Keep it under about 64 px and give
   anchors `scroll-margin-top`.

@@ -29,7 +29,9 @@ overrides the truth.
 | Disabled controls, pure decoration | none, but keep legible |
 
 Measure with `scripts/contrast.py`. Usual offenders: grey on grey, placeholders,
-text on photographs (measure the lightest spot, or add a solid scrim), white on
+text on photographs (measure the **lowest-contrast** area behind the text, which
+is the lightest spot for light text and the darkest for dark text, or add a
+solid scrim), white on
 yellow or light green buttons, links that differ from text by color alone, and
 hover or visited states nobody checked. Check every theme.
 
