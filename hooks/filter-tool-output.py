@@ -77,37 +77,42 @@ STATUS = (
 # completion, so this saves context, not wall time. `tail -N` reads to EOF too,
 # so those rules are already safe.
 
+def _wrap(pipeline: str) -> str:
+    # Run the pipeline inside `if` so `set -eo pipefail` cannot exit before
+    # PIPESTATUS[0] is captured and `[tokenmiser] exit=...` is printed.
+    return (
+        f"if {pipeline}; "
+        "then s=${{PIPESTATUS[0]:-${{pipestatus[1]}}}}; "
+        "else s=${{PIPESTATUS[0]:-${{pipestatus[1]}}}}; fi; "
+        'echo "[tokenmiser] exit=$s, output filtered"; exit $s'
+    )
+
+
 RULES: list[tuple[str, str]] = [
     # test runners: failures plus 5 lines of context
     (r"^(npm (run )?test|npx jest|jest|yarn test|pnpm test|pytest|py\.test|go test|cargo test|mvn test|gradle test|rspec|vitest)\b",
-     "{cmd} 2>&1 | grep -E -A5 '(FAIL|FAILED|ERROR|error:|panic:|AssertionError|Traceback|✗|✘| failed)' | awk 'NR<=120'" + STATUS),
+     _wrap("{cmd} 2>&1 | grep -E -A5 '(FAIL|FAILED|ERROR|error:|panic:|AssertionError|Traceback|✗|✘| failed)' | awk 'NR<=120'")),
     # builds and type checks: errors only
     (r"^(npm run build|npx tsc|tsc|yarn build|pnpm build|cargo build|cargo check|go build|make|mvn (-q )?package|gradle build)\b",
-     "{cmd} 2>&1 | grep -E -A3 '(error|Error|ERROR|warning TS|failed|undefined reference)' | awk 'NR<=80'" + STATUS),
+     _wrap("{cmd} 2>&1 | grep -E -A3 '(error|Error|ERROR|warning TS|failed|undefined reference)' | awk 'NR<=80'")),
     # installers: only the tail matters
     (r"^(npm (install|ci|i)|pnpm (install|i)|yarn( install)?$|yarn install|pip install|pip3 install|uv (pip )?install|bundle install|go mod download)\b",
-     "{cmd} 2>&1 | tail -15" + STATUS),
+     _wrap("{cmd} 2>&1 | tail -15")),
     # linters: findings only
     (r"^(npx eslint|eslint|ruff check|flake8|golangci-lint run|clippy|cargo clippy)\b",
-     "{cmd} 2>&1 | grep -E -v '^\\s*$' | awk 'NR<=80'" + STATUS),
-    # log sources: error lines only (capture producer status in `if` so `set -eo pipefail` cannot abort on grep exit 1)
+     _wrap("{cmd} 2>&1 | grep -E -v '^\\s*$' | awk 'NR<=80'")),
+    # log sources: error lines only
     (r"^(docker logs|kubectl logs|journalctl|heroku logs)\b",
-     "if {cmd} 2>&1 | grep -E -i '(error|fatal|panic|exception|traceback)' | tail -60; "
-     "then s=${{PIPESTATUS[0]:-${{pipestatus[1]}}}}; "
-     "else s=${{PIPESTATUS[0]:-${{pipestatus[1]}}}}; fi; "
-     "echo \"[tokenmiser] exit=$s, output filtered\"; exit $s"),
-    (r"^git log\b", "{cmd} --oneline | awk 'NR<=30'" + STATUS),
-    (r"^git diff\b", "{cmd} | awk 'NR<=400'" + STATUS),
-    (r"^git show\b", "{cmd} | awk 'NR<=300'" + STATUS),
+     _wrap("{cmd} 2>&1 | grep -E -i '(error|fatal|panic|exception|traceback)' | tail -60")),
+    (r"^git log\b", _wrap("{cmd} --oneline | awk 'NR<=30'")),
+    (r"^git diff\b", _wrap("{cmd} | awk 'NR<=400'")),
+    (r"^git show\b", _wrap("{cmd} | awk 'NR<=300'")),
     # Pipe the command the agent asked for into tail; do not swap `cat` for
     # `tail`, which would break design rule 1 and silently change what runs
     # (`less` and `more` are pagers, not readers, and take different flags).
-    # STATUS is required here, not optional: `cat missing.log` exits 1, but
-    # `cat missing.log | tail -100` exits 0 because tail succeeded, so a missing
-    # file would read as success.
-    (r"^(cat|less|more) \S+\.(log|jsonl|ndjson|csv)\b", "{cmd} | tail -100" + STATUS),
+    (r"^(cat|less|more) \S+\.(log|jsonl|ndjson|csv)\b", _wrap("{cmd} | tail -100")),
     # unbounded directory walks
-    (r"^find [^-]*(-name|-type)\b", "{cmd} | awk 'NR<=100'" + STATUS),
+    (r"^find [^-]*(-name|-type)\b", _wrap("{cmd} | awk 'NR<=100'")),
 ]
 
 
@@ -187,6 +192,9 @@ def should_skip(cmd: str) -> bool:
         return True
     if not cmd or any(op in cmd for op in SHELL_OPS):
         return True
+    # An unescaped trailing backslash would escape the appended redirection/pipe.
+    if (len(cmd) - len(cmd.rstrip("\\"))) % 2 == 1:
+        return True
     for prefix, flags in SKIP_IF.items():
         if cmd.startswith(prefix) and any(f in cmd for f in flags):
             return True
@@ -261,6 +269,8 @@ CASES = [
     ("ls -la", False),
     ("echo hi", False),
     ("journalctl -u app", True),
+    ("cat missing.log", True),
+    ("my-runner a\\", False),
 ]
 
 

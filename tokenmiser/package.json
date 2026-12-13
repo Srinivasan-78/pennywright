@@ -27,7 +27,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "test": "node --test ../tools/smoke.test.mjs"
+    "test": "node -e \"const fs=require('fs'),cp=require('child_process'); const t=fs.existsSync('../tools/smoke.test.mjs')?'../tools/smoke.test.mjs':'test/smoke.test.mjs'; cp.execFileSync(process.execPath,['--test',t],{stdio:'inherit'})\""
   },
   "keywords": [
     "claude",

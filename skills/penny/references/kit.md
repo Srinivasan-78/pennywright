@@ -174,11 +174,13 @@ Not sure? Use `/penny`. Choosing is its job.
 3. `/penny-miser audit` when a session feels expensive.
 4. After a week, `baseline save post` and `baseline diff <setup-label> post`
    (using the baseline label saved during setup, e.g. `pre` or the dated label).
-   Prove it or undo it. If setup found no session logs (or skipped `baseline` in
-   repo-only scope) it saved no baseline, and the diff will fail — check
-   `baseline list` first, and if there is none, save one now and compare in
-   another week instead. On Codex-only installs, baseline comparison is
-   unavailable (`baseline` reads Claude sessions only).
+   Prove it or undo it. Under repo-only setup, skip `baseline` commands unless
+   the user explicitly consents to a machine-wide snapshot in
+   `~/.claude/tokenmiser/`; otherwise report the comparison as unavailable. If
+   machine-wide setup found no session logs it saved no baseline, and the diff
+   will fail — check `baseline list` first, and if there is none, save one now
+   and compare in another week instead. On Codex-only installs, baseline
+   comparison is unavailable (`baseline` reads Claude sessions only).
 
 ### What it costs
 

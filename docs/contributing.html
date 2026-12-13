@@ -127,15 +127,13 @@ node -e "console.log(require('./.claude-plugin/plugin.json').version)" \
   &gt; ~/.claude/.pennywright-version</code></pre>
 
   <p>
-    For the hook, copying the file is not enough — <code>settings.json</code> has
-    to name it. Detect the interpreter rather than assuming, because
-    <code>python3</code> does not exist on a standard Windows install and a
-    settings entry naming a missing interpreter fails <em>silently</em>:
+    For the hook, see Steps 1 and 2 of
+    <a href="https://github.com/Srinivasan-78/pennywright/blob/main/skills/penny/references/claude-setup.md"><code>skills/penny/references/claude-setup.md</code></a>:
+    copy the hook, merge its <code>PreToolUse</code> entry into
+    <code>settings.json</code> (preserving existing settings), and use the
+    detected Python 3 interpreter (<code>python3</code> is absent on a standard
+    Windows install, and a missing interpreter fails <em>silently</em>).
   </p>
-
-<pre><code>for i in python3 python "py -3"; do
-  $i --version &gt;/dev/null 2&gt;&amp;1 &amp;&amp; echo "use: $i" &amp;&amp; break
-done</code></pre>
 
   <h2>Updating and uninstalling</h2>
   <p>
@@ -177,6 +175,7 @@ rm -f  ~/.claude/agents/council-{architect,skeptic,pragmatist,operator,economist
 rm -f  ~/.claude/commands/penny{,-build,-council,-craft,-design,-doctor}.md
 rm -f  ~/.claude/commands/penny{-help,-miser,-playwright,-scout,-setup}.md
 rm -f  ~/.claude/commands/ponytail{,-audit,-debt,-gain,-help,-review}.md
+rm -f  ~/.claude/commands/antislop.md
 rm -f  ~/.claude/.pennywright-version</code></pre>
   <p>
     (Only the previously shipped command names are listed above so user-authored

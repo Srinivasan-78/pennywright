@@ -76,7 +76,7 @@ can be the attack. Before installing:
 1. **List everything that executes:** hooks, scripts, install steps, MCP servers.
 2. **Search the code** for execution, network and encoding (including dotfiles and ignored paths, excluding `.git`; emit `file:line` only so credentials in `.env` are never printed to tool output, and inspect any hits without logging their contents):
    ```bash
-   rg -n --text --no-heading --hidden --no-ignore --glob '!.git/**' 'eval|exec|spawn|subprocess|child_process|curl|wget|Invoke-|https?://|base64|atob' | cut -d: -f1,2
+   rg -n --text --no-heading --hidden --no-ignore --glob '!.git/**' 'eval|exec|spawn|subprocess|child_process|curl|wget|Invoke-|https?://|base64|atob' . | cut -d: -f1,2
    ```
    For each hit ask what it runs and what leaves the machine.
 3. **Search the prose** for instructions to hide things, skip permission, or
@@ -84,7 +84,7 @@ can be the attack. Before installing:
 4. **Check for invisible text.** Zero-width, direction-override and tag characters
    carry instructions a reviewer cannot see:
    ```bash
-   rg -n --text -o --hidden --no-ignore --glob '!.git/**' '[\u{200B}-\u{200F}\u{202A}-\u{202E}\u{2060}-\u{2069}\u{E0000}-\u{E007F}]'
+   rg -n --text -o --hidden --no-ignore --glob '!.git/**' '[\u{200B}-\u{200F}\u{202A}-\u{202E}\u{2060}-\u{2069}\u{E0000}-\u{E007F}]' .
    ```
 5. **Read what it reads.** A hook on every prompt sees everything typed. One that
    opens session logs sees everything ever pasted. Neither needs the network to be

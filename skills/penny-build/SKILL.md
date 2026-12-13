@@ -81,11 +81,14 @@ evaluating terminal status branches (`DONE`, `BLOCKED`). Then branch on
   continue the existing request; if the user supplies a replacement request, ask
   whether to archive the active run and start fresh. Do not spawn a phase or
   apply a gate until that choice is clear.
-- **Legacy `BUILD_STATE.md` (missing `Active` or `Gate` in the header)** →
-  preserve the existing `Baseline` (never re-record it), normalize the header by
-  adding `Active: none` and `Gate: applied`, and revalidate from a known phase
-  (if `Status` is `REMEMBER`, `IMPROVE`, or `DONE`, re-run `VERIFY` first so no
-  unverified handoff is trusted).
+- **Legacy `BUILD_STATE.md` (missing `Active`, `Gate`, or `PlanReentries` in
+  the header)** → preserve the existing `Baseline` (never re-record it). If
+  `PlanReentries` is missing, read `## Loop log` once and reconstruct the number
+  of completed loop-backs to `PLAN`, then persist that count with the
+  normalized header (`Active: none`, `Gate: applied`) before applying
+  header-only resume rules (if the count cannot be recovered, stop and ask the
+  user). Revalidate from a known phase (if `Status` is `REMEMBER`, `IMPROVE`,
+  or `DONE`, re-run `VERIFY` first so no unverified handoff is trusted).
 
 1. **Read only the header**, the first ~10 lines: `Status`, `Active`, `Gate`,
    `Iteration`, `PlanReentries`, `Baseline`. Nothing else. The state file grows every iteration
@@ -162,21 +165,23 @@ For a fresh run:
 
 ### Step 1..7 — run each phase
 
-For each phase, first set `Active: <PHASE>` in `BUILD_STATE.md` before launching
-the subagent (so an interrupted phase is never indistinguishable from work that
-never started), then spawn its subagent with the Agent tool. The prompt you give
-the subagent is always the same shape:
+For each phase, first acquire ownership by setting `Active: <PHASE> (<attempt-id>)`
+in `BUILD_STATE.md` before launching the subagent (so an interrupted phase is
+never indistinguishable from work that never started), then spawn its subagent
+with the Agent tool. The prompt you give the subagent is always the same shape:
 
 ```
 Working repo:  <abs path of the working repo>
 State file:    <abs path>/BUILD_STATE.md
 Contract file: <abs path of this skill's base dir>/references/phase-contracts.md
 Phase: <PHASE NAME>  (your contract is section <N> of the Contract file)
-Read BUILD_STATE.md, do your phase, write only your section, and in one
-completion update commit your proposed Status, `Active: none`,
-`Gate: pending <PHASE> iter<N>`, and your `## Loop log` line (including for
-spike runs), then report back only: PASS or BLOCKED + a 3-line summary. Keep
-all verbose output inside BUILD_STATE.md.
+Attempt ID: <attempt-id>
+Read BUILD_STATE.md, do your phase, write only your section, and before
+completing verify that `Active` still matches your phase and Attempt ID
+(otherwise do not publish completion). In one completion update commit your
+proposed Status, `Active: none`, `Gate: pending <PHASE> iter<N>`, and your
+`## Loop log` line (including for spike runs), then report back only: PASS or
+BLOCKED + a 3-line summary. Keep all verbose output inside BUILD_STATE.md.
 ```
 
 Pass the **absolute** Contract file path — a subagent's working directory is the

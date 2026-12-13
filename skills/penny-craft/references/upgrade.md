@@ -82,10 +82,12 @@ vet the exact candidate release:
 
 1. Fetch the new release at the exact version without installing it (for example
    `npm pack <package>@<exact>` and unpack to a temp dir).
-2. Run `references/guard.md` over the fetched release: a package could have
-   changed hands, added install scripts, or widened its dependency tree since you
-   last looked. New maintainer plus a new postinstall script is the supply-chain
-   shape worth stopping for.
+2. Resolve the candidate's complete runtime dependency tree from the lockfile.
+   Run `references/guard.md` over the fetched release and over every package in
+   that tree before restoring `node_modules` or running any code from them: a
+   package could have changed hands, added install scripts, or widened its
+   dependency tree since you last looked. New maintainer plus a new postinstall
+   script is the supply-chain shape worth stopping for.
 3. Restore `node_modules` from the project's declared dependencies and lockfile
    (so the `--no-save` codemod and its dependencies are not left behind for
    generated imports to resolve).
@@ -100,7 +102,7 @@ that does not know your conventions.
 ## Confirm vetting completed
 
 Confirm step 2 (`references/guard.md`) passed for the exact candidate release
-before accepting the lockfile diff.
+and its resolved dependency tree before accepting the lockfile diff.
 
 ## Report
 

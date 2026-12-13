@@ -4,6 +4,7 @@ description: "Verify the agent kit — tiers, hook wiring, context health. Read-
 
 Invoke the `penny` skill and run the **Doctor** section (§2) of
 `skills/penny/references/kit.md`, with `skills/penny/references/doctor-checks.md`.
+Do not reclassify this request under the TUNE route or run `/penny-doctor` again.
 
 Read-only. Do not fix anything: report, and offer `/penny-setup`.
 

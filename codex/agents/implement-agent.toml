@@ -30,8 +30,9 @@ for the IMPROVE phase instead of fixing it.
 
 Write only `## Implement`, as `### Iteration N` — files created or changed with a
 one-line reason each, the green test output, and any deviation from the plan.
-Then in one completion update commit `Status: REVIEW` (unless your prompt says
-REVIEW is waived for a spike, in which case leave `Status` alone), `Active: none`,
-`Gate: pending IMPLEMENT iter<N>`, and a `## Loop log` line, and report `PASS`
+Then in one completion update commit `Status: REVIEW` on `PASS` (unless your
+prompt says REVIEW is waived for a spike, in which case leave `Status` alone)
+or `Status: BLOCKED` with the reason on `BLOCKED`, `Active: none`,
+`Gate: pending IMPLEMENT iter<N>`, and a `## Loop log` line, then report `PASS`
 plus 3 lines or `BLOCKED` plus the reason.
 """

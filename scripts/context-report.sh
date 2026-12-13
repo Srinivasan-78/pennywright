@@ -130,8 +130,8 @@ for entry in data.values():
             continue
         p = item.get("installPath")
         if isinstance(p, str) and "\n" not in p and "\r" not in p and os.path.isdir(os.path.join(p, ".claude-plugin")):
-            norm = p.replace(os.sep, "/")
-            if norm not in seen:
+            norm = os.path.realpath(p).replace(os.sep, "/")
+            if "\n" not in norm and "\r" not in norm and norm not in seen:
                 seen.add(norm)
                 print(norm)
 PY
@@ -265,14 +265,15 @@ while IFS= read -r -d '' d; do [ -n "$d" ] && PLUGIN_CMD_DIRS+=("$d"); done < <(
 
 count_frontmatter() { # pattern dir... -> "count<TAB>tokens"
   local pat="$1"; shift
-  local count=0 chars=0 f real seen=$'\n'
+  local count=0 chars=0 f real fm_chars seen=$'\n'
   while IFS= read -r -d '' f; do
-    [ -f "$f" ] && [ ! -L "$f" ] || continue
+    [ -f "$f" ] && [ ! -L "$f" ] && [ -r "$f" ] || continue
     real=$(fileid "$f")
     case "$seen" in *$'\n'"$real"$'\n'*) continue ;; esac
+    fm_chars=$(set -o pipefail; awk '/^---[[:space:]]*$/{n++; next} n==1' "$f" 2>/dev/null | wc -c) || continue
     seen+="$real"$'\n'
     count=$(( count + 1 ))
-    chars=$(( chars + $(awk '/^---[[:space:]]*$/{n++; next} n==1' "$f" | wc -c) ))
+    chars=$(( chars + ${fm_chars:-0} ))
   done < <(find "$@" -name "$pat" "${PRUNE[@]}" -print0 2>/dev/null)
   printf '%s\t%s\n' "$count" "$(( chars / 4 ))"
 }

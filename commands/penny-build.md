@@ -14,6 +14,7 @@ IMPROVE, enforcing the gate after each phase and applying the loop-back rules.
 Report back only the final summary, not the whole state file.
 
 `resume`, or any run that finds an existing `BUILD_STATE.md`, takes the resume
-path in Step 0: read the header first, check `Active` before terminal `Status`
-branches, check the last loop-log entry, and reapply the previous gate only if
+path in Step 0: read the header first, confirm whether the user wants to resume
+or replace the existing request before touching `Active` or `Gate`, then check
+`Active`, check the last loop-log entry, and reapply the previous gate only if
 `Gate: pending`.

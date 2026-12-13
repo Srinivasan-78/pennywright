@@ -192,7 +192,9 @@ fn plugin_roots(claude_home: &Path) -> Vec<PathBuf> {
                                 if let Some(p) = item.get("installPath").and_then(|s| s.as_str()) {
                                     let pb = PathBuf::from(p);
                                     if pb.join(".claude-plugin").is_dir() {
-                                        roots.push(pb);
+                                        if let Ok(canon) = fs::canonicalize(&pb) {
+                                            roots.push(canon);
+                                        }
                                     }
                                 }
                             }
@@ -214,7 +216,9 @@ fn plugin_roots(claude_home: &Path) -> Vec<PathBuf> {
     {
         if entry.file_type().is_dir() && entry.file_name() == ".claude-plugin" {
             if let Some(root) = entry.path().parent() {
-                roots.push(root.to_path_buf());
+                if let Ok(canon) = fs::canonicalize(root) {
+                    roots.push(canon);
+                }
             }
         }
     }

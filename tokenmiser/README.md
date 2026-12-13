@@ -403,11 +403,9 @@ tokenmiser/
 └── bench/results.md            your own A/B log
 ```
 
-The smoke tests live one level up, at `../tools/smoke.test.mjs`: 20 tests, no
-network, no dependencies. They run the pennywright copies of these scripts, and
-CI diffs those against this tree, so a divergence fails rather than going
-untested. Run them with `npm test`. Every pull request and push to main runs
-them automatically via GitHub Actions.
+From the Pennywright repository root, run `node --test tools/smoke.test.mjs`. From
+its `tokenmiser/` directory, run `npm test`. CI runs the shared suite and
+compares the mirrored scripts.
 
 ---
 

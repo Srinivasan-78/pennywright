@@ -94,9 +94,10 @@ else
 fi
 ```
 
-and point `.claude/settings.json` at the quoted absolute path to the project
-hook (`"$PWD/.claude/hooks/filter-tool-output.py"`, resolved at setup time so
-it still works when Claude runs commands from a subdirectory), leaving
+and point `.claude/settings.json` at the resolved project hook path (shell-quoted
+with Python `shlex.quote` and then JSON-encoded into the complete `command`
+string so repository paths containing `"` remain valid, resolved at setup time
+so it still works when Claude runs commands from a subdirectory), leaving
 `~/.claude/settings.json` untouched.
 
 Copying into `~/.claude/hooks/` under repo-only scope is not harmless, even
@@ -128,7 +129,7 @@ if [ ${#PY[@]} -eq 0 ] && py -3 -c 'import sys; sys.exit(0 if sys.version_info >
 fi
 if [ ${#PY[@]} -eq 0 ]; then echo "python 3 not found" >&2; exit 1; fi
 HOOK=~/.claude/hooks/filter-tool-output.py   # or .claude/hooks/filter-tool-output.py for repo-only
-"${PY[@]}" "$HOOK" --selftest
+"${PY[@]}" "$HOOK" --selftest || exit 1
 echo '{"tool_input":{"command":"npm test"}}' | "${PY[@]}" "$HOOK"
 ```
 

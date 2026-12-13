@@ -45,10 +45,10 @@ The rules that get this wrong in practice:
 Built from the commits since the last tag, never from memory:
 
 ```bash
-git describe --tags --abbrev=0                 # the last tag
+git describe --tags --abbrev=0 --match '<pkg>@*'   # latest tag for this package (or git describe --tags --abbrev=0 in single-package repos)
 git log --oneline --no-merges <last-tag>..HEAD
-git log --oneline --merges <last-tag>..HEAD    # conflict resolutions can break things too
-git diff --stat <last-tag>..HEAD               # inspect the full release-range diff
+git log --oneline --merges <last-tag>..HEAD        # conflict resolutions can break things too
+git diff --stat <last-tag>..HEAD                   # inspect the full release-range diff
 ```
 
 Then:

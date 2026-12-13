@@ -131,6 +131,7 @@ function scan(file, { mainOnly = false } = {}) {
     if (!line) continue;
     let o;
     try { o = JSON.parse(line); } catch { continue; }
+    if (!o || typeof o !== 'object' || Array.isArray(o)) continue;
 
     const ts = o.timestamp ? Date.parse(o.timestamp) : null;
     if (Number.isFinite(ts)) {
@@ -214,11 +215,11 @@ const CODEX_HOME = process.env.CODEX_HOME
   ? path.resolve(process.env.CODEX_HOME)
   : path.join(os.homedir(), '.codex');
 
-function listCodexSessions() {
+function listCodexSessions(onError) {
   const out = [];
   const walk = (dir, depth = 0) => {
     if (depth > 6) return;
-    for (const e of safeReaddir(dir)) {
+    for (const e of safeReaddir(dir, onError)) {
       const f = path.join(dir, e);
       if (isDir(f)) walk(f, depth + 1);
       else if (e.endsWith('.jsonl')) out.push({ project: 'codex', id: e.replace(/\.jsonl$/, ''), file: f, mtime: mtimeOf(f) });
@@ -254,6 +255,7 @@ function scanCodex(file) {
     if (!line) continue;
     let o;
     try { o = JSON.parse(line); } catch { continue; }
+    if (!o || typeof o !== 'object' || Array.isArray(o)) continue;
     const ts = o.timestamp ? Date.parse(o.timestamp) : null;
     if (Number.isFinite(ts)) {
       acc.first = acc.first === null ? ts : Math.min(acc.first, ts);
@@ -502,10 +504,11 @@ function report() {
   // filter on. Say so rather than accepting the flag and ignoring it, which
   // would silently report every project's usage as if it were one.
   if (codex && proj) fail('--project is not supported with --codex: Codex logs are not grouped by project');
-  const scanned = (codex ? listCodexSessions() : listSessions(proj))
+  let discoveryErrors = 0;
+  const scanned = (codex ? listCodexSessions(() => { discoveryErrors++; }) : listSessions(proj))
     .filter((s) => !since || s.mtime >= since)          // cheap pre-filter on mtime
     .map((s) => ({ ...s, acc: codex ? scanCodex(s.file) : scan(s.file, { mainOnly }) }));
-  const hasReadErrors = scanned.some((r) => r.acc.readErrors > 0);
+  const hasReadErrors = discoveryErrors > 0 || scanned.some((r) => r.acc.readErrors > 0);
   const rows = scanned
     .filter((s) => s.acc.turns > 0 && (!since || (s.acc.last ?? s.mtime) >= since))
     .sort((a, b) => total(b.acc) - total(a.acc));
@@ -642,7 +645,9 @@ function baseline() {
     const deltas = bRows.map((r) => subAcc(r, aRow.get(key(r))));
     const shrank = deltas.filter((r) => r.shrank).length;
     const added = deltas.filter((r) => r.turns > 0);
+    const hasPartialPrice = added.some((r) => (r.input + r.cacheRead + r.cacheWrite + r.output) > 0 && Object.keys(r.perModel).length === 0);
     const a = sumAcc(aRows), b = sumAcc(added);
+    if (hasPartialPrice) b.perModel = {};
     console.log(HEAD); console.log(fmtRow(la, a)); console.log(fmtRow(`${lb} (added since ${la})`, b));
     if (incomplete.size) {
       console.log(`\nexcluded ${incomplete.size} session(s) with readErrors > 0 in "${la}" or "${lb}" (incomplete snapshot; cannot measure added work).`);

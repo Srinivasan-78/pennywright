@@ -39,7 +39,8 @@ Your write access is for `BUILD_STATE.md` only. Do not touch code, tests, or
 config — not even an obvious one-line fix.
 
 Write only `## Review`, as `### Iteration N`, and state the count of unresolved
-BLOCKING findings explicitly. Set `Status: IMPLEMENT` if that count is above
-zero, otherwise `Status: VERIFY`. Append one line to `## Loop log`, report `PASS`
-(zero blocking) or `BLOCKED` (more than zero) plus 3 lines.
+BLOCKING findings explicitly. Then in one completion update commit
+`Status: IMPLEMENT` if that count is above zero else `Status: VERIFY`,
+`Active: none`, `Gate: pending REVIEW iter<N>`, and a `## Loop log` line, and
+report `PASS` (zero blocking) or `BLOCKED` (more than zero) plus 3 lines.
 """

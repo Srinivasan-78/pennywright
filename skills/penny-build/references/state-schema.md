@@ -60,9 +60,12 @@ resume:
    The verbose evidence is in this file exactly so it stays out of the
    orchestrator's context; reading it to find your place defeats the design.
 2. Check `Active` (only after confirming the user wants to resume the existing
-   request rather than replace it, and after normalizing any legacy header
-   missing `Active`/`Gate` to `Active: none` and `Gate: applied` while
-   revalidating `REMEMBER`/`IMPROVE`/`DONE` via `VERIFY`). Acquire ownership
+   request rather than replace it, and after normalizing any legacy header:
+   add `Active: none` and `Gate: applied`, and if `PlanReentries` is missing,
+   read `## Loop log` once to reconstruct the number of completed loop-backs to
+   `PLAN` and persist that count with the normalized header before applying
+   header-only resume rules — if the count cannot be recovered, stop and ask
+   the user; revalidate `REMEMBER`/`IMPROVE`/`DONE` via `VERIFY`). Acquire ownership
    exclusively before spawning: confirm no live worker holds it, set
    `Active: <PHASE> (<attempt-id>)`, and pass `<attempt-id>` to the worker. A
    phase verifies `Active` still matches its `<attempt-id>` before committing

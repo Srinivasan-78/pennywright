@@ -148,7 +148,7 @@ paste the member files.
 | A member returns over its word cap | Note it, use it, tighten the cap next time. Do not re-spawn — you already paid for it. |
 | A member reports `BLOCKED` on a missing fact | Answer it if you can from the brief; otherwise mark that mandate `abstained` and proceed with four. |
 | Two members return near-identical positions | Collapse them in the digest. Do not re-spawn for variety — identical positions on a real trade-off is itself a finding. |
-| Round 2 produces no movement at all | Stop. The disagreement is about values or missing evidence — hand it to the user with the split stated. |
+| Round 2 produces no movement and a disagreement remains | Stop. The disagreement is about values or missing evidence — hand it to the user with the split stated. (A unanimous council proceeds to the referee.) |
 | You have spawned 12+ agents on one question | Stop and decide with what you have. The council has stopped paying for itself. |
 
 ## When not to convene a council
