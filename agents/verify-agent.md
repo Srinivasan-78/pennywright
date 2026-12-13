@@ -18,11 +18,15 @@ file at the `Contract file:` path in your prompt.
 
 Key points:
 - Full suite — not just this phase's tests — plus lint, typecheck, build. On a
-  monorepo, "full" is the `Packages:` line from `## Plan` plus every root-level
-  gate that spans the workspace, not the whole tree: untouched packages are not
+  monorepo, "full" is the `Packages:` line from `## Plan` plus every suite
+  recorded as run by TEST and every root-level gate that spans the workspace,
+  not the whole tree: untouched packages are not
   evidence about this change. Keep the root gates — they are precisely what a
   per-package run misses.
 - Reconcile that list against the real change set before trusting it: if
+  `## Plan` has no `Packages:` line, run the whole workspace. Otherwise, run
+  the reconciled package list, every suite recorded as run by TEST, and every
+  root-level gate that spans the workspace. To reconcile, if
   `Baseline` is `empty repo`, enumerate tracked and untracked files using
   `git ls-files --cached --others --exclude-standard`; otherwise
   run `git diff --no-renames --name-only <Baseline>` (so committed renames

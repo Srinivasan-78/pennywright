@@ -105,7 +105,13 @@ PRUNE=(
 # left every plugin's agents and commands out of "always-on" -- so this kit
 # undercounted its own 14 agents and 11 commands, which is the opposite of the
 # honesty it asks for everywhere else.
-PY_BIN=$(command -v python3 || command -v python || true)
+PY_BIN=""
+for _py in python3 python; do
+  if command -v "$_py" >/dev/null 2>&1 && "$_py" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 6) else 1)' >/dev/null 2>&1; then
+    PY_BIN="$_py"
+    break
+  fi
+done
 
 PLUGIN_ROOTS=()
 USE_CACHE_FALLBACK=1
@@ -196,10 +202,21 @@ for plugin_key, entry in data.items():
         p = item.get("installPath")
         scope = item.get("scope")
         proj = item.get("projectPath")
-        if scope in ("project", "local") and (not isinstance(proj, str) or os.path.realpath(proj) != os.path.realpath(project_root)):
-            continue
-        if isinstance(p, str) and "\n" not in p and "\r" not in p and os.path.isdir(p):
-            norm = os.path.realpath(p).replace(os.sep, "/")
+        if scope in ("project", "local"):
+            if not isinstance(proj, str):
+                continue
+            try:
+                if os.path.realpath(proj) != os.path.realpath(project_root):
+                    continue
+            except (OSError, ValueError):
+                continue
+        if isinstance(p, str) and "\n" not in p and "\r" not in p:
+            try:
+                if not os.path.isdir(p):
+                    continue
+                norm = os.path.realpath(p).replace(os.sep, "/")
+            except (OSError, ValueError):
+                continue
             eff_enabled = enabled.get(plugin_key)
             if eff_enabled is None:
                 try:
@@ -425,13 +442,14 @@ for bpath in raw:
     seen.add(key)
     fm_chars = 0
     n = 0
-    for line in text.splitlines(True):
-        s = line.rstrip("\r\n")
-        if s.strip() == "---":
+    normalized = text.replace("\r\n", "\n")
+    lines = (normalized[:-1].split("\n") if normalized.endswith("\n") else normalized.split("\n")) if normalized else []
+    for line in lines:
+        if line.strip() == "---":
             n += 1
             continue
         if n == 1:
-            fm_chars += len(line.replace("\r\n", "\n").encode("utf-8"))
+            fm_chars += len(line.encode("utf-8")) + 1
     count += 1
     chars += fm_chars
 sys.stdout.buffer.write(f"{count}\t{chars // 4}\n".encode("utf-8"))

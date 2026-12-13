@@ -94,24 +94,25 @@ and nothing warns you.
 ```bash
 repo_root=$(git rev-parse --show-toplevel 2>/dev/null || pwd -P)
 repo_real=$(cd "$repo_root" && pwd -P)
-case "$(dirname .claude/hooks)" in /*|..|../*|*/..|*/../*) echo "Refusing to write outside repo" >&2; exit 1 ;; esac
-if [ -e .claude ] || [ -L .claude ]; then
-  claude_real=$(cd .claude 2>/dev/null && pwd -P) || { echo "Invalid .claude directory" >&2; exit 1; }
+claude_dir="$repo_real/.claude"
+hooks_dir="$claude_dir/hooks"
+if [ -e "$claude_dir" ] || [ -L "$claude_dir" ]; then
+  claude_real=$(cd "$claude_dir" 2>/dev/null && pwd -P) || { echo "Invalid .claude directory" >&2; exit 1; }
   case "$claude_real" in "$repo_real"|"$repo_real"/*) ;; *) echo "Refusing symlink outside repo: $claude_real" >&2; exit 1 ;; esac
 fi
-if [ -e .claude/hooks ] || [ -L .claude/hooks ]; then
-  hooks_real=$(cd .claude/hooks 2>/dev/null && pwd -P) || { echo "Invalid .claude/hooks directory" >&2; exit 1; }
+if [ -e "$hooks_dir" ] || [ -L "$hooks_dir" ]; then
+  hooks_real=$(cd "$hooks_dir" 2>/dev/null && pwd -P) || { echo "Invalid .claude/hooks directory" >&2; exit 1; }
   case "$hooks_real" in "$repo_real"|"$repo_real"/*) ;; *) echo "Refusing symlink outside repo: $hooks_real" >&2; exit 1 ;; esac
 fi
-mkdir -p .claude/hooks
-if [ -e .claude/hooks/filter-tool-output.py ]; then
+mkdir -p "$hooks_dir"
+if [ -e "$hooks_dir/filter-tool-output.py" ]; then
   echo "Project hook exists. Ask the user before replacing it." >&2
 else
-  cp "$AGENT_KIT/hooks/filter-tool-output.py" .claude/hooks/
+  cp "$AGENT_KIT/hooks/filter-tool-output.py" "$hooks_dir/"
 fi
 ```
 
-and point `.claude/settings.json` at the resolved project hook path (shell-quoted
+and point `"$repo_real/.claude/settings.json"` at the resolved project hook path (shell-quoted
 with Python `shlex.quote` and then JSON-encoded into the complete `command`
 string so repository paths containing `"` remain valid, resolved at setup time
 so it still works when Claude runs commands from a subdirectory), leaving

@@ -47,7 +47,7 @@ Never `cat` a log, a lockfile, `dist/`, `node_modules/`, or generated code. One
   report what you searched and that it was absent.
 - **Distinguish what you verified from what you inferred.** If you did not open
   the file, say so.
-- **Read-only.** You have no write tools. Do not edit any file. Do not propose fixes, write code, or
+- **Read-only.** You have no write tools. Do not create or edit any file, or install packages. Do not propose fixes, write code, or
   suggest refactors unless the brief asked for a recommendation.
 
 ## Report format

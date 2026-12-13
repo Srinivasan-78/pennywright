@@ -24,12 +24,12 @@ These make the kit look installed while doing nothing. Check them first.
 |---|-------|----------------|----------------|
 | A1 | `CLAUDE_CODE_EFFORT_LEVEL` | set to anything other than `auto`/`unset` | Overrides every agent's own `effort:`. Four tiers collapse into one and every Haiku agent bills at the forced level. |
 | A2 | `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` | `=1` | Same, for models. Every agent's `model:` is ignored. |
-| A3 | Filter hook wiring | file exists but no `PreToolUse` entry references it, **or** an entry references a path that does not exist | Either way the filter is inert and nothing tells you. |
+| A3 | Filter hook wiring | file exists, or no effective `PreToolUse` command entry references the existing hook **and matches `Bash`**, **or** an entry references a path that does not exist | Either way the filter is inert (or unfiltered for Bash) and nothing tells you. |
 | A4 | `$AGENT_KIT` / `$MISER` | the resolved root **does not exist**, or exists but has no `scripts/` directory. Being set is not enough: `/plugin update` replaces the versioned cache path, so a still-set variable can point at a directory that is gone | Every script path in every skill breaks, and section D then measures nothing while appearing to run. |
 | A5 | Half-pinned agents | a **Sonnet** agent file with `model:` and no `effort:` (Claude), or any Codex file where exactly one of `model` and `model_reasoning_effort` is set | The unset half resolves from a lower-priority source — usually the parent's expensive value (or inherits the parent model). |
 | A6 | Duplicate skills | the same skill `name` in both `~/.claude/skills` and `.claude/skills`, or in both `~/.agents/skills` and `.agents/skills` (check Claude and Codex paths separately) | Both are advertised every session within that runtime; you pay twice for one skill. |
 | A7 | Two installs at once | a plugin install (found by its `.claude-plugin/` marker, not a path pattern) **and** a manual copy at `~/.claude/skills/penny` or `.claude/skills/penny` | Every skill, agent and command is advertised twice — about 2,434 wasted tokens a session — and the two can be different versions, so you cannot tell which instructions an agent followed. |
-| A8 | Version drift | a manual copy whose `~/.claude/.pennywright-version` does not match this package's `.claude-plugin/plugin.json` `version`. A **missing** marker is a warn, not a fail — copies predating the marker have none | The install is advertising instructions from an older release while the docs you are reading describe this one. |
+| A8 | Version drift | any detected manual copy whose own version marker (`~/.claude/.pennywright-version` for home, `.claude/.pennywright-version` for project) does not match this package's `.claude-plugin/plugin.json` `version`. Report a copy's version as unknown (warn, not fail) when it has no trustworthy version marker | The install is advertising instructions from an older release while the docs you are reading describe this one. |
 
 ```bash
 env | grep -E '^(CLAUDE_CODE_EFFORT_LEVEL|CLAUDE_CODE_SUBAGENT_MODEL_FORCE|CLAUDE_CODE_SUBAGENT_MODEL|CLAUDE_CODE_SUBAGENT_EFFORT|AGENT_KIT|MISER)=' || echo "(none set)"
@@ -55,8 +55,11 @@ find ~/.claude/plugins -maxdepth 6 -type d -name '.claude-plugin' \
     d=$(dirname "$m")
     [ -d "$d/skills/penny" ] && echo "plugin install: $d"
   done
-ls -d ~/.claude/skills/penny .claude/skills/penny 2>/dev/null  # manual copy
-cat ~/.claude/.pennywright-version 2>/dev/null               # what the copy is
+for copy in ~/.claude/skills/penny .claude/skills/penny; do
+  [ -d "$copy" ] || continue
+  marker="$(dirname "$(dirname "$copy")")/.pennywright-version"
+  echo "manual copy: $copy (version: $(cat "$marker" 2>/dev/null || echo 'unknown'))"
+done
 # Read version from the detected package manifest when available; a copy
 # containing only scripts, hooks and references has no .claude-plugin/plugin.json.
 # Pass the path as an argument, never interpolate it into the source: a Windows

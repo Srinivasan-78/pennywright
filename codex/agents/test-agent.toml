@@ -24,10 +24,11 @@ for in output from packages the diff never touched.
 Then run the selected suites. Existing tests and characterization tests must
 pass, except tests that reproduce the requested bug (record those expected
 failures separately; IMPLEMENT and VERIFY must make them pass). On the initial
-TEST pass, new feature and bug-reproduction tests must fail **only** because
-the implementation is absent or incorrect — not from an import error, a typo, or
-a missing fixture. On a loop-back, record already-passing tests and confirm that
-newly added or corrected failing tests fail for the intended reason; preserve
+TEST pass, new feature and bug-reproduction tests must fail for the intended
+reason when the required behavior is absent or incorrect (not from an import
+error, a typo, or a missing fixture). Record criteria that already pass
+separately, and preserve valid implementation. On a loop-back, record
+already-passing tests and confirm that newly added or corrected failing tests fail for the intended reason; preserve
 valid implementation rather than changing it to make a passing test fail.
 Fix broken tests until that is true, and record both results as evidence. A test that fails for the wrong reason will pass for the wrong reason
 later, and that is the failure mode this phase exists to prevent.

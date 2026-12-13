@@ -103,8 +103,12 @@ dst_dir=~/.codex/agents   # or .codex/agents
 if [ "$dst_dir" = ".codex/agents" ]; then
   repo_root=$(git rev-parse --show-toplevel 2>/dev/null || pwd -P)
   repo_real=$(cd "$repo_root" && pwd -P)
-  parent_real=$(cd "$(dirname "$dst_dir")" && pwd -P)
-  case "$parent_real" in "$repo_real"|"$repo_real"/*) ;; *) echo "Refusing to write outside repo: $parent_real" >&2; exit 1 ;; esac
+  dst_dir="$repo_real/.codex/agents"
+  parent_dir=$(dirname "$dst_dir")
+  if [ -e "$parent_dir" ] || [ -L "$parent_dir" ]; then
+    parent_real=$(cd "$parent_dir" 2>/dev/null && pwd -P) || { echo "Invalid parent: $parent_dir" >&2; exit 1; }
+    case "$parent_real" in "$repo_real"|"$repo_real"/*) ;; *) echo "Refusing to write outside repo: $parent_real" >&2; exit 1 ;; esac
+  fi
   if [ -e "$dst_dir" ] || [ -L "$dst_dir" ]; then
     dst_real=$(cd "$dst_dir" 2>/dev/null && pwd -P) || { echo "Invalid destination: $dst_dir" >&2; exit 1; }
     case "$dst_real" in "$repo_real"|"$repo_real"/*) ;; *) echo "Refusing symlink outside repo: $dst_real" >&2; exit 1 ;; esac
@@ -194,8 +198,8 @@ skills_dir=~/.agents/skills   # or .agents/skills
 if [ "$skills_dir" = ".agents/skills" ]; then
   repo_root=$(git rev-parse --show-toplevel 2>/dev/null || pwd -P)
   repo_real=$(cd "$repo_root" && pwd -P)
+  skills_dir="$repo_real/.agents/skills"
   parent_dir=$(dirname "$skills_dir")
-  case "$parent_dir" in /*|..|../*|*/..|*/../*) echo "Refusing to write outside repo: $parent_dir" >&2; exit 1 ;; esac
   if [ -e "$parent_dir" ] || [ -L "$parent_dir" ]; then
     parent_real=$(cd "$parent_dir" 2>/dev/null && pwd -P) || { echo "Invalid parent: $parent_dir" >&2; exit 1; }
     case "$parent_real" in "$repo_real"|"$repo_real"/*) ;; *) echo "Refusing to write outside repo: $parent_real" >&2; exit 1 ;; esac

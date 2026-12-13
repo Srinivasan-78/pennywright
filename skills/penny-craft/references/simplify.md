@@ -94,8 +94,11 @@ seen = set()
 for rec in out.splitlines():
     if b"\x00" not in rec: continue
     path, rest = rec.split(b"\x00", 1)
-    m = re.match(rb"(\d+):", rest)
-    if m: seen.add((path.decode("utf-8", "replace").removeprefix("./"), int(m.group(1))))
+    m = re.match(rb"(\d+)[:\x00]", rest)
+    if m:
+        p = path.decode("utf-8", "replace")
+        if p.startswith("./"): p = p[2:]
+        seen.add((p, int(m.group(1))))
 for p, ln in sorted(seen): print(f"{p}:{ln}")
 PY
 ```

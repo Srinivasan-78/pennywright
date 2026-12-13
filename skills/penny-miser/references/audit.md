@@ -8,6 +8,11 @@ Skip §§1–2 and the Claude log scan below. Use only the Codex report above (i
 consent is declined, report usage metrics as unavailable). Report always-on
 context and any unsupported attribution as unavailable.
 
+**On Claude:** under repo-only scope, run `report --project . --since 7d` and
+select a verified session from that project. Restrict the tool-result scan to
+that project's logs. If no in-scope session is available, mark those metrics
+unavailable. Ask before reading other projects' logs.
+
 ## 1. Always-on load
 
 ```bash

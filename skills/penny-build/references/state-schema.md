@@ -13,7 +13,9 @@ Status: PLAN | TEST | IMPLEMENT | REVIEW | VERIFY | REMEMBER | IMPROVE | DONE | 
 Active: PLAN | TEST | IMPLEMENT | REVIEW | VERIFY | REMEMBER | IMPROVE | none
 Gate: pending <PHASE> iter<N> (<attempt-id>) | applied <PHASE> iter<N> -> <NEXT_STATUS>
 Iteration: <int>
+MaxIterations: <int>   # optional; defaults to 3 when absent
 PlanReentries: <int>   # starts at 0; incremented when a gate loops back to PLAN
+MaxPlanReentries: <int> # optional; defaults to 3 when absent
 Scenario: greenfield | feature | bugfix | refactor | spike
 Baseline: <git sha or "empty repo" — recorded at Step 0 so REVIEW/VERIFY can diff>
 Started: <ISO date>
@@ -73,8 +75,8 @@ resume:
    the user; revalidate `REMEMBER`/`IMPROVE`/`DONE` via `VERIFY`). Acquire
    `BUILD_STATE.lock` (`mkdir BUILD_STATE.lock`, recording `BUILD_STATE.lock/owner`
    and never removing a live owner's lock); inside the lock, re-read the full
-   header, resolve any pending gates, enforce both caps (`Iteration > 3` and
-   `PlanReentries >= 3`), and select the phase from that refreshed header before
+   header, resolve any pending gates, enforce both caps (`Iteration > MaxIterations`
+   and `PlanReentries >= MaxPlanReentries`, defaulting each cap to `3` when absent), and select the phase from that refreshed header before
    writing `Active: <PHASE> (<attempt-id>)` and releasing
    `rm -f BUILD_STATE.lock/owner && rmdir BUILD_STATE.lock` (if the lock is
    held or `Active` is not `none` with a live owner, release/abort without
@@ -106,10 +108,14 @@ resume:
    longer matches, release the lock without applying it). If
    `Gate` already records `applied` for that phase attempt, do not change
    `Iteration` or `PlanReentries` again.
-4. Before spawning any phase, enforce both stop limits (`Iteration` > 3 and
-   `PlanReentries` >= 3), even when `Gate` is already `applied`. If a limit
-   requires a user decision, stop until the user supplies it; otherwise keep
-   applied counters unchanged and continue from `Status`.
+4. Before spawning any phase, enforce both stop limits (`Iteration > MaxIterations`
+   and `PlanReentries >= MaxPlanReentries`, defaulting each cap to `3` when absent), even when `Gate` is already `applied`.
+   If a limit is reached, stop and ask the user whether to abort or continue. If the
+   user approves continuing, record the approved new limit (`MaxIterations: <int>` or
+   `MaxPlanReentries: <int>`) in the header and note it in `## Loop log` without
+   modifying `Gate` or resetting `Iteration`/`PlanReentries`, then continue from
+   `Status`. Later resumes enforce the updated limit without re-stopping at the
+   previous cap or re-applying the previous gate.
 5. `Baseline` is never re-recorded on resume. REVIEW and VERIFY diff against
    it, so replacing it with the current HEAD hides every change the run has
    already made.

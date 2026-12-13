@@ -123,8 +123,8 @@ loop-backs). Before spawning any phase, confirm that no live worker owns
 `Active` — if a worker is live, wait for it without changing `Active`;
 otherwise, acquire `BUILD_STATE.lock` with `mkdir BUILD_STATE.lock` (if it
 exists, wait and retry without changing `Active`; remove an existing lock only
-after confirming its owner process is dead). Inside the lock, re-read `Active`,
-generate a unique `Attempt ID`, write `Active: <PHASE> (<attempt-id>)`,
+after confirming its owner process is dead). Inside the lock, re-read `Active`.
+If it no longer equals the expected unowned or confirmed-dead value, report the current owner, release the lock with `rmdir BUILD_STATE.lock`, and stop without spawning. Otherwise, generate a unique `Attempt ID`, write `Active: <PHASE> (<attempt-id>)`,
 release the lock with `rmdir BUILD_STATE.lock`, and
 pass that `Attempt ID` plus the completion protocol (`verify Active matches
 phase and Attempt ID before committing Status, Active: none, Gate: pending
@@ -140,7 +140,9 @@ resume, do not increment again if that gate is already `applied`. Blocking
 review findings or a failing verify on a code bug go back to IMPLEMENT
 (`Iteration += 1`). A verify failure caused by a wrong requirement goes back
 to PLAN (`PlanReentries += 1`, reset `Iteration: 1`). Before spawning any phase, including on resume with an applied gate, stop and ask
-if `Iteration > 3` or `PlanReentries >= 3`. Append every loop-back to `## Loop log`
+if `Iteration > MaxIterations` (default `3`) or `PlanReentries >= MaxPlanReentries` (default `3`);
+if the user approves continuing, record the new `MaxIterations` / `MaxPlanReentries` limit in the
+header without modifying `Gate` so later resumes enforce the approved limit. Append every loop-back to `## Loop log`
 with a one-line reason.
 
 Read only the section each phase wrote, plus the header — not the whole state

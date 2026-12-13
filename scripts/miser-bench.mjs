@@ -69,7 +69,7 @@ function listSessions(projectFilter, onError, exact = false) {
   for (const proj of safeReaddir(ROOT, onError)) {
     if (projectFilter && (exact ? proj !== projectFilter : !proj.includes(projectFilter))) continue;
     const dir = path.join(ROOT, proj);
-    if (!isDir(dir)) continue;
+    if (!isDir(dir, onError)) continue;
     for (const f of safeReaddir(dir, onError)) {
       if (!f.endsWith('.jsonl')) continue;
       const file = path.join(dir, f);
@@ -82,7 +82,10 @@ function listSessions(projectFilter, onError, exact = false) {
 const safeReaddir = (d, onErr) => {
   try { return fs.readdirSync(d); } catch (e) { if (onErr && e && e.code !== 'ENOENT') onErr(); return []; }
 };
-const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
+const isDir = (p, onErr) => {
+  try { return fs.statSync(p).isDirectory(); }
+  catch (e) { if (onErr && e && e.code !== 'ENOENT') onErr(); return false; }
+};
 const mtimeOf = (p) => { try { return fs.statSync(p).mtimeMs; } catch { return 0; } };
 
 function emptyAcc() {
@@ -242,6 +245,7 @@ function listCodexSessions(onError, sub = 'sessions') {
 }
 
 let codexParentIndexCache = null;
+const codexParentRecordsCache = new Map();
 function getCodexParentIndex() {
   if (codexParentIndexCache) return codexParentIndexCache;
   codexParentIndexCache = [...listCodexSessions(null, 'sessions'), ...listCodexSessions(null, 'archived_sessions')];
@@ -276,23 +280,38 @@ function scanCodex(file) {
     const candidates = getCodexParentIndex();
     const match = candidates.find((s) => s.id === parentId || s.id.endsWith(parentId));
     if (!match) return { snaps: null, missing: true };
-    let praw;
-    try { praw = fs.readFileSync(match.file, 'utf8'); } catch { return { snaps: null, missing: true }; }
+    let records = codexParentRecordsCache.get(match.file);
+    if (records === undefined) {
+      let praw;
+      try { praw = fs.readFileSync(match.file, 'utf8'); } catch {
+        codexParentRecordsCache.set(match.file, null);
+        return { snaps: null, missing: true };
+      }
+      records = [];
+      for (const pl of praw.split('\n')) {
+        if (!pl) continue;
+        let po;
+        try { po = JSON.parse(pl); } catch { continue; }
+        const pts = po?.timestamp ? Date.parse(po.timestamp) : null;
+        if (po?.type !== 'event_msg') continue;
+        const pev = po.payload?.event || po.payload;
+        const pu = pev?.type === 'token_count' ? pev.info?.total_token_usage : null;
+        if (!pu) continue;
+        const pc = Math.max(0, pu.cached_input_tokens || 0);
+        const pcw = Math.max(0, pu.cache_write_input_tokens || 0);
+        const pi = Math.max(0, (pu.input_tokens || 0) - pc - pcw);
+        records.push({
+          ts: pts,
+          key: `${pi}:${pc}:${pcw}:${Math.max(0, pu.output_tokens || 0)}:${Math.max(0, pu.reasoning_output_tokens || 0)}`,
+        });
+      }
+      codexParentRecordsCache.set(match.file, records);
+    }
+    if (!records) return { snaps: null, missing: true };
     const snaps = new Set();
-    for (const pl of praw.split('\n')) {
-      if (!pl) continue;
-      let po;
-      try { po = JSON.parse(pl); } catch { continue; }
-      const pts = po?.timestamp ? Date.parse(po.timestamp) : null;
-      if (Number.isFinite(boundaryTs) && Number.isFinite(pts) && pts > boundaryTs) continue;
-      if (po?.type !== 'event_msg') continue;
-      const pev = po.payload?.event || po.payload;
-      const pu = pev?.type === 'token_count' ? pev.info?.total_token_usage : null;
-      if (!pu) continue;
-      const pc = Math.max(0, pu.cached_input_tokens || 0);
-      const pcw = Math.max(0, pu.cache_write_input_tokens || 0);
-      const pi = Math.max(0, (pu.input_tokens || 0) - pc - pcw);
-      snaps.add(`${pi}:${pc}:${pcw}:${Math.max(0, pu.output_tokens || 0)}:${Math.max(0, pu.reasoning_output_tokens || 0)}`);
+    for (const rec of records) {
+      if (Number.isFinite(boundaryTs) && Number.isFinite(rec.ts) && rec.ts > boundaryTs) continue;
+      snaps.add(rec.key);
     }
     return { snaps: snaps.size ? snaps : null, missing: !snaps.size };
   };
@@ -451,7 +470,9 @@ const PER_MODEL_KEYS = ['input', 'cacheRead', 'cacheWrite', 'output'];
 
 function sumAcc(list) {
   const s = emptyAcc();
+  s.readErrors = 0;
   for (const a of list) {
+    s.readErrors += a.readErrors || 0;
     for (const key of ACC_KEYS) {
       s[key] += a[key] || 0;
     }
@@ -567,7 +588,7 @@ function ratios(a) {
 }
 function printRatios(a) {
   const r = ratios(a);
-  console.log(`\ncache read share: ${(r.cacheReadShare * 100).toFixed(1)}%${r.cacheReadShare < 0.8 ? '  <- under 80%: cache misses, something changes the prompt prefix' : ''}`);
+  console.log(`\ncache read share: ${(r.cacheReadShare * 100).toFixed(1)}%${r.cacheReadShare < 0.8 ? '  <- under 80%: low cache reuse; check for cold starts or prompt-prefix changes' : ''}`);
   console.log(`output/turn: ${n(r.outputPerTurn)}  |  thinking share of output: ${(r.thinkingShare * 100).toFixed(1)}%${r.thinkingShare > 0.35 ? '  <- over 35%, effort is likely too high' : ''}`);
   console.log(`eff input/turn: ${n(r.effInputPerTurn)}  <- primary knob: context size per turn`);
   if (a.sidechainTurns) console.log(`subagent turns: ${a.sidechainTurns} (${k(a.sidechainTotal)} tokens; --main-only excludes them)`);
@@ -615,6 +636,7 @@ function report() {
     return;
   }
   const sum = sumAcc(rows.map((r) => r.acc));
+  sum.readErrors += discoveryErrors;
   const pricedAcc = (a) => (allModelsPriced(a) ? a : { ...a, perModel: {} });
   console.log(HEAD);
   for (const r of rows.slice(0, top)) console.log(fmtRow(label(r), pricedAcc(r.acc)));

@@ -27,8 +27,9 @@ Key points:
 - Run the selected suites. Existing tests and characterization tests must pass,
   except tests that reproduce the requested bug (record those expected
   failures separately; IMPLEMENT and VERIFY must make them pass). On the initial
-  TEST pass, new feature and bug-reproduction tests must fail **only** because
-  the implementation is absent or incorrect. On a loop-back, record
+  TEST pass, new feature and bug-reproduction tests must fail for the intended
+  reason when the required behavior is absent or incorrect. Record criteria that
+  already pass separately, and preserve valid implementation. On a loop-back, record
   already-passing tests and confirm that newly added or corrected failing tests
   fail for the intended reason (preserve valid implementation rather than
   changing it to make a passing test fail). Fix broken tests until that is true,

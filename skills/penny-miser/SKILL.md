@@ -72,7 +72,7 @@ repo-only Codex, resolve `AGENT_KIT` in each command that uses it, or pass the
 resolved absolute path directly; otherwise, export it for the session:
 
 1. `$MISER`, the older name for the same directory
-2. `.agents/pennywright` (repo-scoped Codex install) or `~/.agents/pennywright`
+2. `<project-root>/.agents/pennywright` for a repo-only Codex install; use the session's project root, not the current shell directory. Then check `~/.agents/pennywright` for a machine-wide install.
 3. `~/.claude/pennywright`
 4. two levels above this skill's own directory
 

@@ -110,7 +110,10 @@ evaluating terminal status branches (`DONE`, `BLOCKED`). Then branch on
    ownership atomically using a lock directory (`mkdir BUILD_STATE.lock`, which
    is atomic on POSIX and Windows) and record lock ownership in
    `BUILD_STATE.lock/owner` (`pid`, `host`, ISO timestamp): inside the lock,
-   re-read the header, confirm `Active` still equals the expected value
+   re-read the header, resolve any pending gates, enforce both stop limits
+   (`Iteration > MaxIterations` and `PlanReentries >= MaxPlanReentries`, defaulting
+   each cap to `3` when absent), select the phase from that refreshed header, and
+   confirm `Active` still equals the expected value
    (`none`, or the dead phase being reclaimed after confirming no live worker
    owns it), generate a unique `<attempt-id>`, write
    `Active: <PHASE> (<attempt-id>)`, and then release
@@ -155,10 +158,12 @@ evaluating terminal status branches (`DONE`, `BLOCKED`). Then branch on
    there is nothing to re-run: advance `Status` past it to the next phase the
    brief does include, rather than stalling on a phase that will never run.
 4. **Continue from `Status`.** Before spawning any phase, enforce both stop limits
-   (`Iteration` > 3 and `PlanReentries` >= 3), even when `Gate` is already
-   `applied`. If a limit requires a user decision, stop until the user supplies
-   that decision; otherwise keep applied counters unchanged and spawn that
-   phase's agent with the usual brief. Say in one line what you resumed,
+   (`Iteration > MaxIterations` and `PlanReentries >= MaxPlanReentries`, defaulting
+   each cap to `3` when absent), even when `Gate` is already `applied`. If a limit
+   is reached, stop until the user supplies a decision; if the user approves
+   continuing, record the new `MaxIterations` / `MaxPlanReentries` limit in the
+   header (leaving `Gate` and counters unchanged) and note it in `## Loop log`,
+   then spawn that phase's agent with the usual brief. Say in one line what you resumed,
    whether you re-ran an interrupted phase, and whether re-applying the gate
    changed the target, so the user can stop you if the state is stale.
 

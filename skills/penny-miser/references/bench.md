@@ -4,6 +4,11 @@ Nothing in this toolkit is real until it shows up here.
 
 ## Commands
 
+On Claude under repo-only scope, use `report --project .` and select session IDs
+from that report. Ask before any cross-project log scan or baseline save. Set
+`BEFORE_LABEL` and `AFTER_LABEL` to the two unused labels before running the
+baseline commands below.
+
 ```bash
 B="$AGENT_KIT/scripts/miser-bench.mjs"
 node "$B" report --since 7d --top 10     # heaviest sessions, totals, ratios
@@ -11,9 +16,9 @@ node "$B" report --project . --since 24h # this repo only
 node "$B" session latest                 # one session: tools, models, per-turn
 node "$B" compare <sessA> <sessB>        # two runs of the same task
 node "$B" baseline list                  # check what snapshots exist; pick two unused labels
-node "$B" baseline save <before-label>   # snapshot before the measured work
-node "$B" baseline save <after-label>    # snapshot after a week of real work
-node "$B" baseline diff <before-label> <after-label>  # only what was added between them
+node "$B" baseline save "$BEFORE_LABEL"  # snapshot before the measured work
+node "$B" baseline save "$AFTER_LABEL"   # snapshot after a week of real work
+node "$B" baseline diff "$BEFORE_LABEL" "$AFTER_LABEL"  # only what was added between them
 node "$B" report --main-only             # exclude subagent (sidechain) turns
 node "$B" baseline list                  # what snapshots exist
 node "$B" report --json                  # machine-readable
