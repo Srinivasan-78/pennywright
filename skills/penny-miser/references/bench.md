@@ -22,6 +22,8 @@ No `AGENT_KIT` set? Export it first — `/penny-doctor` reports it when it is mi
 
 Usage records are deduplicated by request id — Claude Code writes several log lines per assistant response, and counting them all inflates a session by 2-3x. `session <id>` prints how many were skipped.
 
+Known limit: each session log is read whole into memory. That is fine for the sizes Claude Code produces in practice, but a single log in the hundreds of megabytes will exhaust Node's string limit rather than degrade gracefully. If that happens, scope the run with `--project` and `--since` instead of scanning everything.
+
 `--codex` reads `$CODEX_HOME/sessions` (default `~/.codex`). Codex records a running total per turn rather than a per-turn delta, so the session figure is the last record, not a sum — and its `input_tokens` already includes the cached share. There is no per-agent split on that side.
 
 `baseline diff A B` subtracts per session, including the per-model split that prices the `$` column, so a session open at both snapshots is counted once. Its totals are cumulative, so summing B raw would count A's work twice and report the newer setup as a regression whatever it did.
