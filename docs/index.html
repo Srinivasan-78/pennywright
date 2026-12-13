@@ -119,8 +119,13 @@ bash "$AGENT_KIT/scripts/context-report.sh" --quiet</code></pre>
       <strong>Honest limit.</strong> Skill bodies and references load only when
       read, so they are free until used. But agents cost real money once spawned:
       a council is 11 agent runs. On a small codebase with quiet tests this kit
-      may not pay for itself — <code>miser-bench baseline diff</code> is how you
-      find out instead of assuming.
+      may not pay for itself — save snapshots with
+      <code>node "$AGENT_KIT/scripts/miser-bench.mjs" baseline save pre</code>
+      before the change and
+      <code>node "$AGENT_KIT/scripts/miser-bench.mjs" baseline save post</code>
+      afterward, then compare them with
+      <code>node "$AGENT_KIT/scripts/miser-bench.mjs" baseline diff pre post</code>
+      to find out instead of assuming.
     </p>
   </div>
 

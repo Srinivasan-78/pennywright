@@ -74,7 +74,10 @@ process and the easiest to run on reflex because the changelog suggested it.
 Once vetted, use it. It encodes decisions you would otherwise guess at, and a
 hand-migration that diverges from it will diverge again at the next major.
 
-Then run the **full** suite plus lint, typecheck and the production build. Not
+Restore `node_modules` from the project's declared dependencies and lockfile
+(so the `--no-save` codemod and its dependencies are not left behind for
+generated imports to resolve), then run the **full** suite plus lint, typecheck
+and the production build. Not
 the tests for the package you touched: an upgrade's failures appear where the
 dependency is used, which is everywhere, and a type error after a major bump is
 the normal case rather than a surprise.

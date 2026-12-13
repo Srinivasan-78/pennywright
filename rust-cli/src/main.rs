@@ -108,19 +108,36 @@ fn is_pruned(entry: &DirEntry) -> bool {
 /// Component paths a plugin's manifest declares for `sub`, as a string or a
 /// list of strings relative to the plugin root. Entries escaping the root are
 /// ignored: the manifest is data from an installed third party.
-fn read_plugin_manifest(root: &Path) -> Option<serde_json::Value> {
-    let root_real = fs::canonicalize(root).ok()?;
+enum ManifestState {
+    Absent,
+    Valid(serde_json::Value),
+    Rejected,
+}
+
+fn read_plugin_manifest(root: &Path) -> ManifestState {
+    let Ok(root_real) = fs::canonicalize(root) else {
+        return ManifestState::Rejected;
+    };
     let manifest = root.join(".claude-plugin").join("plugin.json");
-    let meta = fs::symlink_metadata(&manifest).ok()?;
+    let Ok(meta) = fs::symlink_metadata(&manifest) else {
+        return ManifestState::Absent;
+    };
     if !meta.file_type().is_file() {
-        return None;
+        return ManifestState::Rejected;
     }
-    let manifest_real = fs::canonicalize(&manifest).ok()?;
+    let Ok(manifest_real) = fs::canonicalize(&manifest) else {
+        return ManifestState::Rejected;
+    };
     if !manifest_real.starts_with(&root_real) {
-        return None;
+        return ManifestState::Rejected;
     }
-    let raw = fs::read_to_string(&manifest_real).ok()?;
-    serde_json::from_str(&raw).ok()
+    let Ok(raw) = fs::read_to_string(&manifest_real) else {
+        return ManifestState::Rejected;
+    };
+    match serde_json::from_str::<serde_json::Value>(&raw) {
+        Ok(v) if v.is_object() => ManifestState::Valid(v),
+        _ => ManifestState::Rejected,
+    }
 }
 
 fn declared_paths_from(root: &Path, val: &serde_json::Value, sub: &str) -> Vec<PathBuf> {
@@ -154,27 +171,37 @@ fn plugin_roots(claude_home: &Path) -> Vec<PathBuf> {
     let installed_file = plugins.join("installed_plugins.json");
     if let Ok(raw) = fs::read_to_string(&installed_file) {
         if let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) {
-            let mut roots = Vec::new();
-            if let Some(map) = val.get("plugins").and_then(|v| v.as_object()) {
-                for entry in map.values() {
-                    let items: Vec<&serde_json::Value> = match entry {
-                        serde_json::Value::Array(arr) => arr.iter().collect(),
-                        obj @ serde_json::Value::Object(_) => vec![obj],
-                        _ => Vec::new(),
-                    };
-                    for item in items {
-                        if let Some(p) = item.get("installPath").and_then(|s| s.as_str()) {
-                            let pb = PathBuf::from(p);
-                            if pb.join(".claude-plugin").is_dir() {
-                                roots.push(pb);
+            if let Some(top) = val.as_object() {
+                let plugins_val = top.get("plugins");
+                let valid_plugins = match plugins_val {
+                    None | Some(serde_json::Value::Null) => Some(None),
+                    Some(serde_json::Value::Object(map)) => Some(Some(map)),
+                    _ => None,
+                };
+                if let Some(maybe_map) = valid_plugins {
+                    let mut roots = Vec::new();
+                    if let Some(map) = maybe_map {
+                        for entry in map.values() {
+                            let items: Vec<&serde_json::Value> = match entry {
+                                serde_json::Value::Array(arr) => arr.iter().collect(),
+                                obj @ serde_json::Value::Object(_) => vec![obj],
+                                _ => Vec::new(),
+                            };
+                            for item in items {
+                                if let Some(p) = item.get("installPath").and_then(|s| s.as_str()) {
+                                    let pb = PathBuf::from(p);
+                                    if pb.join(".claude-plugin").is_dir() {
+                                        roots.push(pb);
+                                    }
+                                }
                             }
                         }
                     }
+                    roots.sort();
+                    roots.dedup();
+                    return roots;
                 }
             }
-            roots.sort();
-            roots.dedup();
-            return roots;
         }
     }
     let mut roots = Vec::new();
@@ -198,20 +225,32 @@ fn plugin_roots(claude_home: &Path) -> Vec<PathBuf> {
 fn plugin_dirs(claude_home: &Path, sub: &str) -> Vec<PathBuf> {
     let mut out = Vec::new();
     for root in plugin_roots(claude_home) {
-        let manifest = read_plugin_manifest(&root);
-        let has_key = manifest.as_ref().is_some_and(|v| v.get(sub).is_some());
-        if !has_key {
-            if let Ok(root_real) = fs::canonicalize(&root) {
-                if let Ok(dir_real) = fs::canonicalize(root.join(sub)) {
-                    if dir_real.is_dir() && dir_real.starts_with(&root_real) {
-                        out.push(dir_real);
+        match read_plugin_manifest(&root) {
+            ManifestState::Rejected => continue,
+            ManifestState::Absent => {
+                if let Ok(root_real) = fs::canonicalize(&root) {
+                    if let Ok(dir_real) = fs::canonicalize(root.join(sub)) {
+                        if dir_real.is_dir() && dir_real.starts_with(&root_real) {
+                            out.push(dir_real);
+                        }
                     }
                 }
             }
-        } else if let Some(val) = manifest.as_ref() {
-            // Manifest keys replace the default directory scan per Claude Code's
-            // plugin manifest specification.
-            out.extend(declared_paths_from(&root, val, sub));
+            ManifestState::Valid(val) => {
+                if val.get(sub).is_none_or(|v| v.is_null()) {
+                    if let Ok(root_real) = fs::canonicalize(&root) {
+                        if let Ok(dir_real) = fs::canonicalize(root.join(sub)) {
+                            if dir_real.is_dir() && dir_real.starts_with(&root_real) {
+                                out.push(dir_real);
+                            }
+                        }
+                    }
+                } else {
+                    // Manifest keys replace the default directory scan per Claude Code's
+                    // plugin manifest specification.
+                    out.extend(declared_paths_from(&root, &val, sub));
+                }
+            }
         }
     }
     out.sort();
@@ -222,7 +261,7 @@ fn plugin_dirs(claude_home: &Path, sub: &str) -> Vec<PathBuf> {
 fn inline_commands(claude_home: &Path) -> usize {
     let mut count = 0usize;
     for root in plugin_roots(claude_home) {
-        let Some(val) = read_plugin_manifest(&root) else {
+        let ManifestState::Valid(val) = read_plugin_manifest(&root) else {
             continue;
         };
         if let Some(map) = val.get("commands").and_then(|v| v.as_object()) {

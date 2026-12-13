@@ -174,12 +174,12 @@ function scan(file, { mainOnly = false } = {}) {
     if (sidechain) {
       acc.sidechainTurns++;
       acc.sidechainTotal += rec.input + rec.cacheRead + rec.cacheWrite + rec.output;
+      if (mainOnly) continue;
       const ag = (acc.byAgent[agentOf(o)] ||= emptyAgent());
       ag.turns++;
       for (const k of ['input', 'cacheRead', 'cacheWrite', 'output', 'thinking']) ag[k] += rec[k];
       const am = (ag.perModel[msg.model || 'unknown'] ||= { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 });
       for (const k of PER_MODEL_KEYS) am[k] += rec[k];
-      if (mainOnly) continue;
     }
 
     acc.turns++;

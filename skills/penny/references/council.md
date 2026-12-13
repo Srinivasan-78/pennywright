@@ -83,8 +83,9 @@ cost runs away. One round only. Never two.
    member that only restates round 1 has failed its brief — note it and move on.
 3. Each appends `## Revision` to its own file.
 
-Skip round 2 only when round 1 came back unanimous on the same reasoning, and say
-in `## Decision` that you skipped it and why.
+Run all five rebuttal agents even when round 1 comes back unanimous, so every
+council executes all 11 runs (5 + 5 + 1) and tests shared assumptions against the
+ranked criteria.
 
 ### Step 4 — referee
 
@@ -145,7 +146,6 @@ paste the member files.
 | A member returns over its word cap | Note it, use it, tighten the cap next time. Do not re-spawn — you already paid for it. |
 | A member reports `BLOCKED` on a missing fact | Answer it if you can from the brief; otherwise mark that mandate `abstained` and proceed with four. |
 | Two members return near-identical positions | Collapse them in the digest. Do not re-spawn for variety — identical positions on a real trade-off is itself a finding. |
-| All five agree in round 1 | Skip round 2. Go straight to referee, then decide. |
 | Round 2 produces no movement at all | Stop. The disagreement is about values or missing evidence — hand it to the user with the split stated. |
 | You have spawned 12+ agents on one question | Stop and decide with what you have. The council has stopped paying for itself. |
 
@@ -171,7 +171,10 @@ To measure your own (Claude Code): first ensure `AGENT_KIT` is set and valid
 resolution order in `references/kit.md`: `$MISER`, `~/.claude/pennywright`, or
 two levels above this skill's directory), then run
 `node "$AGENT_KIT/scripts/miser-bench.mjs" session latest --by-agent` after a
-council, and read the six `council-*` rows. Record it in `.penny/bench.md`.
+council, and read the six `council-*` rows. `session latest --by-agent` sums
+the whole session, so if the session ran more than one council (or another
+session is latest), leave that council's cost unmeasured rather than recording a
+previous council's rows. Record measured figures in `.penny/bench.md`.
 For Codex councils, per-agent measurement is unavailable (`session latest`
 reads Claude logs only).
 

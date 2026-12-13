@@ -136,27 +136,23 @@ planned install location and download URL whether or not the browser is already
 there, so its output does not answer the question. `install` itself is
 idempotent, so just run it.
 
-Then a smoke spec that depends on nothing of yours:
+Then a temporary smoke spec that depends on nothing of yours (you will delete
+both the spec and its config right after):
 
-```ts
+```bash
+TMP_SPEC=$(mktemp ./smoke.XXXXXX.spec.ts)
+TMP_CFG=$(mktemp ./playwright.smoke.XXXXXX.mjs)
+cat <<'EOF' > "$TMP_SPEC"
 import { test, expect } from '@playwright/test';
-
 test('toolchain works', async ({ page }) => {
   await page.setContent('<h1>ok</h1>');
   await expect(page.getByRole('heading')).toHaveText('ok');
 });
-```
-
-Run it with a project-local bare config, not the project's (and not
-`--config=/dev/null`, which sets the test directory to `/dev` and misses
-`smoke.spec.ts` in the project root):
-
-```bash
-TMP_CFG=$(mktemp ./playwright.smoke.XXXXXX.mjs)
+EOF
 printf 'import { defineConfig } from "@playwright/test";\nexport default defineConfig({});\n' > "$TMP_CFG"
 rc=0
-npx playwright test smoke.spec.ts --config="$TMP_CFG" || rc=$?
-rm -f "$TMP_CFG"
+npx playwright test "$(basename "$TMP_SPEC")" --config="$TMP_CFG" || rc=$?
+rm -f "$TMP_SPEC" "$TMP_CFG"
 (exit "$rc")
 ```
 

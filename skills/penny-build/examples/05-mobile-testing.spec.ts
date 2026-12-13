@@ -90,6 +90,7 @@ test.describe('Mobile Testing @example', () => {
     await page.goto('https://example.com/carousel');
 
     const slides = page.locator('.carousel-item');
+    await expect(page.locator('.carousel-item.active')).toHaveCount(1);
     const initialIndex = await slides.evaluateAll((els) =>
       els.findIndex((el) => el.classList.contains('active')),
     );

@@ -98,10 +98,17 @@ sessions, not by default.
 Copy the definitions:
 
 ```bash
-# machine-wide
-mkdir -p ~/.codex/agents && cp "$AGENT_KIT"/codex/agents/*.toml ~/.codex/agents/
-# repo-only — use this instead if that is the scope you agreed
-mkdir -p .codex/agents  && cp "$AGENT_KIT"/codex/agents/*.toml .codex/agents/
+# machine-wide (or swap ~/.codex/agents for .codex/agents on repo-only scope)
+dst_dir=~/.codex/agents   # or .codex/agents
+mkdir -p "$dst_dir"
+for src in "$AGENT_KIT"/codex/agents/*.toml; do
+  dst="$dst_dir/$(basename "$src")"
+  if [ -e "$dst" ]; then
+    diff -u "$dst" "$src" || echo "Existing $dst differs — ask before replacing it." >&2
+  else
+    cp "$src" "$dst"
+  fi
+done
 ```
 
 Each file is one agent. Required: `name`, `description`,
@@ -192,16 +199,26 @@ it fails. Either keep `AGENT_KIT` exported and pointing at a durable checkout,
 or copy the scripts too and point the variable at their new home:
 
 ```bash
-# machine-wide: a durable home for the package, exported for every session
+# machine-wide: stage and validate before updating AGENT_KIT
 mkdir -p ~/.agents/pennywright
 src=$(cd "$AGENT_KIT" && pwd -P); dst=$(cd ~/.agents/pennywright && pwd -P)
-[ "$src" = "$dst" ] || cp -r "$AGENT_KIT"/{scripts,hooks,reference,skills,codex} ~/.agents/pennywright/
+if [ "$src" != "$dst" ]; then
+  stage=$(mktemp -d ~/.agents/.pennywright.XXXXXX) &&
+  cp -r "$AGENT_KIT"/{scripts,hooks,reference,skills,codex} "$stage/" &&
+  [ -f "$stage/scripts/context-report.sh" ] &&
+  rm -rf ~/.agents/pennywright && mv "$stage" ~/.agents/pennywright || { rm -rf "$stage"; exit 1; }
+fi
 export AGENT_KIT=~/.agents/pennywright     # in your shell profile
 
-# repo-only: keep the package and the variable inside the project
+# repo-only: stage and validate before updating AGENT_KIT
 mkdir -p .agents/pennywright
 src=$(cd "$AGENT_KIT" && pwd -P); dst=$(cd .agents/pennywright && pwd -P)
-[ "$src" = "$dst" ] || cp -r "$AGENT_KIT"/{scripts,hooks,reference,skills,codex} .agents/pennywright/
+if [ "$src" != "$dst" ]; then
+  stage=$(mktemp -d .agents/.pennywright.XXXXXX) &&
+  cp -r "$AGENT_KIT"/{scripts,hooks,reference,skills,codex} "$stage/" &&
+  [ -f "$stage/scripts/context-report.sh" ] &&
+  rm -rf .agents/pennywright && mv "$stage" .agents/pennywright || { rm -rf "$stage"; exit 1; }
+fi
 export AGENT_KIT="$PWD/.agents/pennywright"   # this shell only, or .envrc
 ```
 
@@ -223,7 +240,15 @@ Codex follows symlinked skill directories, so a symlink works as well as a copy
 and keeps one source of truth when the user has this repo as a checkout:
 
 ```bash
-ln -s "$AGENT_KIT"/skills/penny-miser ~/.agents/skills/penny-miser
+src="$AGENT_KIT/skills/penny-miser"
+dst=~/.agents/skills/penny-miser
+if [ -L "$dst" ] && [ "$(cd "$dst" 2>/dev/null && pwd -P)" = "$(cd "$src" 2>/dev/null && pwd -P)" ]; then
+  : # already linked to the intended source
+elif [ -e "$dst" ] || [ -L "$dst" ]; then
+  echo "$dst already exists and differs from $src. Ask before replacing it." >&2
+else
+  ln -s "$src" "$dst"
+fi
 ```
 
 Prefer a symlink from a checkout the user controls, and a copy from anywhere

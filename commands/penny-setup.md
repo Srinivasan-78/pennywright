@@ -3,8 +3,10 @@ description: One-stop setup — orchestrator and subagent tiers, output filter h
 argument-hint: "[claude|codex|both] [--project]"
 ---
 
-Invoke the `penny` skill and run the **Setup** section (§1) of
-`skills/penny/references/kit.md`.
+Invoke the `penny` skill and run Setup (§1) of `skills/penny/references/kit.md`.
+Use repo scope when `--project` is present; otherwise use machine scope. Do not
+ask for scope again (this overrides the scope prompt and repo-default in
+`kit.md`).
 
 $ARGUMENTS
 

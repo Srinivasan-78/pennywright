@@ -24,10 +24,10 @@ you stop there.
    every old-only writer to drain** before the backfill's final comparison. During a rolling deploy an
    instance still running the old code can update an already-compared row,
    touching only the old column — and the read switch then serves a stale new
-   value. Confirm no old-version instance is serving and no transaction it
-   started is still open; only then backfill, compare, repair each differing row
-   under a lock or with a conditional update, and repeat the comparison until it
-   is clean.
+   value. Confirm no old-version instance is serving, no transaction it
+   started is open, and all queued old-only writes have drained; only then
+   backfill, compare, repair each differing row under a lock or with a
+   conditional update, and repeat the comparison until it is clean.
 3. **Contract.** Switch reads to the new shape and deploy. Wait for old readers
    to drain, make the old column accept omitted values and verify inserts succeed
    (preserving the required rollback path), then **deploy a version that writes

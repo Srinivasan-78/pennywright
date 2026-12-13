@@ -46,7 +46,7 @@ Built-in test and build rules re-exit with `${PIPESTATUS[0]:-${pipestatus[1]}}` 
 
 Output caps use `awk 'NR<=N'`, not `head -N`. `head` closes the pipe once it has N lines, which SIGPIPEs the producer, so a suite that passes after 10,000 lines reports exit 141 and reads as a failure. `awk` reads to EOF and the status survives. The honest cost: the command still runs to completion, so this buys context, not time.
 
-Custom rules go in `~/.claude/tokenmiser-filter.json`. Two constraints, both
+Custom rules go in `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/tokenmiser-filter.json`. Two constraints, both
 enforced by the hook rather than left to you:
 
 - **No nested quantifiers** — `(a+)+`, `(a*)*`, `(a|aa)+`, `((a)+)+`. The hook
@@ -88,7 +88,7 @@ Turn it off for one shell: `TOKENMISER_FILTER_OFF=1`.
 
 ## Extend it
 
-Add rules without editing the script — `~/.claude/tokenmiser-filter.json`:
+Add rules without editing the script — `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/tokenmiser-filter.json`:
 
 ```json
 { "rules": [["^my-runner\\b", "({cmd}) 2>&1 | awk 'NR<=120'; exit ${{PIPESTATUS[0]}}"], ["^chatty-lint\\b", "({cmd}) | grep -v '^info'; exit ${{PIPESTATUS[0]}}"]] }

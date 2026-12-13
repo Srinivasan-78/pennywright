@@ -24,8 +24,10 @@ Key points:
   root gate that spans the whole workspace. No line means no workspace, so run
   everything. Running a whole monorepo is minutes per phase, paid again on
   every loop-back, and it buries the failure you are looking for.
-- Run the tests. Each must fail **only** because the implementation is absent.
-  Fix flaky/broken tests until that is true; capture the failing output.
+- Run the selected suites. Existing tests and characterization tests must pass.
+  New feature and bug-reproduction tests must fail **only** because the
+  implementation is absent or incorrect. Fix broken tests until that is true, and
+  record both results.
 - No implementation code. Language-mandated stubs only, left un-implemented.
 - Write only `## Tests`, then in one completion update commit `Status: IMPLEMENT`,
   `Active: none`, `Gate: pending TEST iter<N>`, and a `## Loop log` line,
