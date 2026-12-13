@@ -50,8 +50,9 @@ A setup that cannot show a before and after cannot be defended.
 `$AGENT_KIT` is this package's root. Validate that `"$AGENT_KIT/scripts/context-report.sh"`
 exists even when `AGENT_KIT` is already set (a plugin update can leave it
 pointing at a removed cache path). If it is unset or invalid, resolve the first
-candidate that contains `scripts/context-report.sh` (for repo-only Codex, resolve
-`AGENT_KIT` inline in every shell call; otherwise export it for the session) —
+candidate that contains `scripts/context-report.sh` (for Codex, always resolve
+`AGENT_KIT` inline in every shell call regardless of setup scope; on Claude,
+export it for the session) —
 or ask the user for the kit path if none resolves:
 
 1. `$MISER`, the older name for the same thing

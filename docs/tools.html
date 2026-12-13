@@ -244,11 +244,15 @@ cache read share: 97.9%</code></pre>
 
   <div class="note">
     <p>
-      <code>$AGENT_KIT</code> is the plugin root. If it is unset, use the first
-      of <code>$MISER</code>, <code>~/.claude/pennywright</code>, or two levels
-      above the skill's own directory — and quote it, since a manual copy often
-      sits under a path with spaces. <code>/penny-doctor</code> check A4 reports
-      it when none resolve.
+      <code>$AGENT_KIT</code> is the plugin root. Validate both
+      <code>scripts/context-report.sh</code> and <code>scripts/miser-bench.mjs</code>
+      even when <code>AGENT_KIT</code> is already set. If either is missing or
+      <code>$AGENT_KIT</code> is unset, resolve the first candidate containing both
+      (<code>$MISER</code>, <code>~/.claude/pennywright</code>, or two levels
+      above the skill's own directory) — and quote it, since a manual copy often
+      sits under a path with spaces. Require the installed kit path before
+      running either command if no candidate qualifies. <code>/penny-doctor</code>
+      check A4 reports it when none resolve.
     </p>
   </div>
 

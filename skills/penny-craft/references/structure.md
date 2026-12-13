@@ -82,9 +82,10 @@ For anything with existing data or outside callers, go in steps that each work
 alone:
 
 1. **Add** the new shape beside the old.
-2. **Write both representations atomically, or use a durable recovery and
-   reconciliation mechanism that prevents partial writes from being accepted**,
-   while reading the old.
+2. **Migrate consumers to accept both message shapes (or use a compatible API
+   version), then write both representations atomically, or use a durable
+   recovery and reconciliation mechanism that prevents partial writes from
+   being accepted**, while reading the old.
 3. **Backfill** and compare existing data.
 4. **Read** the new — stop old-only writers and drain their queued and
    in-flight writes. Reconcile afterward before switching reads. Alternatively,

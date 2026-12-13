@@ -7,7 +7,8 @@ A hook runs outside the model. Anything it filters is never paid for. Reported: 
 Two steps, and the second is the one people forget — a hook on disk that
 `settings.json` does not reference does nothing, and nothing warns you.
 
-Follow Step 2 of `skills/penny/references/claude-setup.md` so the user's
+Follow Step 2 of `"$AGENT_KIT/skills/penny/references/claude-setup.md"` (resolving
+`AGENT_KIT` per `../SKILL.md`) so the user's
 selected scope (machine-wide `~/.claude/` or repo-only `.claude/`) is preserved
 and existing settings are merged rather than overwritten. Repo-only requests
 must not modify `~/.claude/hooks/` or `~/.claude/settings.json`.

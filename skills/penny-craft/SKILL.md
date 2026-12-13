@@ -89,5 +89,8 @@ hides the defect from the person who needed to know about it.
 
 - `penny-build` runs the loop. Its IMPLEMENT phase follows
   `references/simplify.md` and its REVIEW phase follows `references/review.md`.
+- When routed from `penny` for an unknown-cause bug, `debug` diagnoses the
+  reproduction and root cause only, then stops and hands back to choose DO or
+  BUILD for the fix (do not implement the fix or add a regression test).
 - `penny-design` owns anything a user looks at.
 - `penny-miser` owns what the work costs in tokens.

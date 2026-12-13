@@ -69,8 +69,8 @@ function listSessions(projectFilter, onError, exact = false) {
   for (const proj of safeReaddir(ROOT, onError)) {
     if (projectFilter && (exact ? proj !== projectFilter : !proj.includes(projectFilter))) continue;
     const dir = path.join(ROOT, proj);
-    if (!isDir(dir, onError)) continue;
-    for (const f of safeReaddir(dir, onError)) {
+    if (!isDir(dir, onError, true)) continue;
+    for (const f of safeReaddir(dir, onError, true)) {
       if (!f.endsWith('.jsonl')) continue;
       const file = path.join(dir, f);
       out.push({ project: proj, id: f.replace(/\.jsonl$/, ''), file, mtime: mtimeOf(file) });
@@ -79,12 +79,12 @@ function listSessions(projectFilter, onError, exact = false) {
   return out;
 }
 
-const safeReaddir = (d, onErr) => {
-  try { return fs.readdirSync(d); } catch (e) { if (onErr && e && e.code !== 'ENOENT') onErr(); return []; }
+const safeReaddir = (d, onErr, reportMissing = false) => {
+  try { return fs.readdirSync(d); } catch (e) { if (onErr && e && (reportMissing || e.code !== 'ENOENT')) onErr(); return []; }
 };
-const isDir = (p, onErr) => {
+const isDir = (p, onErr, reportMissing = false) => {
   try { return fs.statSync(p).isDirectory(); }
-  catch (e) { if (onErr && e && e.code !== 'ENOENT') onErr(); return false; }
+  catch (e) { if (onErr && e && (reportMissing || e.code !== 'ENOENT')) onErr(); return false; }
 };
 const mtimeOf = (p) => { try { return fs.statSync(p).mtimeMs; } catch { return 0; } };
 
@@ -274,7 +274,7 @@ function scanCodex(file) {
   //     the whole session's spend between rows.
   const KEYS = ['input', 'cacheRead', 'cacheWrite', 'output', 'thinking'];
   let prev = null, model = 'codex';
-  let sawSessionMeta = false, firstMetaId = null, forkedFrom = null, forkBoundaryTs = null;
+  let sawSessionMeta = false, firstMetaId = null, childMetaTs = null, forkedFrom = null, forkBoundaryTs = null;
   let parentSnapshots = null, parentMissing = false, sawCopiedMeta = false, inheritedDone = false;
   const loadParentSnapshots = (parentId, boundaryTs) => {
     if (!parentId) return { snaps: null, missing: false };
@@ -332,10 +332,11 @@ function scanCodex(file) {
       if (!sawSessionMeta) {
         sawSessionMeta = true;
         firstMetaId = meta?.id || null;
+        const mts = meta?.timestamp ? Date.parse(meta.timestamp) : ts;
+        if (Number.isFinite(mts)) childMetaTs = mts;
         if (meta?.forked_from_id) {
           forkedFrom = meta.forked_from_id;
-          const mts = meta.timestamp ? Date.parse(meta.timestamp) : ts;
-          if (Number.isFinite(mts)) forkBoundaryTs = mts;
+          if (Number.isFinite(childMetaTs)) forkBoundaryTs = childMetaTs;
           const res = loadParentSnapshots(forkedFrom, forkBoundaryTs);
           parentSnapshots = res.snaps;
           parentMissing = res.missing;
@@ -345,8 +346,7 @@ function scanCodex(file) {
       } else if (meta?.id && firstMetaId && meta.id !== firstMetaId) {
         forkedFrom = meta.id;
         sawCopiedMeta = true;
-        const mts = meta.timestamp ? Date.parse(meta.timestamp) : ts;
-        if (Number.isFinite(mts)) forkBoundaryTs = mts;
+        if (Number.isFinite(childMetaTs)) forkBoundaryTs = childMetaTs;
         const res = loadParentSnapshots(forkedFrom, forkBoundaryTs);
         parentSnapshots = res.snaps;
         parentMissing = res.missing;
@@ -524,7 +524,7 @@ function printByAgent(a) {
   const unnamed = rows.filter(([n]) => n === 'unnamed' || n.startsWith('unnamed:'));
   if (unnamed.length) {
     const share = Math.round((100 * unnamed.reduce((s, [, g]) => s + total(g), 0)) / Math.max(1, rows.reduce((s, [, g]) => s + total(g), 0)));
-    console.log(`\n${share}% of subagent spend is on lines with no agent name in the log (spawn IDs are shown when available).`);
+    console.log(`\n${share}% of subagent tokens are on lines with no agent name in the log (spawn IDs are shown when available).`);
     console.log('Attribute those with /usage in session; this file cannot name them.');
   }
 }

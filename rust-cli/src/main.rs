@@ -197,8 +197,18 @@ fn resolve_git_root_opt(cwd: &Path, follow_worktree_commondir: bool) -> (Option<
         .output()
         .ok()
         .filter(|o| o.status.success())
-        .and_then(|o| String::from_utf8(o.stdout).ok())
-        .map(|s| PathBuf::from(s.strip_suffix('\n').unwrap_or(&s)))
+        .map(|o| {
+            let bytes = o.stdout.strip_suffix(b"\n").unwrap_or(&o.stdout);
+            #[cfg(unix)]
+            {
+                use std::os::unix::ffi::OsStringExt;
+                PathBuf::from(std::ffi::OsString::from_vec(bytes.to_vec()))
+            }
+            #[cfg(not(unix))]
+            {
+                PathBuf::from(String::from_utf8_lossy(bytes).into_owned())
+            }
+        })
         .filter(|p| !p.as_os_str().is_empty())
         .and_then(|root| {
             if !follow_worktree_commondir {
@@ -593,6 +603,7 @@ fn inline_commands_for(manifests: &[(PathBuf, ManifestState)]) -> (usize, bool) 
                                 p.starts_with(&root_real)
                                     && p.is_file()
                                     && p.extension().is_some_and(|e| e == "md")
+                                    && fs::read_to_string(&p).is_ok()
                             })
                         });
                     if ok {

@@ -140,7 +140,8 @@ before `rmdir BUILD_STATE.lock`. Inside the lock, re-read the full header. If
 `Status` is `BLOCKED` and no user answer is available, preserve `Status`,
 `Active`, and `Gate`, remove `BUILD_STATE.lock/owner`, release
 `BUILD_STATE.lock`, report the blocker, and stop. Once the user answers,
-reacquire `BUILD_STATE.lock`, re-read the header, verify the blocked phase and
+if this invocation does not already hold `BUILD_STATE.lock`, acquire it
+(otherwise reuse the held lock); re-read the header, verify the blocked phase and
 attempt, append the answer to `## Request`, clear that attempt's pending gate,
 and retry the blocked phase with a new `Attempt ID` (preserving `Baseline`,
 `Iteration`, and `PlanReentries`). Otherwise, resolve pending gates, enforce both stop limits (`Iteration > MaxIterations`

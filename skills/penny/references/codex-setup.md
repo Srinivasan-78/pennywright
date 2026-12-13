@@ -56,8 +56,8 @@ model_reasoning_effort = "xhigh"
 # Keep reasoning out of the transcript the parent carries.
 hide_agent_reasoning = true
 
-# Cap how much of AGENTS.md is pulled into turn one.
-project_doc_max_bytes = 8192
+# Cap how much of AGENTS.md is pulled into turn one (set above the merged AGENTS.md byte size so resume and council rules are not truncated).
+project_doc_max_bytes = 32768
 
 [agents]
 enabled = true
@@ -242,6 +242,7 @@ or copy the scripts too and point the variable at their new home:
 mkdir -p ~/.agents/pennywright
 src=$(cd "$AGENT_KIT" && pwd -P); dst=$(cd ~/.agents/pennywright && pwd -P)
 if [ "$src" != "$dst" ]; then
+  case "$src" in "$dst"/*) echo "Refusing source inside destination: $src" >&2; exit 1 ;; esac
   stage=$(mktemp -d ~/.agents/.pennywright.XXXXXX) &&
   cp -r "$AGENT_KIT"/{scripts,hooks,reference,skills,codex} "$stage/" &&
   [ -f "$stage/scripts/context-report.sh" ] && {
@@ -268,6 +269,7 @@ mkdir -p "$kit_dst"
 src=$(cd "$AGENT_KIT" && pwd -P); dst=$(cd "$kit_dst" && pwd -P)
 case "$dst" in "$repo_real"/*) ;; *) echo "refusing destination outside repo: $dst" >&2; exit 1 ;; esac
 if [ "$src" != "$dst" ]; then
+  case "$src" in "$dst"/*) echo "Refusing source inside destination: $src" >&2; exit 1 ;; esac
   parent_real=$(cd "$(dirname "$dst")" && pwd -P)
   stage=$(mktemp -d "$parent_real/.pennywright.XXXXXX") &&
   cp -r "$AGENT_KIT"/{scripts,hooks,reference,skills,codex} "$stage/" &&

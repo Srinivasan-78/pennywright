@@ -78,8 +78,10 @@ cost runs away. One round only. Never two.
 1. Build a **digest**: each member's position in one sentence plus its single
    strongest claim. Cap it at ~40 lines total. You write this; it is the only
    thing that crosses between members.
-2. Re-spawn the active members (five normally, or the four non-blocked members
-   if one was `BLOCKED` in round 1) with the digest and protocol §2. Each one must either
+2. Re-spawn the active members (five normally, or the remaining active members
+   if one or more were `BLOCKED` in round 1 — at least 3 active members are
+   required; if fewer than 3 remain, stop and report the missing facts to the
+   user instead of continuing) with the digest and protocol §2. Each one must either
    concede a point explicitly or say what evidence would change its mind. A
    member that only restates round 1 has failed its brief — note it and move on.
 3. Each appends `## Revision` to its own file.
@@ -148,7 +150,7 @@ paste the member files.
 | Situation | Action |
 |-----------|--------|
 | A member returns over its word cap | Note it, use it, tighten the cap next time. Do not re-spawn — you already paid for it. |
-| A member reports `BLOCKED` on a missing fact | Answer it if you can from the brief; otherwise mark that mandate `abstained` and proceed with four. |
+| A member reports `BLOCKED` on a missing fact | Answer it if you can from the brief; otherwise mark that mandate `abstained` and proceed if at least 3 active members remain (if fewer than 3 remain, stop and report the missing facts to the user). |
 | Two members return near-identical positions | Collapse them in the digest. Do not re-spawn for variety — identical positions on a real trade-off is itself a finding. |
 | Round 2 produces no movement and a disagreement remains | Stop. The disagreement is about values or missing evidence — hand it to the user with the split stated. (A unanimous council proceeds to the referee.) |
 | You have spawned 12+ agents on one question | Stop and decide with what you have. The council has stopped paying for itself. |
@@ -193,7 +195,11 @@ absurd for one you will revisit next week.
 - A council decision becomes the `## Request` of a `/penny-build` run.
 - A `/penny-build` PLAN phase that hits a genuinely open stack choice should
   report `BLOCKED` with the question, so the chair can convene a council and
-  then resume PLAN with the decision.
+  then resume PLAN via `penny-build`'s locked `Status: BLOCKED` retry transition
+  (acquire `BUILD_STATE.lock`, verify the blocked phase and attempt, record the
+  decision in `## Request`, clear the pending gate, claim a new `Attempt ID` in
+  `Active`, release the lock, and respawn PLAN) rather than writing and
+  respawning directly.
 
 ## Files in this skill
 

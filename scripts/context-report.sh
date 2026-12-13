@@ -261,7 +261,10 @@ for plugin_key, entry in data.items():
                 pass
         if eff_enabled is False:
             continue
-        if "\n" not in norm and "\r" not in norm and norm not in seen:
+        if "\n" in norm or "\r" in norm:
+            print("__MISSING__")
+            continue
+        if norm not in seen:
             seen.add(norm)
             print(norm)
 PY
@@ -392,6 +395,8 @@ for raw_root in sys.argv[1:]:
                             p = os.path.realpath(os.path.join(root, src))
                             pb = os.fsencode(p)
                             if b"\n" not in pb and b"\r" not in pb and os.path.commonpath([root, p]) == root and os.path.isfile(p) and p.endswith(".md"):
+                                with open(p, encoding="utf-8") as cf:
+                                    cf.read()
                                 inline_cmds += 1
                             else:
                                 emit("I", "1")

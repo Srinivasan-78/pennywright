@@ -46,9 +46,10 @@ Started: <ISO date>
   read that session's `--by-agent` numbers using
   `node "$AGENT_KIT/scripts/miser-bench.mjs" session <id> --by-agent` after the
   phase returns, and record a phase total only when all usage is attributable
-  to that attempt (when that session has a single attempt for that phase and no
-  unnamed rows belong to it); otherwise omit the bracket rather than treating a
-  partial agent row as the total. Do not run `session latest`
+  to that attempt and the session reports no read errors (when that session has
+  a single attempt for that phase and no unnamed rows belong to it); otherwise
+  omit the bracket, even if there is a single attempt and no unnamed rows, rather
+  than treating a partial agent row as the total. Do not run `session latest`
   unbound across projects: it scans other projects' logs and can print an
   unrelated session's breakdown into the transcript; if the session ID cannot be
   bound to this run (or on repeated attempts), omit the bracket rather than
@@ -78,7 +79,9 @@ resume:
    `PlanReentries` is missing, read `## Loop log` once to reconstruct the number
    of completed loop-backs to `PLAN` and persist the normalized header — if the
    count cannot be recovered, release the lock, stop, and ask the user;
-   revalidate `REMEMBER`/`IMPROVE`/`DONE` via `VERIFY`), resolve any pending gates (this is the single place on resume that
+   revalidate `REMEMBER`/`IMPROVE`/`DONE` via `VERIFY` for non-spike runs; for
+   legacy spikes, preserve waived phases and resume from the next permitted
+   phase), resolve any pending gates (this is the single place on resume that
    resolves pending gates while `BUILD_STATE.lock` is held — Step 3 below must
    not acquire `BUILD_STATE.lock` again), enforce both caps (`Iteration > MaxIterations`
    and `PlanReentries >= MaxPlanReentries`, defaulting each cap to `3` when absent),

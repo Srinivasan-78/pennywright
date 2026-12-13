@@ -63,7 +63,7 @@ For uniform, table-shaped data, JSON spends 30-40% of its tokens on repeated key
 
 ## 10. Code execution with MCP
 
-Instead of registering every tool and passing every intermediate result through the model, expose the tools as callable code in a sandbox and let the model write a short script: it discovers the tool it needs, calls it, filters and aggregates in the runtime, and returns only the answer. Anthropic's reported case: 150k tokens of tool definitions and chained results down to ~2k (98.7%). See `references/tools.md` §5. Costs a sandbox and extra round trips — skip under ~10 tools or when every result is already small.
+Instead of registering every tool and passing every intermediate result through the model, expose the tools as callable code in a sandbox and let the model write a short script: it discovers the tool it needs, calls it, filters and aggregates in the runtime, and returns only the answer. Anthropic's reported case: 150k tokens of tool definitions and chained results down to ~2k (98.7%). See `tools.md` §5. Costs a sandbox and extra round trips — skip under ~10 tools or when every result is already small.
 
 ## 11. Measure per workflow
 

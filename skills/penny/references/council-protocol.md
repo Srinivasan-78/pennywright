@@ -149,9 +149,9 @@ Abstentions:   <none, or "<member> (BLOCKED)">
 State file:    <abs path>/.council/COUNCIL.md
 Protocol:      <abs path of this file>   (your contract is section 3)
 
-Read all listed member files in full (do not assume all five exist if an abstention is noted). Write only `## Adjudication` in COUNCIL.md.
+Read all listed member files in full (do not assume all five exist if an abstention is noted; name any `BLOCKED` member as an abstention in `## Adjudication` and in your report-back so abstentions are distinguished from agreement). Write only `## Adjudication` in COUNCIL.md.
 You do not decide — the chair does.
-Cap: 400 words. Report back: 4 lines.
+Cap: 400 words. Report back: 4 lines (explicitly naming any abstaining members).
 ```
 
 The referee is the only agent that reads everything. That is why it is a
@@ -163,8 +163,8 @@ the purpose of the structure.
 ```markdown
 ## Adjudication
 
-### Agreed by all five
-<the real finding. If five mandates with different incentives all agree on
+### Agreed by all active members
+<the real finding. If all active mandates with different incentives agree on
 something, that is the most reliable output of the whole exercise. If they agree
 on nothing, say that plainly — it is also a finding.>
 

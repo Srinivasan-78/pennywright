@@ -108,8 +108,9 @@ evaluating terminal status branches (`DONE`, `BLOCKED`). Then branch on
   number of completed loop-backs to `PLAN`, and persist the normalized header
   (or stop and ask the user after releasing the lock if it cannot be recovered)
   before selecting a phase or applying header-only resume rules. Revalidate from
-  a known phase (if `Status` is `REMEMBER`, `IMPROVE`, or `DONE`, re-run
-  `VERIFY` first so no unverified handoff is trusted).
+  a known phase: for non-spike runs, if `Status` is `REMEMBER`, `IMPROVE`, or
+  `DONE`, re-run `VERIFY` first so no unverified handoff is trusted; for legacy
+  spikes, preserve waived phases and resume from the next permitted phase.
 
 1. **Read only the header**, the first ~10 lines: `Status`, `Active`, `Gate`,
    `Iteration`, `PlanReentries`, `Baseline`. Nothing else. The state file grows every iteration
@@ -179,8 +180,9 @@ evaluating terminal status branches (`DONE`, `BLOCKED`). Then branch on
    before asking the user; if the user approves continuing, reacquire
    `BUILD_STATE.lock`, re-read the header, re-check ownership, and record the new
    `MaxIterations` / `MaxPlanReentries` limit in the header (leaving `Gate` and
-   counters unchanged) and note it in `## Loop log`, then spawn that phase's
-   agent with the usual brief. Say in one line what you resumed,
+   counters unchanged) and note it in `## Loop log`, then remove
+   `BUILD_STATE.lock/owner` and release `BUILD_STATE.lock` before launching that
+   phase's agent through the normal ownership procedure. Say in one line what you resumed,
    whether you re-ran an interrupted phase, and whether re-applying the gate
    changed the target, so the user can stop you if the state is stale.
 
@@ -287,7 +289,7 @@ throwaway spike), record why in its section and move on — do not silently omit
 | VERIFY fails on a test/impl bug | Back to IMPLEMENT. `Iteration += 1`. |
 | VERIFY fails because a requirement was wrong/missing | Back to PLAN. Reset iteration, note the cause. |
 | IMPLEMENT cannot make a test pass because the test is wrong | Back to TEST with the reason, then IMPLEMENT. |
-| Iteration reaches 4 without reaching VERIFY green | Stop. Summarize the blocker for the user and ask how to proceed. |
+| Iteration exceeds `MaxIterations` (default 3) without reaching VERIFY green | Stop. Summarize the blocker for the user and ask how to proceed. |
 | PLAN re-entered `MaxPlanReentries` times (default 3; requirements still wrong) | Stop. The request is underspecified — tell the user what is ambiguous and ask. Do not loop again. |
 
 Every loop-back is appended to `## Loop log` in the state file with a one-line

@@ -25,7 +25,10 @@ Plus, in session, `/context` (live breakdown: system prompt, tools, MCP, memory,
 ```bash
 # Repo-scoped (default): run from the session's launch directory so --project . matches it
 cd "$SESSION_DIR" && node "$AGENT_KIT/scripts/miser-bench.mjs" report --project . --since 7d
-node "$AGENT_KIT/scripts/miser-bench.mjs" session "$SESSION_ID"
+# Only run session when SESSION_ID is non-empty and verified from the scoped report; otherwise report session metrics as unavailable
+if [ -n "${SESSION_ID:-}" ]; then
+  node "$AGENT_KIT/scripts/miser-bench.mjs" session "$SESSION_ID"
+fi
 
 # Machine-wide only (requires explicit machine-wide scope or consent):
 # node "$AGENT_KIT/scripts/miser-bench.mjs" report --since 7d
