@@ -105,6 +105,20 @@ RULES: list[tuple[str, str]] = [
 ]
 
 
+# A quantifier applied to a group that already contains one: (a+)+, (a*)*,
+# (a|aa)+. That is the catastrophic-backtracking signature, and this hook is the
+# worst possible place for it -- it runs on EVERY Bash call, Python's `re` has no
+# timeout, and a single bad pattern makes every tool call in every session hang
+# with nothing on screen to say why. Measured: `^(a+)+$` against 35 characters
+# does not finish in 10 seconds.
+#
+# A heuristic, deliberately. It is allowed to reject a safe pattern, because a
+# skipped rule is a visible no-op while a hung hook is an unusable agent. Only
+# user-supplied patterns are checked; the built-ins above are all anchored and
+# linear.
+NESTED_QUANTIFIER = re.compile(r"\([^()]*[+*}][^()]*\)\s*[+*{]|\([^()]*\|[^()]*\)\s*[+*{]")
+
+
 def load_user_rules() -> list[tuple[str, str]]:
     """Repo- or machine-specific rules, appended after the built-ins."""
     try:
@@ -114,8 +128,21 @@ def load_user_rules() -> list[tuple[str, str]]:
         return []
     out = []
     for entry in data.get("rules") or []:
-        if isinstance(entry, (list, tuple)) and len(entry) == 2:
-            out.append((str(entry[0]), str(entry[1])))
+        if not (isinstance(entry, (list, tuple)) and len(entry) == 2):
+            continue
+        pattern, template = str(entry[0]), str(entry[1])
+        if NESTED_QUANTIFIER.search(pattern):
+            print(
+                f"[tokenmiser] skipped rule with a nested quantifier: {pattern!r}",
+                file=sys.stderr,
+            )
+            continue
+        try:
+            re.compile(pattern)
+        except re.error as err:
+            print(f"[tokenmiser] skipped invalid rule {pattern!r}: {err}", file=sys.stderr)
+            continue
+        out.append((pattern, template))
     return out
 
 

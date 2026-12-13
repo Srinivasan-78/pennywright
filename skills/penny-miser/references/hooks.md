@@ -42,6 +42,20 @@ Filtered test and build commands re-exit with `${PIPESTATUS[0]:-${pipestatus[1]}
 
 Output caps use `awk 'NR<=N'`, not `head -N`. `head` closes the pipe once it has N lines, which SIGPIPEs the producer, so a suite that passes after 10,000 lines reports exit 141 and reads as a failure. `awk` reads to EOF and the status survives. The honest cost: the command still runs to completion, so this buys context, not time.
 
+Custom rules go in `~/.claude/tokenmiser-filter.json`. Two constraints, both
+enforced by the hook rather than left to you:
+
+- **No nested quantifiers** — `(a+)+`, `(a*)*`, `(a|aa)+`. The hook runs on every
+  Bash call and Python's `re` has no timeout, so one backtracking pattern hangs
+  every tool call in every session with nothing on screen to explain it.
+  Measured: `^(a+)+$` against 35 characters does not finish in 10 seconds. Such
+  a rule is skipped with a line on stderr.
+- **A pattern that does not compile** is skipped the same way, rather than
+  taking the whole hook down.
+
+A skipped rule is a visible no-op; a hung hook is an unusable agent. Backslashes
+are JSON-escaped: write `"^my-runner\\b"` to get the regex `\b`.
+
 The `python3` above is the Linux and macOS name. On Windows it is `python`, or
 `py -3` when neither is on `PATH`. Detect it rather than assuming, and write
 the one that answered into the settings entry:
