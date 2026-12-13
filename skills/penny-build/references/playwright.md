@@ -184,11 +184,19 @@ selectors before expecting them to pass.
 | `07-performance.spec.ts` | load timing, web vitals |
 
 ```bash
-# Resolve AGENT_KIT to the installed kit root before copying.
+# Resolve and validate AGENT_KIT from the loaded skill's absolute directory
+# (two levels up from <skill_dir>), including versioned marketplace caches.
+if [ -n "${AGENT_KIT:-}" ] && [ ! -d "$AGENT_KIT/skills/penny-build/examples" ]; then
+  AGENT_KIT=""
+fi
 if [ -z "${AGENT_KIT:-}" ]; then
-  for cand in "${MISER:-}" "$HOME/.claude/pennywright" "$(cd ../.. 2>/dev/null && pwd)"; do
-    [ -n "$cand" ] && [ -d "$cand/skills/penny-build/examples" ] && { AGENT_KIT="$cand"; break; }
-  done
+  cand="$(cd "<skill_dir>/../.." 2>/dev/null && pwd)"
+  if [ -n "$cand" ] && [ -d "$cand/skills/penny-build/examples" ]; then
+    AGENT_KIT="$cand"
+  else
+    echo "AGENT_KIT could not be resolved — ask the user for the kit path and stop." >&2
+    exit 1
+  fi
 fi
 mkdir -p e2e
 cp "$AGENT_KIT"/skills/penny-build/examples/*.spec.ts e2e/

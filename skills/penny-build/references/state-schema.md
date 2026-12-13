@@ -41,11 +41,13 @@ Started: <ISO date>
 
   Read the numbers from
   `node "$AGENT_KIT/scripts/miser-bench.mjs" session latest --by-agent` after
-  the phase returns, and take the row for that phase's agent. Omit the bracket
-  rather than guessing if the figure is not available — an invented cost is
-  worse than none, because the whole point of recording it is to replace
-  estimates with measurements. Over a few runs this is what tells you which
-  phase actually dominates, instead of which one feels slow.
+  the phase returns, and take the row for that phase's agent only when the
+  selected session matches this run and has a single attempt for that phase.
+  (`session latest` totals across the whole latest readable Claude session, so
+  on repeated attempts or an unmatched session, omit the bracket rather than
+  recording cumulative session spend as one attempt's cost or guessing — an
+  invented cost is worse than none.) Over a few runs this is what tells you
+  which phase actually dominates, instead of which one feels slow.
 
 ## Resuming
 
@@ -78,7 +80,11 @@ resume:
    and commit the `Gate: applied ...` transition before spawning the next phase. If
    `Gate` already records `applied` for that phase attempt, do not change
    `Iteration` or `PlanReentries` again.
-4. `Baseline` is never re-recorded on resume. REVIEW and VERIFY diff against
+4. Before spawning any phase, enforce both stop limits (`Iteration` > 3 and
+   `PlanReentries` >= 3), even when `Gate` is already `applied`. If a limit
+   requires a user decision, stop until the user supplies it; otherwise keep
+   applied counters unchanged and continue from `Status`.
+5. `Baseline` is never re-recorded on resume. REVIEW and VERIFY diff against
    it, so replacing it with the current HEAD hides every change the run has
    already made.
 

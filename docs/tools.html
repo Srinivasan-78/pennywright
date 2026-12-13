@@ -220,7 +220,7 @@ highest-value fix: reinstall the hook</code></pre>
         every installed plugin. <code>--json</code> for scripts,
         <code>--quiet</code> for totals.</p>
       <span class="label">Input</span>
-<pre><code>bash scripts/context-report.sh --quiet</code></pre>
+<pre><code>bash "$AGENT_KIT/scripts/context-report.sh" --quiet</code></pre>
       <span class="label">Output</span>
 <pre class="out"><code>    2270  ESTIMATED ALWAYS-ON TOKENS</code></pre>
     </article>
@@ -232,7 +232,7 @@ highest-value fix: reinstall the hook</code></pre>
         session 2–3×. <code>--by-agent</code> splits subagent spend;
         <code>--codex</code> reads Codex rollout logs.</p>
       <span class="label">Input</span>
-<pre><code>node scripts/miser-bench.mjs report --since 7d</code></pre>
+<pre><code>node "$AGENT_KIT/scripts/miser-bench.mjs" report --since 7d</code></pre>
       <span class="label">Output</span>
 <pre class="out"><code>session              total  /turn
 repo/df87176c      201.22M 326.7k

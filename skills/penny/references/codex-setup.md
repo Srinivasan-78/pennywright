@@ -229,7 +229,11 @@ if [ "$src" != "$dst" ]; then
     if mv "$stage" "$dst"; then rm -rf "$backup"; else mv "$backup" "$dst"; rm -rf "$stage"; exit 1; fi
   } || { rm -rf "$stage"; exit 1; }
 fi
-export AGENT_KIT="$PWD/.agents/pennywright"   # this shell only, or .envrc
+# repo-only: resolve and export AGENT_KIT in each new Codex session (add this
+# project-scoped resolver to the repo's AGENTS.md startup note; no .envrc needed):
+if [ -d ".agents/pennywright/skills/penny" ]; then
+  export AGENT_KIT="$(cd .agents/pennywright && pwd -P)"
+fi
 ```
 
 Do not write the export into the shell profile under repo-only scope: that is a

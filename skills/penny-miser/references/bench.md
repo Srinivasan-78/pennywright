@@ -45,6 +45,8 @@ Totals across sessions are not a scorecard — a big task legitimately costs mor
 
 ## A/B protocol
 
+For Codex, select both sessions with `report --codex --json` and calculate their per-turn delta as described in `templates/BENCH_RESULTS.md`. `session`, `compare`, and `baseline` are Claude-only; skip the baseline commands below.
+
 1. Pick a task you can repeat honestly: a fixed prompt against a fixed commit (`git stash` or a scratch worktree between runs).
 2. Run A in a fresh session (`/clear` first), config unchanged. Note the session id from `node "$B" session latest`.
 3. Apply exactly one change (the hook, the CLAUDE.md diet, terse mode, a model switch).

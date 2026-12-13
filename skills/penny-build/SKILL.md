@@ -49,15 +49,18 @@ evaluating terminal status branches (`DONE`, `BLOCKED`). Then branch on
 `Status`:**
 
 - **`Status: BLOCKED` and the user has answered what blocked it** → the run is
-  not over, it is waiting. Append their answer to `## Request`, set `Status` to
-  the phase that blocked (it is named in the last `## Loop log` line), set
-  `Active` to that phase and clear any `Gate: pending` from the blocked
-  attempt (for example `Gate: applied`), so the blocked phase runs again with
-  the user's answer before any gate from that attempt is applied. Starting
+  not over, it is waiting. Re-read the header first, bind the answer and retry
+  to the blocked attempt, and publish the transition together as one recoverable
+  update: append the user's answer (naming the blocked phase and attempt) to
+  `## Request`, set `Status` to the phase that blocked (named in the last
+  `## Loop log` line), set `Active` to that phase, and clear any `Gate: pending`
+  from the blocked attempt (e.g. `Gate: applied`) before spawning. Starting
   fresh here would discard a completed PLAN over one missing decision.
 - **`Status: DONE` or `BLOCKED`, and the user has given a genuinely new
-  request** → that run is over and has no phase left to spawn. Archive the file
-  and start a **fresh run** from "For a fresh run" below, with a new `Baseline`.
+  request** → if `Status` is `DONE` and `Gate` still starts with `pending`,
+  apply that pending final-phase gate before archiving. Otherwise that run is
+  over and has no phase left to spawn: archive the file and start a
+  **fresh run** from "For a fresh run" below, with a new `Baseline`.
   Resuming would record the new request against the old run's baseline and
   spawn nothing. Pick an unused filename rather than a fixed one — two runs on
   the same day would otherwise overwrite the first archive:
@@ -107,10 +110,13 @@ evaluating terminal status branches (`DONE`, `BLOCKED`). Then branch on
    If the gate was already applied and the next phase is **waived** for a spike,
    there is nothing to re-run: advance `Status` past it to the next phase the
    brief does include, rather than stalling on a phase that will never run.
-4. **Continue from `Status`.** Spawn that phase's agent with the usual brief.
-   Say in one line what you resumed, whether you re-ran an interrupted phase,
-   and whether re-applying the gate changed the target, so the user can stop you
-   if the state is stale.
+4. **Continue from `Status`.** Before spawning any phase, enforce both stop limits
+   (`Iteration` > 3 and `PlanReentries` >= 3), even when `Gate` is already
+   `applied`. If a limit requires a user decision, stop until the user supplies
+   that decision; otherwise keep applied counters unchanged and spawn that
+   phase's agent with the usual brief. Say in one line what you resumed,
+   whether you re-ran an interrupted phase, and whether re-applying the gate
+   changed the target, so the user can stop you if the state is stale.
 
 Then skip to Step 1. Do not re-fill the header, do not re-record `Baseline` —
 REVIEW and VERIFY diff against the original, and a fresh `git rev-parse HEAD`

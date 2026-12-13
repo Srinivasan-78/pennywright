@@ -158,7 +158,7 @@ fi
 plugin_dirs() {
   local sub="$1" r
   for r in ${PLUGIN_ROOTS[@]+"${PLUGIN_ROOTS[@]}"}; do
-    if [ -n "$PY_BIN" ] && [ -f "$r/.claude-plugin/plugin.json" ]; then
+    if [ -n "$PY_BIN" ] && { [ -e "$r/.claude-plugin/plugin.json" ] || [ -L "$r/.claude-plugin/plugin.json" ]; }; then
       "$PY_BIN" - "$r" "$sub" <<'PY' 2>/dev/null
 import json, os, sys
 # Resolve symlinks on both sides before comparing: normpath/abspath alone leaves
@@ -193,13 +193,16 @@ else:
 for entry in entries:
     if not isinstance(entry, str) or "\n" in entry or "\r" in entry:
         continue
-    path = os.path.realpath(os.path.join(root, entry))
-    if "\n" in path or "\r" in path:
+    try:
+        path = os.path.realpath(os.path.join(root, entry))
+        if "\n" in path or "\r" in path:
+            continue
+        if os.path.commonpath([root, path]) == root and os.path.exists(path):
+            # Forward slashes: `find` under Git Bash cannot use a backslash path,
+            # and realpath produces one on Windows. NUL-delimited so paths stay atomic.
+            sys.stdout.buffer.write(path.replace(os.sep, "/").encode("utf-8") + b"\0")
+    except (OSError, ValueError):
         continue
-    if os.path.commonpath([root, path]) == root and os.path.exists(path):
-        # Forward slashes: `find` under Git Bash cannot use a backslash path,
-        # and realpath produces one on Windows. NUL-delimited so paths stay atomic.
-        sys.stdout.buffer.write(path.replace(os.sep, "/").encode("utf-8") + b"\0")
 PY
     elif [ -d "$r/$sub" ] && [ -n "$PY_BIN" ]; then
       "$PY_BIN" - "$r" "$sub" <<'PY' 2>/dev/null

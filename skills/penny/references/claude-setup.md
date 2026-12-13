@@ -119,9 +119,13 @@ the hook path you installed (`~/.claude/hooks/filter-tool-output.py` for global,
 ```bash
 PY=()
 for c in python3 python; do
-  if "$c" --version >/dev/null 2>&1; then PY=("$c"); break; fi
+  if "$c" -c 'import sys; sys.exit(0 if sys.version_info[0] >= 3 else 1)' >/dev/null 2>&1; then
+    PY=("$c"); break
+  fi
 done
-if [ ${#PY[@]} -eq 0 ] && py -3 --version >/dev/null 2>&1; then PY=(py -3); fi
+if [ ${#PY[@]} -eq 0 ] && py -3 -c 'import sys; sys.exit(0 if sys.version_info[0] >= 3 else 1)' >/dev/null 2>&1; then
+  PY=(py -3)
+fi
 if [ ${#PY[@]} -eq 0 ]; then echo "python 3 not found" >&2; exit 1; fi
 HOOK=~/.claude/hooks/filter-tool-output.py   # or .claude/hooks/filter-tool-output.py for repo-only
 "${PY[@]}" "$HOOK" --selftest
@@ -133,14 +137,12 @@ Inspect the JSON printed by the sample command: it must contain
 that the filter is disabled (for example `TOKENMISER_FILTER_OFF` is set). And
 `/hooks` in session must list it under `PreToolUse`.
 
-**Detect the interpreter before writing the settings entry.** Try `python3`,
-then `python`, then `py -3`, and put the one that answered into the `command`
+**Use the same selected Python 3 interpreter in the settings entry.** Put `"${PY[*]}"`
+(i.e. `python3`, `python`, or `py -3` from the check above) into the `command`
 string:
 
 ```bash
-for i in python3 python "py -3"; do
-  $i --version >/dev/null 2>&1 && echo "use: $i" && break
-done
+echo "use: ${PY[*]}"
 ```
 
 `python3` is absent on a standard Windows install. Getting this wrong fails
@@ -165,10 +167,13 @@ Turn it off for one shell with `TOKENMISER_FILTER_OFF=1`.
 
 ### Extending it
 
-`~/.claude/tokenmiser-filter.json`, no script edit needed:
+Built-in rules automatically add the status-preserving wrapper above; custom
+user-rule templates in `~/.claude/tokenmiser-filter.json` do not, so a custom
+template must save and return the producer's exit status itself (no script edit
+needed):
 
 ```json
-{ "rules": [["^my-runner\\b", "{cmd} 2>&1 | tail -40"]] }
+{ "rules": [["^my-runner\\b", "{cmd} 2>&1 | tail -40; s=${PIPESTATUS[0]:-${pipestatus[1]}}; exit $s"]] }
 ```
 
 Rule: a rewrite may filter *output*. It may never change *which command runs*.

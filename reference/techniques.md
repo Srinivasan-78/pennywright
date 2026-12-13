@@ -17,7 +17,7 @@ Every technique found in research, sorted by lever. Column `skill` = which `penn
 | 9 | Aggregation tools | get_sales_summary_by_region not get_all_sales_records | processing before context | tools, api |
 | 10 | Tool-output filtering hooks | PreToolUse rewrites cmd to grep only failures | 10k-line log -> hundreds of tokens | hooks, /penny-setup |
 | 11 | Retrieval over full reads | grep/rg + line ranges instead of whole files | grep-only retrieval still 108-117k on hard tasks; full reads worse | read |
-| 12 | Code intelligence / symbol nav | LSP go-to-definition replaces grep + N file reads | fewer speculative reads | read, /penny-setup |
+| 12 | Code intelligence / symbol nav | LSP go-to-definition replaces grep + N file reads | fewer speculative reads | read |
 | 13 | Structured index / knowledge graph | Pre-built symbol graph answers structural queries | 3.4k vs 412k tokens on 5 structural queries (vendor claim) | read |
 | 14 | Repo map file | docs/repo_map.md: entrypoints, key modules, files to avoid | fewer wrong-file reads | read |
 | 15 | RAG chunks not documents | Retrieve only needed chunks | 60-80% vs full docs | api |

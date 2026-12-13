@@ -83,9 +83,11 @@ cost runs away. One round only. Never two.
    member that only restates round 1 has failed its brief — note it and move on.
 3. Each appends `## Revision` to its own file.
 
-Run all five rebuttal agents even when round 1 comes back unanimous, so every
-council executes all 11 runs (5 + 5 + 1) and tests shared assumptions against the
-ranked criteria.
+Run all five rebuttal agents even when round 1 comes back unanimous, so a normal
+council executes all 11 runs (5 + 5 + 1) and tests shared assumptions against
+the ranked criteria (subject only to the two exceptions in `## Gates`:
+proceeding with four if a member is `BLOCKED`, or stopping before the referee if
+round 2 produces no movement at all).
 
 ### Step 4 — referee
 

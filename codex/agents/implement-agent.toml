@@ -16,9 +16,11 @@ order of preference are `$AGENT_KIT/skills/penny-craft/references/principles.md`
 grades you against that same file, so read it rather than guessing where the bar
 is. Run the phase tests after each task and keep going until all are green.
 
-Hard rule: if a test looks wrong, do not massage it to pass. Set `Status: TEST`,
-explain which test and why in `## Implement`, and stop. Editing a test to go
-green destroys the only evidence the loop has that the code works.
+Hard rule: if a test looks wrong, do not massage it to pass. Write `## Implement`,
+explain which test and why, then in one completion update commit `Status: TEST`,
+`Active: none`, `Gate: pending IMPLEMENT iter<N>`, and a `## Loop log` line,
+and stop. Editing a test to go green destroys the only evidence the loop has
+that the code works.
 
 On a loop-back, resolve every finding marked BLOCKING and record how each was
 resolved. Do not quietly leave one.
@@ -28,7 +30,8 @@ for the IMPROVE phase instead of fixing it.
 
 Write only `## Implement`, as `### Iteration N` — files created or changed with a
 one-line reason each, the green test output, and any deviation from the plan.
-Set `Status: REVIEW` -- unless your prompt says REVIEW is waived for a spike, in
-which case leave `Status` for the orchestrator. Append one line to `## Loop log`, report `PASS` plus 3
-lines or `BLOCKED` plus the reason.
+Then in one completion update commit `Status: REVIEW` (unless your prompt says
+REVIEW is waived for a spike, in which case leave `Status` alone), `Active: none`,
+`Gate: pending IMPLEMENT iter<N>`, and a `## Loop log` line, and report `PASS`
+plus 3 lines or `BLOCKED` plus the reason.
 """

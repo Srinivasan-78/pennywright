@@ -632,12 +632,18 @@ function baseline() {
     };
     const A = load(la), B = load(lb);
     const key = (r) => `${r.project}/${r.id}`;
-    const aRow = new Map(A.rows.map((r) => [key(r), r]));
-    const deltas = B.rows.map((r) => subAcc(r, aRow.get(key(r))));
+    const incomplete = new Set([...A.rows, ...B.rows].filter((r) => (r.readErrors || 0) > 0).map(key));
+    const aRows = A.rows.filter((r) => !incomplete.has(key(r)));
+    const bRows = B.rows.filter((r) => !incomplete.has(key(r)));
+    const aRow = new Map(aRows.map((r) => [key(r), r]));
+    const deltas = bRows.map((r) => subAcc(r, aRow.get(key(r))));
     const shrank = deltas.filter((r) => r.shrank).length;
     const added = deltas.filter((r) => r.turns > 0);
-    const a = sumAcc(A.rows), b = sumAcc(added);
+    const a = sumAcc(aRows), b = sumAcc(added);
     console.log(HEAD); console.log(fmtRow(la, a)); console.log(fmtRow(`${lb} (added since ${la})`, b));
+    if (incomplete.size) {
+      console.log(`\nexcluded ${incomplete.size} session(s) with readErrors > 0 in "${la}" or "${lb}" (incomplete snapshot; cannot measure added work).`);
+    }
     if (shrank) {
       console.log(`\n${shrank} session(s) report fewer tokens in "${lb}" than in "${la}" — a rotated,`);
       console.log('truncated or replaced log. Those deltas are clamped at zero per column, so the');

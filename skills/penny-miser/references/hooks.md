@@ -18,27 +18,27 @@ else
 fi
 ```
 
-`~/.claude/settings.json`:
+Read the existing `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json` and append this hook to `hooks.PreToolUse` (using the resolved `$HOOK_DIR` path); preserve all other settings and hooks rather than replacing the file:
 
 ```json
 {
   "hooks": {
     "PreToolUse": [
-      { "matcher": "Bash", "hooks": [ { "type": "command", "command": "python3 ~/.claude/hooks/filter-tool-output.py" } ] }
+      { "matcher": "Bash", "hooks": [ { "type": "command", "command": "python3 \"$HOOK_DIR/filter-tool-output.py\"" } ] }
     ]
   }
 }
 ```
 
-Verify: `/hooks` lists it under PreToolUse; `claude --debug` shows `modified tool input keys: [command]` on a rewritten command. Detect the Python interpreter first (`python3` on Linux/macOS; `python` or `py -3` on Windows), then test offline:
+Verify: `/hooks` lists it under PreToolUse; `claude --debug` shows `modified tool input keys: [command]` on a rewritten command. Detect the Python interpreter first (`python3` on Linux/macOS; `python` or `py -3` on Windows), then test offline using the same `"$HOOK_DIR"`:
 
 ```bash
 if command -v python3 >/dev/null 2>&1; then PY=(python3)
 elif command -v python >/dev/null 2>&1; then PY=(python)
 else PY=(py -3)
 fi
-"${PY[@]}" ~/.claude/hooks/filter-tool-output.py --selftest                      # 18 cases + 2 structural guards per rule
-echo '{"tool_input":{"command":"npm test"}}' | "${PY[@]}" ~/.claude/hooks/filter-tool-output.py
+"${PY[@]}" "$HOOK_DIR/filter-tool-output.py" --selftest                      # 18 cases + 2 structural guards per rule
+echo '{"tool_input":{"command":"npm test"}}' | "${PY[@]}" "$HOOK_DIR/filter-tool-output.py"
 ```
 
 ## What it rewrites
@@ -112,9 +112,8 @@ The cheapest token is the one no model spends. Run linters, type checks, formatt
 ## Other hook levers
 
 - **PostToolUse** on `Edit`: run the formatter and the type checker, feed back only errors.
-- **SessionStart**: inject a 10-line project brief instead of a 200-line CLAUDE.md. Fires again on resume and after a compaction with `source` set to `resume` / `compact` — use the `compact` case to restore context the compaction dropped.
+- **SessionStart**: inject a 10-line project brief instead of a 200-line CLAUDE.md. Fires again on resume and after a compaction with `source` set to `resume` / `compact` — use the `compact` matcher to re-inject the few facts the next turns will need (open files, next step) so the model does not re-derive them.
 - **PreCompact**: back up the transcript before the compaction runs.
-- **PostCompact**: re-inject the few facts the next turns will need (open files, next step) so the model does not re-derive them.
 - **Stop**: append a handoff file so the next session starts small (`references/session.md`).
 - **UserPromptSubmit**: conditionally inject only the context this prompt needs. Its output is added on **every** prompt, so keep it minimal and targeted — an unconditional block here is a per-turn tax.
 
