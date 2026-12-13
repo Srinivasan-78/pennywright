@@ -119,7 +119,7 @@ test('rates: no prices means no $ column, not a crash', () => {
 
 // ------------------------------------------------------------------ --codex
 
-test('--codex reads the last cumulative total, not a sum', () => {
+test('--codex credits each snapshot delta to the model in effect', () => {
   const ch = path.join(tmp, 'codex');
   const dir = path.join(ch, 'sessions', '2026', '02', '01');
   fs.mkdirSync(dir, { recursive: true });
@@ -136,7 +136,10 @@ test('--codex reads the last cumulative total, not a sum', () => {
   fs.writeFileSync(path.join(dir, 'rollout-abc.jsonl'), [
     JSON.stringify({ timestamp: '2026-02-01T00:00:00.000Z', type: 'session_meta', payload: { model: 'gpt-test' } }),
     JSON.stringify(tc(100, 40, 10, 4)),
-    JSON.stringify(tc(500, 200, 50, 20)),   // cumulative: this one wins
+    // Re-emitted with no new usage: codex emits token_count unconditionally,
+    // so this must not count as a turn.
+    JSON.stringify(tc(100, 40, 10, 4)),
+    JSON.stringify(tc(500, 200, 50, 20)),   // cumulative: the delta is credited
     'not json',
   ].join('\n'));
 
@@ -144,13 +147,29 @@ test('--codex reads the last cumulative total, not a sum', () => {
     { encoding: 'utf8', env: { ...process.env, CODEX_HOME: ch } });
   assert.equal(r.status, 0, `exit ${r.status}: ${r.stderr}`);
   const [row] = JSON.parse(r.stdout);
-  assert.equal(row.turns, 2, 'one token_count event per completed turn');
+  assert.equal(row.turns, 2, 'a re-emitted snapshot that added nothing is not a turn');
   // input_tokens includes the cached share, so input is 500 - 200.
   assert.equal(row.input, 300, 'summing the cumulative snapshots would give 400');
   assert.equal(row.cacheRead, 200);
   assert.equal(row.output, 50);
   assert.equal(row.thinking, 20);
   assert.deepEqual(Object.keys(row.perModel), ['gpt-test']);
+
+  // A mid-session model switch must split the spend, not hand the whole
+  // session total to whichever model happened to run last.
+  fs.writeFileSync(path.join(dir, 'rollout-two.jsonl'), [
+    JSON.stringify({ timestamp: '2026-02-01T00:00:00.000Z', type: 'session_meta', payload: { model: 'model-a' } }),
+    JSON.stringify(tc(100, 0, 10, 0)),
+    JSON.stringify({ timestamp: '2026-02-01T00:00:01.000Z', type: 'turn_context', payload: { model: 'model-b' } }),
+    JSON.stringify(tc(300, 0, 30, 0)),
+  ].join('\n'));
+  const two = JSON.parse(spawnSync(process.execPath,
+    [path.join(ROOT, 'scripts', 'miser-bench.mjs'), 'report', '--codex', '--json'],
+    { encoding: 'utf8', env: { ...process.env, CODEX_HOME: ch } }).stdout)
+    .find((r) => r.id === 'rollout-two');
+  assert.equal(two.perModel['model-a'].input, 100, 'model-a keeps what it spent');
+  assert.equal(two.perModel['model-b'].input, 200, 'model-b gets only the delta after the switch');
+  assert.equal(two.input, 300);
 
   const empty = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'miser-bench.mjs'), 'report', '--codex'],
     { encoding: 'utf8', env: { ...process.env, CODEX_HOME: path.join(tmp, 'no-codex') } });

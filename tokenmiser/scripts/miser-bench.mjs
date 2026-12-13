@@ -228,7 +228,19 @@ function scanCodex(file) {
   const acc = emptyAcc();
   let raw = '';
   try { raw = fs.readFileSync(file, 'utf8'); } catch { return acc; }
-  let latest = null, model = 'codex';
+  // Accumulate the DELTA between consecutive cumulative snapshots, credited to
+  // the model in effect when that snapshot was read. Two reasons, both of which
+  // produce wrong numbers if you take the last snapshot whole:
+  //
+  //   * `send_token_count_event` in codex-rs emits unconditionally, not once per
+  //     completed turn, so counting events overstates turns and therefore
+  //     understates per-turn cost. A snapshot that did not advance is not a turn.
+  //   * a `turn_context` can switch models mid-session. Attributing the final
+  //     total to the final model hands every earlier model's tokens to whichever
+  //     one happened to run last, so appending one context line silently moves
+  //     the whole session's spend between rows.
+  const KEYS = ['input', 'cacheRead', 'cacheWrite', 'output', 'thinking'];
+  let prev = null, model = 'codex';
   for (const line of raw.split('\n')) {
     if (!line) continue;
     let o;
@@ -243,20 +255,34 @@ function scanCodex(file) {
     if (o.type !== 'event_msg') continue;
     const ev = o.payload?.event || o.payload;
     if (ev?.type !== 'token_count') continue;
-    acc.turns++;                                  // one token_count per completed turn
     const u = ev.info?.total_token_usage;
-    if (u) latest = u;
+    if (!u) continue;
+
+    // input_tokens includes the cached share: TokenUsage::non_cached_input() is
+    // (input_tokens - cached_input_tokens).max(0) in codex-rs/protocol.
+    const cached = Math.max(0, u.cached_input_tokens || 0);
+    const cur = {
+      input: Math.max(0, (u.input_tokens || 0) - cached),
+      cacheRead: cached,
+      cacheWrite: Math.max(0, u.cache_write_input_tokens || 0),
+      output: Math.max(0, u.output_tokens || 0),
+      thinking: Math.max(0, u.reasoning_output_tokens || 0),
+    };
+    const delta = {};
+    let advanced = false;
+    for (const k of KEYS) {
+      delta[k] = Math.max(0, cur[k] - (prev ? prev[k] : 0));
+      if (delta[k] > 0) advanced = true;
+    }
+    prev = cur;
+    if (!advanced) continue;                      // re-emitted with no new usage
+
+    acc.turns++;
+    for (const k of KEYS) acc[k] += delta[k];
+    acc.models[model] = (acc.models[model] || 0) + 1;
+    const pm = (acc.perModel[model] ||= { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 });
+    for (const k of PER_MODEL_KEYS) pm[k] += delta[k];
   }
-  if (!latest) return acc;
-  // input_tokens includes the cached share: TokenUsage::non_cached_input() is
-  // (input_tokens - cached_input_tokens).max(0) in codex-rs/protocol.
-  acc.cacheRead = Math.max(0, latest.cached_input_tokens || 0);
-  acc.cacheWrite = Math.max(0, latest.cache_write_input_tokens || 0);
-  acc.input = Math.max(0, (latest.input_tokens || 0) - acc.cacheRead);
-  acc.output = Math.max(0, latest.output_tokens || 0);
-  acc.thinking = Math.max(0, latest.reasoning_output_tokens || 0);
-  acc.models[model] = acc.turns;
-  acc.perModel[model] = { input: acc.input, cacheRead: acc.cacheRead, cacheWrite: acc.cacheWrite, output: acc.output };
   return acc;
 }
 
@@ -372,10 +398,18 @@ function printByAgent(a) {
  *
  * Clamped at zero: a rotated or truncated log can shrink between snapshots, and
  * negative tokens would show up as a negative cost.
+ *
+ * The clamp is applied per key, including inside `perModel`, so after a reset
+ * the dollar column and the token columns are each individually non-negative
+ * but no longer derived from the same arithmetic. That divergence is reported
+ * rather than hidden: a session whose totals went backwards is flagged, because
+ * silently showing a `$` figure that does not match the tokens beside it is
+ * worse than showing neither.
  */
 function subAcc(b, a) {
   if (!a) return b;
   const d = emptyAcc();
+  d.shrank = ACC_KEYS.some((key) => (b[key] || 0) < (a[key] || 0));
   for (const key of ACC_KEYS) d[key] = Math.max(0, (b[key] || 0) - (a[key] || 0));
   for (const [name, g] of Object.entries(b.byAgent || {})) {
     const ag = (a.byAgent || {})[name] || {};
@@ -550,9 +584,17 @@ function baseline() {
     const A = load(la), B = load(lb);
     const key = (r) => `${r.project}/${r.id}`;
     const aRow = new Map(A.rows.map((r) => [key(r), r]));
-    const added = B.rows.map((r) => subAcc(r, aRow.get(key(r)))).filter((r) => r.turns > 0);
+    const deltas = B.rows.map((r) => subAcc(r, aRow.get(key(r))));
+    const shrank = deltas.filter((r) => r.shrank).length;
+    const added = deltas.filter((r) => r.turns > 0);
     const a = sumAcc(A.rows), b = sumAcc(added);
     console.log(HEAD); console.log(fmtRow(la, a)); console.log(fmtRow(`${lb} (added since ${la})`, b));
+    if (shrank) {
+      console.log(`\n${shrank} session(s) report fewer tokens in "${lb}" than in "${la}" — a rotated,`);
+      console.log('truncated or replaced log. Those deltas are clamped at zero per column, so the');
+      console.log('$ figure is no longer derived from the same arithmetic as the tokens beside it.');
+      console.log('Treat this diff as a floor, not a measurement.');
+    }
     if (!b.turns) {
       console.log(`\nno turns were added between "${la}" and "${lb}" -- nothing to compare.`);
       return;

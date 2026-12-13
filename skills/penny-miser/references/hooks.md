@@ -45,13 +45,22 @@ Output caps use `awk 'NR<=N'`, not `head -N`. `head` closes the pipe once it has
 Custom rules go in `~/.claude/tokenmiser-filter.json`. Two constraints, both
 enforced by the hook rather than left to you:
 
-- **No nested quantifiers** — `(a+)+`, `(a*)*`, `(a|aa)+`. The hook runs on every
-  Bash call and Python's `re` has no timeout, so one backtracking pattern hangs
-  every tool call in every session with nothing on screen to explain it.
-  Measured: `^(a+)+$` against 35 characters does not finish in 10 seconds. Such
-  a rule is skipped with a line on stderr.
+- **No nested quantifiers** — `(a+)+`, `(a*)*`, `(a|aa)+`, `((a)+)+`. The hook
+  runs on every Bash call and Python's `re` has no timeout, so one backtracking
+  pattern hangs every tool call in every session with nothing on screen to
+  explain it. Measured: `^(a+)+$` against 35 characters does not finish in 10
+  seconds. Such a rule is skipped with a line on stderr.
+
+  This check is a **heuristic, not a guarantee**. It walks the parentheses and
+  rejects any quantified group that itself contains a quantifier or an
+  alternation, which covers the shapes above, but catastrophic backtracking has
+  other forms it will not recognise. If your tool calls suddenly hang, your own
+  last rule is the first thing to suspect.
 - **A pattern that does not compile** is skipped the same way, rather than
-  taking the whole hook down.
+  taking the whole hook down. The catch is deliberately broad, because
+  `re.compile` does not raise only `re.error`: `a{4294967296}` raises
+  `OverflowError`, and an uncaught exception here would break every Bash call
+  in the session.
 
 A skipped rule is a visible no-op; a hung hook is an unusable agent. Backslashes
 are JSON-escaped: write `"^my-runner\\b"` to get the regex `\b`.

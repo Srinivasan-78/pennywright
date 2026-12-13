@@ -116,7 +116,32 @@ RULES: list[tuple[str, str]] = [
 # skipped rule is a visible no-op while a hung hook is an unusable agent. Only
 # user-supplied patterns are checked; the built-ins above are all anchored and
 # linear.
-NESTED_QUANTIFIER = re.compile(r"\([^()]*[+*}][^()]*\)\s*[+*{]|\([^()]*\|[^()]*\)\s*[+*{]")
+# Matched by walking the parentheses, not by a regex: a regex that forbids `(`
+# inside the group misses `^((a)+)+$`, which backtracks just as badly.
+def has_nested_quantifier(pattern: str) -> bool:
+    """True if any quantified group itself contains a quantifier or alternation."""
+    stack = []
+    i = 0
+    while i < len(pattern):
+        c = pattern[i]
+        if c == "\\":
+            i += 2
+            continue
+        if c == "[":                      # character class: no grouping inside
+            i += 1
+            while i < len(pattern) and pattern[i] != "]":
+                i += 2 if pattern[i] == "\\" else 1
+        elif c == "(":
+            stack.append(i)
+        elif c == ")" and stack:
+            start = stack.pop()
+            after = pattern[i + 1: i + 2]
+            if after in "+*{":
+                inner = pattern[start + 1: i]
+                if re.search(r"(?<!\\)[+*|]|(?<!\\)\{\d", inner):
+                    return True
+        i += 1
+    return False
 
 
 def load_user_rules() -> list[tuple[str, str]]:
@@ -131,7 +156,7 @@ def load_user_rules() -> list[tuple[str, str]]:
         if not (isinstance(entry, (list, tuple)) and len(entry) == 2):
             continue
         pattern, template = str(entry[0]), str(entry[1])
-        if NESTED_QUANTIFIER.search(pattern):
+        if has_nested_quantifier(pattern):
             print(
                 f"[tokenmiser] skipped rule with a nested quantifier: {pattern!r}",
                 file=sys.stderr,
@@ -139,8 +164,13 @@ def load_user_rules() -> list[tuple[str, str]]:
             continue
         try:
             re.compile(pattern)
-        except re.error as err:
-            print(f"[tokenmiser] skipped invalid rule {pattern!r}: {err}", file=sys.stderr)
+        except Exception as err:  # noqa: BLE001 - see below
+            # Deliberately broad. `re.compile` does not raise only `re.error`:
+            # `a{4294967296}` raises OverflowError, and this runs on every Bash
+            # call, so any uncaught exception here breaks every tool call in the
+            # session. One bad rule must cost that rule, never the hook.
+            print(f"[tokenmiser] skipped invalid rule {pattern!r}: "
+                  f"{type(err).__name__}: {err}", file=sys.stderr)
             continue
         out.append((pattern, template))
     return out

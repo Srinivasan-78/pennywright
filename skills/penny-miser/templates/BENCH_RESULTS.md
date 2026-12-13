@@ -2,7 +2,8 @@
 
 One row per A/B run. One variable per row, or the row means nothing.
 
-Fill `per-turn delta` from `miser-bench compare <A> <B>`, and answer
+Fill `per-turn delta` from
+`node "$AGENT_KIT/scripts/miser-bench.mjs" compare <A> <B>`, and answer
 `task still passed` honestly — a change that saves 30% of the tokens and gets
 the answer wrong is a loss, and this column is the only place that shows up.
 
