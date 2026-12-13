@@ -42,7 +42,8 @@ enough to plan accurately.
   `shared`, stopping one level out leaves `app` untested. Identify the planned
   packages from the plan, then compute their transitive dependents (for example
   with `nx show projects --affected --files=<planned-file-paths>`,
-  `turbo run test --filter=...<pkg>`, `cargo tree -i`, or `pnpm why`; avoid
+  `turbo run test --filter=...<pkg>`, `cargo tree -i`, or
+  `pnpm --filter '...<package>' list --depth -1`; avoid
   `--filter=...[HEAD]` in PLAN, since no diff exists yet). If you cannot
   determine them, omit `Packages:` and run the whole suite.
 
@@ -180,9 +181,10 @@ scenario. State the count of unresolved `BLOCKING` findings.
   include both source and destination paths) **and `git status --porcelain`** — a file
   IMPLEMENT created but never staged does not appear in the diff, and a
   brand-new package is exactly where nothing else would catch it. Add their
-  transitive dependents and every package that consumes each changed root or
-  shared configuration file (if you cannot determine those packages, run the
-  whole suite), and union that with `Packages:`. If the union is larger, say so in `## Verify` and use the union.
+  transitive dependents, and add packages that consume each changed root or
+  shared configuration file, then add their transitive dependents (if consumers
+  cannot be determined, run the whole suite), and union that with `Packages:`.
+  If the union is larger, say so in `## Verify` and use the union.
   Without this the loop can report PASS having never run the tests for a
   package it changed.
 - Run the **full** test suite, not just the phase tests. "Full" means every

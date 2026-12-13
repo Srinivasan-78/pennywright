@@ -38,9 +38,11 @@ you stop there.
    **The rollback window closes at the new-only-write deploy, not at the drop.**
    From the moment a write touches only the new column, rolling back to a
    version that reads the old one serves stale data — the column still exists,
-   so nothing errors and nothing tells you. Treat steps 1 and 2 as freely
-   reversible and everything after as fix-forward, and say which side of that
-   line you are on before you deploy.
+   so nothing errors and nothing tells you. Before reverting dual writers,
+   switch reads back to the old shape and drain new readers. If old-only writes
+   resume, repeat the backfill and comparison before switching reads again.
+   Treat everything after the new-only-write deploy as fix-forward, and say
+   which side of that line you are on before you deploy.
 
 The contract step is where you find out whether you did the first two properly.
 If dropping the old shape is scary, something still reads it — go and find out

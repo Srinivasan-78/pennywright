@@ -68,12 +68,15 @@ resume:
 3. Check `Gate`. When the orchestrator applies the gate, it commits `Status`,
    any `Iteration` or `PlanReentries` update, and
    `Gate: applied <PHASE> iter<N> -> <NEXT_STATUS>` together in one header
-   update. If `Gate` starts with `pending` on resume, re-read the previous
-   phase's section, apply its gate and any pending `Iteration`/`PlanReentries`
-   update once (enforcing the 3rd `PlanReentries` stop without reading `## Loop log`),
-   and commit the `Gate: applied ...` transition before spawning the next phase. If
-   `Gate` already records `applied` for that phase attempt, do not change
-   `Iteration` or `PlanReentries` again.
+   update. If `Gate` starts with `pending` on resume — unless `Status: BLOCKED`
+   just received the user's answer, in which case the blocked phase must run
+   again with that answer before any gate from the blocked attempt is applied
+   — re-read the previous phase's section, apply its gate and any pending
+   `Iteration`/`PlanReentries` update once (enforcing the 3rd `PlanReentries`
+   stop without reading `## Loop log`), and commit the `Gate: applied ...`
+   transition before spawning the next phase. If `Gate` already records
+   `applied` for that phase attempt, do not change `Iteration` or
+   `PlanReentries` again.
 4. `Baseline` is never re-recorded on resume. REVIEW and VERIFY diff against
    it, so replacing it with the current HEAD hides every change the run has
    already made.

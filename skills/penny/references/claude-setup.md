@@ -117,10 +117,13 @@ the hook path you installed (`~/.claude/hooks/filter-tool-output.py` for global,
 `.claude/hooks/filter-tool-output.py` for repo-only scope):
 
 ```bash
-PY=$(command -v python3 || command -v python || echo "py -3")
+if command -v python3 >/dev/null 2>&1; then PY=(python3)
+elif command -v python >/dev/null 2>&1; then PY=(python)
+else PY=(py -3)
+fi
 HOOK=~/.claude/hooks/filter-tool-output.py   # or .claude/hooks/filter-tool-output.py for repo-only
-$PY "$HOOK" --selftest
-echo '{"tool_input":{"command":"npm test"}}' | $PY "$HOOK"
+"${PY[@]}" "$HOOK" --selftest
+echo '{"tool_input":{"command":"npm test"}}' | "${PY[@]}" "$HOOK"
 ```
 
 Inspect the JSON printed by the sample command: it must contain

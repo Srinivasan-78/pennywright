@@ -65,8 +65,9 @@ Every script path below is written `"$AGENT_KIT/scripts/…"`. If it is unset,
 resolve it once and export it for the session — the first of these that exists:
 
 1. `$MISER`, the older name for the same directory
-2. `~/.claude/pennywright`
-3. two levels above this skill's own directory
+2. `.agents/pennywright` (repo-scoped Codex install) or `~/.agents/pennywright`
+3. `~/.claude/pennywright`
+4. two levels above this skill's own directory
 
 Quote it. The plugin installs under a versioned path that contains no spaces
 today, but a manual copy under a home directory often does, and an unquoted

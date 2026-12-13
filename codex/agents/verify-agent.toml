@@ -26,10 +26,10 @@ Run these, and capture the result of each:
   include both source and destination paths) and `git status --porcelain` for files
   IMPLEMENT created but never staged. A new file in an unlisted package is
   invisible to the diff, and a brand-new package is exactly where nothing else
-  would catch it. Add transitive package dependents and every package that loads
-  changed root or shared configuration. If that affected set cannot be
-  determined, run the whole workspace. Apply this rule to changes introduced
-  after PLAN too. PLAN wrote it before the code existed, and a
+  would catch it. Add transitive package dependents. Add packages that consume
+  each changed root or shared configuration file, then add their transitive
+  dependents. If consumers cannot be determined, run the whole suite. Apply
+  this rule to changes introduced after PLAN too. PLAN wrote it before the code existed, and a
   blocking review returns to IMPLEMENT rather than PLAN, so a review fix can
   touch a package the list never named. Use the union, and say if it grew.
 - Lint, typecheck, and the production build, scoped the same way.

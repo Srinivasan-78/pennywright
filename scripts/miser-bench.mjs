@@ -283,10 +283,12 @@ function scanCodex(file) {
       output: Math.max(0, u.output_tokens || 0),
       thinking: Math.max(0, u.reasoning_output_tokens || 0),
     };
-    // Codex fork rollouts copy persisted parent history and TokenCount
-    // counters. Treat pre-fork snapshots (or the initial baseline snapshot when
-    // timestamps are absent) as inherited so only usage added in the fork counts.
-    if (isFork && ((forkTs !== null && Number.isFinite(ts) && ts < forkTs) || (prev === null && (forkTs === null || !Number.isFinite(ts))))) {
+    // Codex legacy forks copy persisted parent history and TokenCount counters
+    // at fork time (within milliseconds of session_meta.timestamp). Establish
+    // prev from those pre-fork/copied snapshots without counting them as new
+    // usage, while leaving paginated forks (which do not copy parent records)
+    // untouched.
+    if (isFork && forkTs !== null && Number.isFinite(ts) && ts - forkTs < 500) {
       prev = cur;
       continue;
     }

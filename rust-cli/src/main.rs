@@ -108,14 +108,22 @@ fn is_pruned(entry: &DirEntry) -> bool {
 /// Component paths a plugin's manifest declares for `sub`, as a string or a
 /// list of strings relative to the plugin root. Entries escaping the root are
 /// ignored: the manifest is data from an installed third party.
-fn declared_paths(root: &Path, sub: &str) -> Vec<PathBuf> {
+fn read_plugin_manifest(root: &Path) -> Option<serde_json::Value> {
+    let root_real = fs::canonicalize(root).ok()?;
     let manifest = root.join(".claude-plugin").join("plugin.json");
-    let Ok(raw) = fs::read_to_string(&manifest) else {
-        return Vec::new();
-    };
-    let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) else {
-        return Vec::new();
-    };
+    let meta = fs::symlink_metadata(&manifest).ok()?;
+    if !meta.file_type().is_file() {
+        return None;
+    }
+    let manifest_real = fs::canonicalize(&manifest).ok()?;
+    if !manifest_real.starts_with(&root_real) {
+        return None;
+    }
+    let raw = fs::read_to_string(&manifest_real).ok()?;
+    serde_json::from_str(&raw).ok()
+}
+
+fn declared_paths_from(root: &Path, val: &serde_json::Value, sub: &str) -> Vec<PathBuf> {
     let entries: Vec<&str> = match val.get(sub) {
         Some(serde_json::Value::String(s)) => vec![s.as_str()],
         Some(serde_json::Value::Array(a)) => a.iter().filter_map(|v| v.as_str()).collect(),
@@ -190,19 +198,21 @@ fn plugin_roots(claude_home: &Path) -> Vec<PathBuf> {
 fn plugin_dirs(claude_home: &Path, sub: &str) -> Vec<PathBuf> {
     let mut out = Vec::new();
     for root in plugin_roots(claude_home) {
-        if let Ok(root_real) = fs::canonicalize(&root) {
-            if let Ok(dir_real) = fs::canonicalize(root.join(sub)) {
-                if dir_real.is_dir() && dir_real.starts_with(&root_real) {
-                    out.push(dir_real);
+        let manifest = read_plugin_manifest(&root);
+        let has_key = manifest.as_ref().is_some_and(|v| v.get(sub).is_some());
+        if !has_key {
+            if let Ok(root_real) = fs::canonicalize(&root) {
+                if let Ok(dir_real) = fs::canonicalize(root.join(sub)) {
+                    if dir_real.is_dir() && dir_real.starts_with(&root_real) {
+                        out.push(dir_real);
+                    }
                 }
             }
+        } else if let Some(val) = manifest.as_ref() {
+            // Manifest keys replace the default directory scan per Claude Code's
+            // plugin manifest specification.
+            out.extend(declared_paths_from(&root, val, sub));
         }
-        // Plus anything the manifest declares. A plugin may place its
-        // components outside the default directory --
-        // `"agents": ["./custom/reviewer.md"]` -- and counting only the
-        // default reports zero for it, the same undercount this function
-        // exists to fix.
-        out.extend(declared_paths(&root, sub));
     }
     out.sort();
     out.dedup();
@@ -212,11 +222,7 @@ fn plugin_dirs(claude_home: &Path, sub: &str) -> Vec<PathBuf> {
 fn inline_commands(claude_home: &Path) -> usize {
     let mut count = 0usize;
     for root in plugin_roots(claude_home) {
-        let manifest = root.join(".claude-plugin").join("plugin.json");
-        let Ok(raw) = fs::read_to_string(&manifest) else {
-            continue;
-        };
-        let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) else {
+        let Some(val) = read_plugin_manifest(&root) else {
             continue;
         };
         if let Some(map) = val.get("commands").and_then(|v| v.as_object()) {

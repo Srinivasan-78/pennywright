@@ -158,8 +158,7 @@ fi
 plugin_dirs() {
   local sub="$1" r
   for r in ${PLUGIN_ROOTS[@]+"${PLUGIN_ROOTS[@]}"}; do
-    [ -d "$r/$sub" ] && printf '%s\0' "$r/$sub"
-    [ -n "$PY_BIN" ] && [ -f "$r/.claude-plugin/plugin.json" ] &&
+    if [ -n "$PY_BIN" ] && [ -f "$r/.claude-plugin/plugin.json" ]; then
       "$PY_BIN" - "$r" "$sub" <<'PY' 2>/dev/null
 import json, os, sys
 # Resolve symlinks on both sides before comparing: normpath/abspath alone leaves
@@ -167,10 +166,25 @@ import json, os, sys
 # outside the plugin, and on Windows normpath returns backslashes.
 root = os.path.realpath(sys.argv[1])
 key = sys.argv[2]
+manifest = os.path.join(root, ".claude-plugin", "plugin.json")
+if os.path.islink(manifest) or not os.path.isfile(manifest):
+    sys.exit(0)
+manifest_real = os.path.realpath(manifest)
+if os.path.commonpath([root, manifest_real]) != root:
+    sys.exit(0)
 try:
-    declared = json.load(open(os.path.join(root, ".claude-plugin", "plugin.json"))).get(key)
+    data = json.load(open(manifest_real))
 except Exception:
     sys.exit(0)
+if not isinstance(data, dict):
+    sys.exit(0)
+# Manifest keys replace the default directory scan; scan <root>/<sub> only when absent.
+if key not in data or data.get(key) is None:
+    default_dir = os.path.realpath(os.path.join(root, key))
+    if "\n" not in default_dir and "\r" not in default_dir and os.path.commonpath([root, default_dir]) == root and os.path.isdir(default_dir):
+        sys.stdout.buffer.write(default_dir.replace(os.sep, "/").encode("utf-8") + b"\0")
+    sys.exit(0)
+declared = data.get(key)
 # A string, a list of strings, or a dict of command objects (with optional `source`).
 if isinstance(declared, dict):
     entries = [v.get("source") for v in declared.values() if isinstance(v, dict) and isinstance(v.get("source"), str)]
@@ -187,6 +201,9 @@ for entry in entries:
         # and realpath produces one on Windows. NUL-delimited so paths stay atomic.
         sys.stdout.buffer.write(path.replace(os.sep, "/").encode("utf-8") + b"\0")
 PY
+    elif [ -d "$r/$sub" ] && [ ! -L "$r/$sub" ]; then
+      printf '%s\0' "$r/$sub"
+    fi
   done
   return 0
 }
@@ -197,8 +214,12 @@ plugin_inline_commands() {
     [ -f "$r/.claude-plugin/plugin.json" ] || continue
     n=$("$PY_BIN" - "$r" <<'PY' 2>/dev/null || echo 0
 import json, os, sys
+root = os.path.realpath(sys.argv[1])
+manifest = os.path.join(root, ".claude-plugin", "plugin.json")
+if os.path.islink(manifest) or not os.path.isfile(manifest) or os.path.commonpath([root, os.path.realpath(manifest)]) != root:
+    print(0); sys.exit(0)
 try:
-    declared = json.load(open(os.path.join(sys.argv[1], ".claude-plugin", "plugin.json"))).get("commands")
+    declared = json.load(open(manifest)).get("commands")
 except Exception:
     print(0); sys.exit(0)
 print(sum(1 for v in declared.values() if isinstance(v, dict) and not isinstance(v.get("source"), str)) if isinstance(declared, dict) else 0)

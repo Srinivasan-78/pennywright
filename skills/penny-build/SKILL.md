@@ -50,9 +50,11 @@ evaluating terminal status branches (`DONE`, `BLOCKED`). Then branch on
 
 - **`Status: BLOCKED` and the user has answered what blocked it** → the run is
   not over, it is waiting. Append their answer to `## Request`, set `Status` to
-  the phase that blocked (it is named in the last `## Loop log` line), and
-  resume with the steps below. Starting fresh here would discard a completed
-  PLAN over one missing decision.
+  the phase that blocked (it is named in the last `## Loop log` line), set
+  `Active` to that phase and clear any `Gate: pending` from the blocked
+  attempt (for example `Gate: applied`), so the blocked phase runs again with
+  the user's answer before any gate from that attempt is applied. Starting
+  fresh here would discard a completed PLAN over one missing decision.
 - **`Status: DONE` or `BLOCKED`, and the user has given a genuinely new
   request** → that run is over and has no phase left to spawn. Archive the file
   and start a **fresh run** from "For a fresh run" below, with a new `Baseline`.
