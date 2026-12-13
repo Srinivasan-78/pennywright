@@ -28,7 +28,7 @@ These make the kit look installed while doing nothing. Check them first.
 | A4 | `$AGENT_KIT` / `$MISER` | the resolved root **does not exist**, or exists but has no `scripts/` directory. Being set is not enough: `/plugin update` replaces the versioned cache path, so a still-set variable can point at a directory that is gone | Every script path in every skill breaks, and section D then measures nothing while appearing to run. |
 | A5 | Half-pinned agents | a **Sonnet** agent file with `model:` and no `effort:` (Claude), or any Codex file where exactly one of `model` and `model_reasoning_effort` is set | The unset half resolves from a lower-priority source — usually the parent's expensive value (or inherits the parent model). |
 | A6 | Duplicate skills | the same skill `name` in both `~/.claude/skills` and `.claude/skills`, or in both `~/.agents/skills` and `.agents/skills` (check Claude and Codex paths separately) | Both are advertised every session within that runtime; you pay twice for one skill. |
-| A7 | Two installs at once | a plugin install (found by its `.claude-plugin/` marker, not a path pattern) **and** a manual copy at `~/.claude/skills/penny` | Every skill, agent and command is advertised twice — about 2,270 wasted tokens a session — and the two can be different versions, so you cannot tell which instructions an agent followed. |
+| A7 | Two installs at once | a plugin install (found by its `.claude-plugin/` marker, not a path pattern) **and** a manual copy at `~/.claude/skills/penny` or `.claude/skills/penny` | Every skill, agent and command is advertised twice — about 2,270 wasted tokens a session — and the two can be different versions, so you cannot tell which instructions an agent followed. |
 | A8 | Version drift | a manual copy whose `~/.claude/.pennywright-version` does not match this package's `.claude-plugin/plugin.json` `version`. A **missing** marker is a warn, not a fail — copies predating the marker have none | The install is advertising instructions from an older release while the docs you are reading describe this one. |
 
 ```bash
@@ -55,7 +55,7 @@ find ~/.claude/plugins -maxdepth 6 -type d -name '.claude-plugin' \
     d=$(dirname "$m")
     [ -d "$d/skills/penny" ] && echo "plugin install: $d"
   done
-ls -d ~/.claude/skills/penny 2>/dev/null                     # manual copy
+ls -d ~/.claude/skills/penny .claude/skills/penny 2>/dev/null  # manual copy
 cat ~/.claude/.pennywright-version 2>/dev/null               # what the copy is
 # Read version from the detected package manifest when available; a copy
 # containing only scripts, hooks and references has no .claude-plugin/plugin.json.
@@ -183,8 +183,9 @@ bash "$AGENT_KIT/scripts/context-report.sh"                          # Claude on
 | thinking share of output | < ~35% on routine work | Effort too high for what you mostly do. `/penny-miser model`. |
 | always-on tokens | < ~3k (excluding MCP schemas) | The kit itself is ~2.3k of that (estimated: 539 for 5 skill descriptions, 1,566 for 14 agents, 165 for 11 commands), so a target under that is unreachable while it is installed. `context-report.sh` excludes MCP schemas from this total, so check their cost separately with `/context`. Above ~3k the excess is yours: CLAUDE.md, skills you never fire. `/penny-miser audit`. |
 
-No session logs yet → report `skip` for section D and say there is nothing to
-measure, rather than reporting zeros as if they were healthy.
+No session logs yet → skip session-log metrics and say there is nothing to
+measure there, while still running the applicable context report
+(`context-report.sh`). Do not report zeros as if they were healthy.
 
 Totals across sessions are not a scorecard. A big task legitimately costs more.
 Compare per-turn figures, or the same task run twice.

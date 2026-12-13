@@ -63,14 +63,14 @@ function parseSince(s) {
   return Date.now() - Number(m[1]) * mult;
 }
 
-function listSessions(projectFilter) {
+function listSessions(projectFilter, onError) {
   if (!fs.existsSync(ROOT)) fail(`no session logs at ${ROOT}. Is Claude Code installed?`);
   const out = [];
-  for (const proj of safeReaddir(ROOT)) {
+  for (const proj of safeReaddir(ROOT, onError)) {
     if (projectFilter && !proj.includes(projectFilter)) continue;
     const dir = path.join(ROOT, proj);
     if (!isDir(dir)) continue;
-    for (const f of safeReaddir(dir)) {
+    for (const f of safeReaddir(dir, onError)) {
       if (!f.endsWith('.jsonl')) continue;
       const file = path.join(dir, f);
       out.push({ project: proj, id: f.replace(/\.jsonl$/, ''), file, mtime: mtimeOf(file) });
@@ -366,7 +366,9 @@ function fmtRow(label, a) {
   const c = cost(a);
   return `${label.slice(0, 38).padEnd(38)} ${k(total(a)).padStart(8)} ${k(effIn(a)).padStart(8)} ${k(a.cacheRead).padStart(8)} ${k(a.cacheWrite).padStart(8)} ${k(a.output).padStart(7)} ${k(a.thinking).padStart(7)} ${String(a.turns).padStart(5)} ${k(perTurn(a)).padStart(7)}${c === null ? '' : ('  $' + c.toFixed(2)).padStart(9)}`;
 }
-const label = (s) => `${s.project.replace(/^-/, '').slice(-24)}/${s.id.slice(0, 8)}`;
+const label = (s) => s.project === 'codex'
+  ? `codex/${s.id.length <= 24 ? s.id : `${s.id.slice(0, 8)}..${s.id.slice(-14)}`}`
+  : `${s.project.replace(/^-/, '').slice(-24)}/${s.id.slice(0, 8)}`;
 
 const ACC_KEYS = ['turns', 'input', 'cacheRead', 'cacheWrite', 'output', 'thinking', 'toolCalls', 'userMsgs', 'sidechainTurns', 'sidechainTotal', 'toolResultTokens', 'dupSkipped'];
 const PER_MODEL_KEYS = ['input', 'cacheRead', 'cacheWrite', 'output'];
@@ -402,7 +404,10 @@ function printByAgent(a) {
   rows.sort((x, y) => total(y[1]) - total(x[1]));
   console.log(`\n${'agent'.padEnd(28)} ${'total'.padStart(8)} ${'in(eff)'.padStart(8)} ${'out'.padStart(7)} ${'turns'.padStart(5)} ${'/turn'.padStart(7)}`);
   for (const [name, g] of rows) {
-    const c = cost(g);
+    const allPriced = Object.entries(g.perModel || {}).every(
+      ([m, u]) => (u.input + u.cacheRead + u.cacheWrite + u.output) === 0 || rateFor(m)
+    );
+    const c = allPriced ? cost(g) : null;
     console.log(`${name.slice(0, 28).padEnd(28)} ${k(total(g)).padStart(8)} ${k(effIn(g)).padStart(8)} ${k(g.output).padStart(7)} ${String(g.turns).padStart(5)} ${k(perTurn(g)).padStart(7)}${c === null ? '' : ('  $' + c.toFixed(2)).padStart(9)}`);
   }
   const unnamed = rows.filter(([n]) => n.startsWith('unnamed:'));
@@ -505,7 +510,7 @@ function report() {
   // would silently report every project's usage as if it were one.
   if (codex && proj) fail('--project is not supported with --codex: Codex logs are not grouped by project');
   let discoveryErrors = 0;
-  const scanned = (codex ? listCodexSessions(() => { discoveryErrors++; }) : listSessions(proj))
+  const scanned = (codex ? listCodexSessions(() => { discoveryErrors++; }) : listSessions(proj, () => { discoveryErrors++; }))
     .filter((s) => !since || s.mtime >= since)          // cheap pre-filter on mtime
     .map((s) => ({ ...s, acc: codex ? scanCodex(s.file) : scan(s.file, { mainOnly }) }));
   const hasReadErrors = discoveryErrors > 0 || scanned.some((r) => r.acc.readErrors > 0);
@@ -614,7 +619,9 @@ function baseline() {
   if (sub === 'save') {
     const lbl = args[2];
     if (!lbl) fail('usage: baseline save <label>');
-    const rows = listSessions(null).map((s) => ({ project: s.project, id: s.id, ...scan(s.file) })).filter((r) => r.turns > 0 || r.readErrors > 0);
+    let discoveryErrors = 0;
+    const rows = listSessions(null, () => { discoveryErrors++; }).map((s) => ({ project: s.project, id: s.id, ...scan(s.file) })).filter((r) => r.turns > 0 || r.readErrors > 0);
+    if (discoveryErrors > 0) fail('failed to list one or more project session directories; aborting baseline save.');
     fs.writeFileSync(file(lbl), JSON.stringify({ at: Date.now(), label: lbl, rows }, null, 2));
     const agg = sumAcc(rows);
     console.log(`saved ${rows.length} sessions to ${file(lbl)}`);
@@ -644,6 +651,7 @@ function baseline() {
     const aRow = new Map(aRows.map((r) => [key(r), r]));
     const deltas = bRows.map((r) => subAcc(r, aRow.get(key(r))));
     const shrank = deltas.filter((r) => r.shrank).length;
+    const zeroTurnChanged = deltas.filter((r) => r.turns === 0 && (r.input + r.cacheRead + r.cacheWrite + r.output + r.thinking) > 0).length;
     const added = deltas.filter((r) => r.turns > 0);
     const hasPartialPrice = added.some((r) => (r.input + r.cacheRead + r.cacheWrite + r.output) > 0 && Object.keys(r.perModel).length === 0);
     const a = sumAcc(aRows), b = sumAcc(added);
@@ -657,6 +665,10 @@ function baseline() {
       console.log('truncated or replaced log. Those deltas are clamped at zero per column, so the');
       console.log('$ figure is no longer derived from the same arithmetic as the tokens beside it.');
       console.log('Treat this diff as a floor, not a measurement.');
+    }
+    if (zeroTurnChanged) {
+      console.log(`\n${zeroTurnChanged} session(s) changed token counts in "${lb}" with zero added turns — an`);
+      console.log('incomparable or replaced log. Excluded from added-turn totals.');
     }
     if (!b.turns) {
       console.log(`\nno turns were added between "${la}" and "${lb}" -- nothing to compare.`);

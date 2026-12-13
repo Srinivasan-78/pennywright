@@ -64,6 +64,9 @@ changed, say that too.
 Break the code on purpose: flip a comparison, return early, drop a line. If nothing
 goes red, a test is missing. Two or three such breaks on the riskiest function say
 more than a coverage percentage, which counts lines run rather than lines checked.
+For read-only reviews and audits, inspect tests without changing source; if
+mutation testing is authorized, use a disposable copy and preserve the working
+tree.
 
 ## Edges worth a minute
 

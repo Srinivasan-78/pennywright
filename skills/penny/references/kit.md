@@ -50,12 +50,15 @@ A setup that cannot show a before and after cannot be defended.
 `$AGENT_KIT` is this package's root. Validate that `"$AGENT_KIT/scripts/context-report.sh"`
 exists even when `AGENT_KIT` is already set (a plugin update can leave it
 pointing at a removed cache path). If it is unset or invalid, resolve the first
-candidate that contains `scripts/context-report.sh` and export it for the
-session — or ask the user for the kit path if none resolves:
+candidate that contains `scripts/context-report.sh` (for repo-only Codex, resolve
+`AGENT_KIT` inline in every shell call; otherwise export it for the session) —
+or ask the user for the kit path if none resolves:
 
 1. `$MISER`, the older name for the same thing
-2. `~/.claude/pennywright`
-3. two levels above this skill's own directory
+2. `.agents/pennywright`
+3. `~/.agents/pennywright`
+4. `~/.claude/pennywright`
+5. two levels above this skill's own directory
 
 ```bash
 bash "$AGENT_KIT/scripts/context-report.sh"

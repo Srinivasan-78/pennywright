@@ -7,39 +7,10 @@ A hook runs outside the model. Anything it filters is never paid for. Reported: 
 Two steps, and the second is the one people forget — a hook on disk that
 `settings.json` does not reference does nothing, and nothing warns you.
 
-```bash
-HOOK_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks"
-mkdir -p "$HOOK_DIR"
-if [ -e "$HOOK_DIR/filter-tool-output.py" ]; then
-  echo "Hook already exists at $HOOK_DIR/filter-tool-output.py — ask before replacing it." >&2
-else
-  cp "$AGENT_KIT/hooks/filter-tool-output.py" "$HOOK_DIR/"
-  chmod +x "$HOOK_DIR/filter-tool-output.py"
-fi
-```
-
-Read the existing `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json` and append this hook to `hooks.PreToolUse` (using the resolved `$HOOK_DIR` path); preserve all other settings and hooks rather than replacing the file:
-
-```json
-{
-  "hooks": {
-    "PreToolUse": [
-      { "matcher": "Bash", "hooks": [ { "type": "command", "command": "python3 \"$HOOK_DIR/filter-tool-output.py\"" } ] }
-    ]
-  }
-}
-```
-
-Verify: `/hooks` lists it under PreToolUse; `claude --debug` shows `modified tool input keys: [command]` on a rewritten command. Detect the Python interpreter first (`python3` on Linux/macOS; `python` or `py -3` on Windows), then test offline using the same `"$HOOK_DIR"`:
-
-```bash
-if command -v python3 >/dev/null 2>&1; then PY=(python3)
-elif command -v python >/dev/null 2>&1; then PY=(python)
-else PY=(py -3)
-fi
-"${PY[@]}" "$HOOK_DIR/filter-tool-output.py" --selftest                      # 18 cases + 2 structural guards per rule
-echo '{"tool_input":{"command":"npm test"}}' | "${PY[@]}" "$HOOK_DIR/filter-tool-output.py"
-```
+Follow Step 2 of `skills/penny/references/claude-setup.md` so the user's
+selected scope (machine-wide `~/.claude/` or repo-only `.claude/`) is preserved
+and existing settings are merged rather than overwritten. Repo-only requests
+must not modify `~/.claude/hooks/` or `~/.claude/settings.json`.
 
 ## What it rewrites
 

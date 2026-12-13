@@ -270,7 +270,7 @@ count_frontmatter() { # pattern dir... -> "count<TAB>tokens"
     [ -f "$f" ] && [ ! -L "$f" ] && [ -r "$f" ] || continue
     real=$(fileid "$f")
     case "$seen" in *$'\n'"$real"$'\n'*) continue ;; esac
-    fm_chars=$(set -o pipefail; awk '/^---[[:space:]]*$/{n++; next} n==1' "$f" 2>/dev/null | wc -c) || continue
+    fm_chars=$(set -o pipefail; awk '{sub(/\r$/, "")} /^---[[:space:]]*$/{n++; next} n==1' "$f" 2>/dev/null | wc -c) || continue
     seen+="$real"$'\n'
     count=$(( count + 1 ))
     chars=$(( chars + ${fm_chars:-0} ))

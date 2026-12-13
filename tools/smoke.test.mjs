@@ -425,10 +425,11 @@ function buildContextFixture(root) {
   const custom = path.join(ch, 'plugins', 'cache', 'mkt', 'custom', '2.0.0');
   write(path.join(custom, '.claude-plugin', 'plugin.json'), JSON.stringify({
     name: 'custom',
-    agents: ['./elsewhere/reviewer.md'],
+    agents: ['./elsewhere/reviewer.md', './elsewhere/crlf-agent.md'],
     commands: ['./elsewhere/cmds'],
   }));
   write(path.join(custom, 'elsewhere', 'reviewer.md'), agent('reviewer'));
+  write(path.join(custom, 'elsewhere', 'crlf-agent.md'), agent('crlf-agent').replace(/\n/g, '\r\n'));
   write(path.join(custom, 'elsewhere', 'cmds', 'do.md'), '---\ndescription: fixture command\n---\n\nbody\n');
 
   // A plugin with an inline command (no file on disk) must still count.
@@ -450,7 +451,7 @@ function buildContextFixture(root) {
   return {
     env: { HOME: fwd(home), USERPROFILE: fwd(home), CLAUDE_CONFIG_DIR: fwd(ch) },
     cwd: workdir,
-    expect: { skills: 4, agents: 4, commands: 5, mcpServers: 2 },
+    expect: { skills: 4, agents: 5, commands: 5, mcpServers: 2 },
   };
 }
 

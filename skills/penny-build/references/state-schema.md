@@ -61,17 +61,18 @@ resume:
    orchestrator's context; reading it to find your place defeats the design.
 2. Check `Active` (only after confirming the user wants to resume the existing
    request rather than replace it, and after normalizing any legacy header:
-   add `Active: none` and `Gate: applied`, and if `PlanReentries` is missing,
-   read `## Loop log` once to reconstruct the number of completed loop-backs to
-   `PLAN` and persist that count with the normalized header before applying
+   initialize only absent fields, preserving any existing `Active` and `Gate`
+   values and defaulting `Active: none` and `Gate: applied` only when absent; if
+   `PlanReentries` is missing, read `## Loop log` once to reconstruct the number
+   of completed loop-backs to `PLAN` and persist only that count before applying
    header-only resume rules — if the count cannot be recovered, stop and ask
    the user; revalidate `REMEMBER`/`IMPROVE`/`DONE` via `VERIFY`). Acquire ownership
    exclusively before spawning: confirm no live worker holds it, set
    `Active: <PHASE> (<attempt-id>)`, and pass `<attempt-id>` to the worker. A
    phase verifies `Active` still matches its `<attempt-id>` before committing
-   `Status`, `Active: none`, and `Gate: pending <PHASE> iter<N>` together in one
-   header update alongside its `## Loop log` line (including spike runs); reject
-   completions from a superseded attempt. If `Active` names a phase (not
+   `Status`, `Active: none`, and `Gate: pending <PHASE> iter<N> (<attempt-id>)`
+   together in one header update alongside its `## Loop log` line (including
+   spike runs); reject completions from a superseded attempt. If `Active` names a phase (not
    `none`) with no live worker, that phase died part-way and must be **re-run
    from scratch** under a new `<attempt-id>` before applying the next gate —
    even if it already wrote the next `Status` before stopping. A half-written

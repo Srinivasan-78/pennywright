@@ -78,12 +78,14 @@ STATUS = (
 # so those rules are already safe.
 
 def _wrap(pipeline: str) -> str:
-    # Run the pipeline inside `if` so `set -eo pipefail` cannot exit before
-    # PIPESTATUS[0] is captured and `[tokenmiser] exit=...` is printed.
+    # Keep {cmd} outside any conditional context (if / || / &&) so `errexit`
+    # inside shell functions is preserved; use an EXIT trap so `set -eo pipefail`
+    # still prints the status marker when a failing producer aborts early.
     return (
-        f"if {pipeline}; "
-        "then s=${{PIPESTATUS[0]:-${{pipestatus[1]}}}}; "
-        "else s=${{PIPESTATUS[0]:-${{pipestatus[1]}}}}; fi; "
+        "trap 's=$?; echo \"[tokenmiser] exit=$s, output filtered\"' EXIT; "
+        f"{pipeline}; "
+        "s=${{PIPESTATUS[0]:-${{pipestatus[1]}}}}; "
+        "trap - EXIT; "
         'echo "[tokenmiser] exit=$s, output filtered"; exit $s'
     )
 
@@ -91,19 +93,19 @@ def _wrap(pipeline: str) -> str:
 RULES: list[tuple[str, str]] = [
     # test runners: failures plus 5 lines of context
     (r"^(npm (run )?test|npx jest|jest|yarn test|pnpm test|pytest|py\.test|go test|cargo test|mvn test|gradle test|rspec|vitest)\b",
-     _wrap("{cmd} 2>&1 | grep -E -A5 '(FAIL|FAILED|ERROR|error:|panic:|AssertionError|Traceback|✗|✘| failed)' | awk 'NR<=120'")),
+     _wrap("{cmd} 2>&1 | {{ grep -E -A5 '(FAIL|FAILED|ERROR|error:|panic:|AssertionError|Traceback|✗|✘| failed)' || [ $? -eq 1 ]; }} | awk 'NR<=120'")),
     # builds and type checks: errors only
     (r"^(npm run build|npx tsc|tsc|yarn build|pnpm build|cargo build|cargo check|go build|make|mvn (-q )?package|gradle build)\b",
-     _wrap("{cmd} 2>&1 | grep -E -A3 '(error|Error|ERROR|warning TS|failed|undefined reference)' | awk 'NR<=80'")),
+     _wrap("{cmd} 2>&1 | {{ grep -E -A3 '(error|Error|ERROR|warning TS|failed|undefined reference)' || [ $? -eq 1 ]; }} | awk 'NR<=80'")),
     # installers: only the tail matters
     (r"^(npm (install|ci|i)|pnpm (install|i)|yarn( install)?$|yarn install|pip install|pip3 install|uv (pip )?install|bundle install|go mod download)\b",
      _wrap("{cmd} 2>&1 | tail -15")),
     # linters: findings only
     (r"^(npx eslint|eslint|ruff check|flake8|golangci-lint run|clippy|cargo clippy)\b",
-     _wrap("{cmd} 2>&1 | grep -E -v '^\\s*$' | awk 'NR<=80'")),
+     _wrap("{cmd} 2>&1 | {{ grep -E -v '^\\s*$' || [ $? -eq 1 ]; }} | awk 'NR<=80'")),
     # log sources: error lines only
     (r"^(docker logs|kubectl logs|journalctl|heroku logs)\b",
-     _wrap("{cmd} 2>&1 | grep -E -i '(error|fatal|panic|exception|traceback)' | tail -60")),
+     _wrap("{cmd} 2>&1 | {{ grep -E -i '(error|fatal|panic|exception|traceback)' || [ $? -eq 1 ]; }} | tail -60")),
     (r"^git log\b", _wrap("{cmd} --oneline | awk 'NR<=30'")),
     (r"^git diff\b", _wrap("{cmd} | awk 'NR<=400'")),
     (r"^git show\b", _wrap("{cmd} | awk 'NR<=300'")),
@@ -270,7 +272,7 @@ CASES = [
     ("echo hi", False),
     ("journalctl -u app", True),
     ("cat missing.log", True),
-    ("my-runner a\\", False),
+    ("npm test a\\", False),
 ]
 
 

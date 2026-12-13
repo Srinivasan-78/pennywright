@@ -219,7 +219,9 @@ export AGENT_KIT=~/.agents/pennywright     # in your shell profile
 
 # repo-only
 mkdir -p .agents/pennywright
+root_real=$(pwd -P)
 src=$(cd "$AGENT_KIT" && pwd -P); dst=$(cd .agents/pennywright && pwd -P)
+case "$dst" in "$root_real"/*) ;; *) echo "refusing destination outside repo: $dst" >&2; exit 1 ;; esac
 if [ "$src" != "$dst" ]; then
   stage=$(mktemp -d .agents/.pennywright.XXXXXX) &&
   cp -r "$AGENT_KIT"/{scripts,hooks,reference,skills,codex} "$stage/" &&

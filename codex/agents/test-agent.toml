@@ -36,6 +36,8 @@ If a criterion cannot be tested as written, say so in `## Tests` rather than
 testing something adjacent and calling it done.
 
 Write only `## Tests` — test files and names mapped to criteria, the exact run
-command, and the captured failing output. Set `Status: IMPLEMENT`, append one
-line to `## Loop log`, report `PASS` plus 3 lines or `BLOCKED` plus the reason.
+command, and the captured failing output. Then in one completion update commit
+`Status: IMPLEMENT` on `PASS` or `Status: BLOCKED` with the reason on `BLOCKED`,
+`Active: none`, `Gate: pending TEST iter<N>`, and a `## Loop log` line, and
+report `PASS` plus 3 lines or `BLOCKED` plus the reason.
 """

@@ -254,7 +254,9 @@ Terse. No filler, hedging, or restated diffs. Keep code, commands, and errors ve
 
 ## Step 7 — re-measure
 
-Not optional. A day of real work later:
+A day of real work later (machine-wide scope; under repo-only scope, skip
+`baseline` unless the user explicitly consents to a machine-wide snapshot in
+`~/.claude/tokenmiser/`):
 
 ```bash
 node "$AGENT_KIT/scripts/miser-bench.mjs" baseline save post

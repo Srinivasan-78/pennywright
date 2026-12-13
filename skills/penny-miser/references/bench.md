@@ -47,10 +47,10 @@ Totals across sessions are not a scorecard — a big task legitimately costs mor
 
 1. Pick a task you can repeat honestly: a fixed prompt against a fixed commit (`git stash` or a scratch worktree between runs).
 2. Run A in a fresh session (`/clear` first), config unchanged:
-   - **Claude:** note the session id from `node "$B" session latest`.
+   - **Claude:** record the session ID for run A (if using `node "$B" session latest`, verify that session ran the fixed prompt).
    - **Codex:** select row A from `node "$B" report --codex --json` and compute its tokens per counted request as `(input + cacheRead + cacheWrite + output) / turns`.
 3. Apply exactly one change (the hook, the CLAUDE.md diet, terse mode, a model switch).
-4. Run B in a fresh session with the identical prompt.
+4. Run B in a fresh session with the identical prompt, and record its session ID (verifying it ran the fixed prompt if using `session latest`).
 5. Compare A and B:
    - **Claude:** `node "$B" compare <A> <B>`.
    - **Codex:** select row B from `node "$B" report --codex --json`, compute its tokens per counted request with the same formula, and when A is nonzero compute `100 × (B − A) / A` (`session`, `compare`, and `baseline` are Claude-only — skip them on Codex).

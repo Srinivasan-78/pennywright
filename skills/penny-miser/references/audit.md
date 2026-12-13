@@ -2,6 +2,10 @@
 
 Diagnose before changing anything. Read-only; propose, do not apply.
 
+**On Codex:** run `node "$AGENT_KIT/scripts/miser-bench.mjs" report --codex --since 7d`.
+Skip Claude's context reporter, `session latest`, and the Claude log scan below,
+and report always-on context and any unsupported attribution as unavailable.
+
 ## 1. Always-on load
 
 ```bash

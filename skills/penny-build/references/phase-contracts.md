@@ -180,7 +180,8 @@ scenario. State the count of unresolved `BLOCKING` findings.
   written by PLAN before any code existed, and a blocking review sends the run
   back to IMPLEMENT, not to PLAN — so a review fix that touched a package PLAN
   never listed is invisible to the list. Derive the touched files as follows:
-  if `Baseline` is `empty repo`, enumerate staged and untracked files; otherwise
+  if `Baseline` is `empty repo`, enumerate tracked and untracked files using
+  `git ls-files --cached --others --exclude-standard`; otherwise
   run `git diff --no-renames --name-only <Baseline>` (so committed renames
   include both source and destination paths) **and `git status --porcelain -uall`** — a file
   IMPLEMENT created but never staged (even inside an untracked directory) does not appear in the diff, and a

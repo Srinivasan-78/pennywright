@@ -82,13 +82,15 @@ evaluating terminal status branches (`DONE`, `BLOCKED`). Then branch on
   whether to archive the active run and start fresh. Do not spawn a phase or
   apply a gate until that choice is clear.
 - **Legacy `BUILD_STATE.md` (missing `Active`, `Gate`, or `PlanReentries` in
-  the header)** → preserve the existing `Baseline` (never re-record it). If
-  `PlanReentries` is missing, read `## Loop log` once and reconstruct the number
-  of completed loop-backs to `PLAN`, then persist that count with the
-  normalized header (`Active: none`, `Gate: applied`) before applying
-  header-only resume rules (if the count cannot be recovered, stop and ask the
-  user). Revalidate from a known phase (if `Status` is `REMEMBER`, `IMPROVE`,
-  or `DONE`, re-run `VERIFY` first so no unverified handoff is trusted).
+  the header)** → preserve the existing `Baseline` (never re-record it).
+  Initialize only absent fields: preserve any existing `Active` and `Gate`
+  values (defaulting `Active: none` and `Gate: applied` only when absent), and
+  if `PlanReentries` is missing, read `## Loop log` once, reconstruct the
+  number of completed loop-backs to `PLAN`, and persist only that count (or
+  stop and ask the user if it cannot be recovered) before applying header-only
+  resume rules. Revalidate from a known phase (if `Status` is `REMEMBER`,
+  `IMPROVE`, or `DONE`, re-run `VERIFY` first so no unverified handoff is
+  trusted).
 
 1. **Read only the header**, the first ~10 lines: `Status`, `Active`, `Gate`,
    `Iteration`, `PlanReentries`, `Baseline`. Nothing else. The state file grows every iteration
@@ -179,9 +181,9 @@ Attempt ID: <attempt-id>
 Read BUILD_STATE.md, do your phase, write only your section, and before
 completing verify that `Active` still matches your phase and Attempt ID
 (otherwise do not publish completion). In one completion update commit your
-proposed Status, `Active: none`, `Gate: pending <PHASE> iter<N>`, and your
-`## Loop log` line (including for spike runs), then report back only: PASS or
-BLOCKED + a 3-line summary. Keep all verbose output inside BUILD_STATE.md.
+proposed Status, `Active: none`, `Gate: pending <PHASE> iter<N> (<attempt-id>)`,
+and your `## Loop log` line (including for spike runs), then report back only:
+PASS or BLOCKED + a 3-line summary. Keep all verbose output inside BUILD_STATE.md.
 ```
 
 Pass the **absolute** Contract file path — a subagent's working directory is the

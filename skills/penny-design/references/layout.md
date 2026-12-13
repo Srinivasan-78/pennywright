@@ -42,7 +42,9 @@ screen-reader users in the old order.
 The most common mobile defect. Find the culprit:
 
 ```js
+// Run at the page's initial scroll position:
 [...document.querySelectorAll('*')].filter(e =>
+  e.getBoundingClientRect().left < -1 ||
   e.getBoundingClientRect().right > document.documentElement.clientWidth + 1)
 ```
 

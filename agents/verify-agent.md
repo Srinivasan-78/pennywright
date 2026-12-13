@@ -23,7 +23,8 @@ Key points:
   evidence about this change. Keep the root gates — they are precisely what a
   per-package run misses.
 - Reconcile that list against the real change set before trusting it: if
-  `Baseline` is `empty repo`, enumerate staged and untracked files; otherwise
+  `Baseline` is `empty repo`, enumerate tracked and untracked files using
+  `git ls-files --cached --others --exclude-standard`; otherwise
   run `git diff --no-renames --name-only <Baseline>` (so committed renames
   include both source and destination paths) **and** `git status --porcelain -uall`
   for files IMPLEMENT created but never staged (including files inside untracked

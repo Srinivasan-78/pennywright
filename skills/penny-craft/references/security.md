@@ -96,8 +96,10 @@ Any filesystem path built from input. `../` is the obvious shape; the ones that
 get through are encoded (`..%2f`), absolute (`/etc/passwd` where a relative path
 was expected), or a symlink inside an upload directory.
 
-The check that works is resolving the final path and confirming it is inside the
-intended directory. A string check for `..` on the input is not that.
+The check that works is resolving the final path, confirming it is inside the
+intended directory, and opening that resolved location without following
+symlinks. When path components can change concurrently, a check followed by a
+reopen by name is not enough. A string check for `..` on the input is not that.
 
 ### 6. Unsafe deserialization
 

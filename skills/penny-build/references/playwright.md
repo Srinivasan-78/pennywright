@@ -140,8 +140,9 @@ Then a temporary smoke spec that depends on nothing of yours (you will delete
 both the spec and its config right after):
 
 ```bash
-TMP_SPEC=$(mktemp ./smoke.XXXXXX.spec.ts)
-TMP_CFG=$(mktemp ./playwright.smoke.XXXXXX.mjs)
+TMP_DIR=$(mktemp -d ./playwright-smoke.XXXXXX) || exit 1
+TMP_SPEC="$TMP_DIR/smoke.spec.ts"
+TMP_CFG="$TMP_DIR/playwright.config.mjs"
 cat <<'EOF' > "$TMP_SPEC"
 import { test, expect } from '@playwright/test';
 test('toolchain works', async ({ page }) => {
@@ -153,6 +154,7 @@ printf 'import { defineConfig } from "@playwright/test";\nexport default defineC
 rc=0
 npx playwright test "$(basename "$TMP_SPEC")" --config="$TMP_CFG" || rc=$?
 rm -f "$TMP_SPEC" "$TMP_CFG"
+rmdir "$TMP_DIR"
 (exit "$rc")
 ```
 

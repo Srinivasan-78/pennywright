@@ -332,12 +332,12 @@ flowchart LR
 
 - **Test runners** keep failures plus five lines of context. **Builds** keep errors. **Installers** keep the tail. **Linters** keep findings. **`git log`** gets `--oneline | head -30`. **`git diff`** and **`git show`** are capped. Unbounded **`find`** is capped.
 - Anything already piped, redirected, or joined with `&&` is left completely alone — appending a pipe there would change what actually runs.
-- Filtered commands re-exit with `${PIPESTATUS[0]:-${pipestatus[1]}}` and print a one-line `[tokenmiser] exit=N` marker, **so a hidden failure can never read as a pass.** The fallback covers zsh, which has no `PIPESTATUS` and indexes arrays from 1. Caps use `awk 'NR<=N'` rather than `head -N`, which would SIGPIPE the producer and turn a long passing run into exit 141.
+- Built-in filters capture the producer's exit status (`${PIPESTATUS[0]:-${pipestatus[1]}}`) and print a one-line `[tokenmiser] exit=N` marker, **so a hidden failure can never read as a pass.** The fallback covers zsh, which has no `PIPESTATUS` and indexes arrays from 1. Caps use `awk 'NR<=N'` rather than `head -N`, which would SIGPIPE the producer and turn a long passing run into exit 141. Custom rules are formatted but not wrapped, so they must preserve the producer's exit status themselves.
 
 Add your own rules without touching the script — `~/.claude/tokenmiser-filter.json`:
 
 ```json
-{ "rules": [["^my-test-runner\\b", "{cmd} 2>&1 | tail -40"]] }
+{ "rules": [["^my-test-runner\\b", "{cmd} 2>&1 | tail -40; s=${{PIPESTATUS[0]:-${{pipestatus[1]}}}}; exit $s"]] }
 ```
 
 Turn it off for one shell with `TOKENMISER_FILTER_OFF=1`. Check it yourself any time:
