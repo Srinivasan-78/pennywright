@@ -57,7 +57,11 @@ find ~/.claude/plugins -maxdepth 6 -type d -name '.claude-plugin' \
   done
 ls -d ~/.claude/skills/penny 2>/dev/null                     # manual copy
 cat ~/.claude/.pennywright-version 2>/dev/null               # what the copy is
-node -e "console.log(require('$AGENT_KIT/.claude-plugin/plugin.json').version)"
+# Pass the path as an argument, never interpolate it into the source: a Windows
+# AGENT_KIT is C:\Users\... and those backslashes become invalid escapes inside
+# a JS string literal, so the check dies with a SyntaxError on the platform it
+# is most needed on.
+node -e "console.log(require(require('path').join(process.argv[1],'.claude-plugin','plugin.json')).version)" "$AGENT_KIT"
 ```
 
 A plugin install needs no version marker: the `version` in its own
