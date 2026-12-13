@@ -166,7 +166,10 @@ both are re-sent, and the user-level one is the easier to forget.
 **C1, C6 and C8 have project-scoped equivalents.** A repo-scoped install puts
 them in `.codex/config.toml`, `.codex/agents/` and `.agents/skills/`, so
 checking only the home paths reports a perfectly good install as missing. Check
-the project location first, fall back to the home one, and say which you found.
+project trust in `~/.codex/config.toml` (`[projects."<path>"] trust_level`)
+first, then report the effective configuration (including applicable home
+settings). If project files exist on an untrusted project, report them as
+inactive (ignored by Codex).
 
 C7 is worth measuring, not eyeballing: `wc -c ~/.codex/AGENTS.md AGENTS.md 2>/dev/null`
 (whichever apply) against the configured `project_doc_max_bytes`. Over the limit

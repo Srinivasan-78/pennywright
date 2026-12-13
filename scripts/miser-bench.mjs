@@ -217,12 +217,24 @@ const CODEX_HOME = process.env.CODEX_HOME
 
 function listCodexSessions(onError) {
   const out = [];
+  const seenDirs = new Set();
+  const seenFiles = new Set();
   const walk = (dir, depth = 0) => {
     if (depth > 6) return;
+    let realDir;
+    try { realDir = fs.realpathSync(dir); } catch { realDir = path.resolve(dir); }
+    if (seenDirs.has(realDir)) return;
+    seenDirs.add(realDir);
     for (const e of safeReaddir(dir, onError)) {
       const f = path.join(dir, e);
       if (isDir(f)) walk(f, depth + 1);
-      else if (e.endsWith('.jsonl')) out.push({ project: 'codex', id: e.replace(/\.jsonl$/, ''), file: f, mtime: mtimeOf(f) });
+      else if (e.endsWith('.jsonl')) {
+        let realFile;
+        try { realFile = fs.realpathSync(f); } catch { realFile = path.resolve(f); }
+        if (seenFiles.has(realFile)) continue;
+        seenFiles.add(realFile);
+        out.push({ project: 'codex', id: e.replace(/\.jsonl$/, ''), file: f, mtime: mtimeOf(f) });
+      }
     }
   };
   walk(path.join(CODEX_HOME, 'sessions'));
@@ -400,7 +412,12 @@ function sumAcc(list) {
 /** Per-agent spend, worst first. Only sidechain turns have an agent. */
 function printByAgent(a) {
   const rows = Object.entries(a.byAgent || {});
-  if (!rows.length) { console.log('\nno subagent turns in this window'); return; }
+  if (!rows.length) {
+    console.log(a.readErrors
+      ? '\nno subagent turns could be measured (read errors occurred)'
+      : '\nno subagent turns in this window');
+    return;
+  }
   rows.sort((x, y) => total(y[1]) - total(x[1]));
   console.log(`\n${'agent'.padEnd(28)} ${'total'.padStart(8)} ${'in(eff)'.padStart(8)} ${'out'.padStart(7)} ${'turns'.padStart(5)} ${'/turn'.padStart(7)}`);
   for (const [name, g] of rows) {
@@ -572,7 +589,12 @@ function sessionCmd() {
   console.log(`user messages: ${s.acc.userMsgs}  |  tool results: ~${k(s.acc.toolResultTokens)} tokens`);
   if (s.acc.dupSkipped) console.log(`deduplicated usage records: ${s.acc.dupSkipped}`);
   printRatios(s.acc);
-  if (has('by-agent')) printByAgent(s.acc);
+  if (has('by-agent')) {
+    if (s.acc.readErrors) {
+      console.error(`warning: ${s.acc.readErrors} log file(s) could not be read; per-agent totals may be incomplete.`);
+    }
+    printByAgent(s.acc);
+  }
 }
 
 function compare() {
@@ -659,7 +681,7 @@ function baseline() {
     const deltas = bRows.map((r) => subAcc(r, aRow.get(key(r))));
     const shrank = deltas.filter((r) => r.shrank).length;
     const zeroTurnChanged = deltas.filter((r) => r.turns === 0 && (r.input + r.cacheRead + r.cacheWrite + r.output + r.thinking) > 0).length;
-    const added = deltas.filter((r) => r.turns > 0);
+    const added = deltas.filter((r) => !r.shrank && r.turns > 0);
     const hasPartialPrice = added.some((r) => (r.input + r.cacheRead + r.cacheWrite + r.output) > 0 && Object.keys(r.perModel).length === 0);
     const a = sumAcc(aRows), b = sumAcc(added);
     const allPriced = Object.entries(b.perModel || {}).every(
@@ -675,16 +697,14 @@ function baseline() {
     }
     if (shrank) {
       console.log(`\n${shrank} session(s) report fewer tokens in "${lb}" than in "${la}" — a rotated,`);
-      console.log('truncated or replaced log. Those deltas are clamped at zero per column, so the');
-      console.log('$ figure is no longer derived from the same arithmetic as the tokens beside it.');
-      console.log('Treat this diff as a floor, not a measurement.');
+      console.log('truncated or replaced log. Excluded from added-work totals (could not be compared).');
     }
     if (zeroTurnChanged) {
       console.log(`\n${zeroTurnChanged} session(s) changed token counts in "${lb}" with zero added turns — an`);
       console.log('incomparable or replaced log. Excluded from added-turn totals.');
     }
     if (!b.turns) {
-      const gap = incomplete.size || missingInB || zeroTurnChanged;
+      const gap = incomplete.size || missingInB || shrank || zeroTurnChanged;
       console.log(gap
         ? `\nno added turns could be measured between "${la}" and "${lb}" (incomplete interval).`
         : `\nno turns were added between "${la}" and "${lb}" -- nothing to compare.`);

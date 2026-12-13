@@ -26,12 +26,15 @@ Key points:
   every loop-back, and it buries the failure you are looking for.
 - Run the selected suites. Existing tests and characterization tests must pass,
   except tests that reproduce the requested bug (record those expected
-  failures separately; IMPLEMENT and VERIFY must make them pass). New feature
-  and bug-reproduction tests must fail **only** because the implementation is
-  absent or incorrect. Fix broken tests until that is true, and record both
-  results.
+  failures separately; IMPLEMENT and VERIFY must make them pass). On the initial
+  TEST pass, new feature and bug-reproduction tests must fail **only** because
+  the implementation is absent or incorrect. On a loop-back, record
+  already-passing tests and confirm that newly added or corrected failing tests
+  fail for the intended reason (preserve valid implementation rather than
+  changing it to make a passing test fail). Fix broken tests until that is true,
+  and record both results.
 - No implementation code. Language-mandated stubs only, left un-implemented.
 - Write only `## Tests`, then in one completion update commit `Status: IMPLEMENT`
   on `PASS` (or `Status: BLOCKED` with the reason if blocked), `Active: none`,
-  `Gate: pending TEST iter<N>`, and a `## Loop log` line, report `PASS` + 3
+  `Gate: pending TEST iter<N> (<attempt-id>)`, and a `## Loop log` line, report `PASS` + 3
   lines or `BLOCKED` + reason.

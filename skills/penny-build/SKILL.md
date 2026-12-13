@@ -52,15 +52,17 @@ evaluating terminal status branches (`DONE`, `BLOCKED`). Then branch on
   not over, it is waiting. Re-read the header first, bind the answer and retry
   to the blocked attempt, and publish the transition together as one recoverable
   update: append the user's answer (naming the blocked phase and attempt) to
-  `## Request`, set `Status` to the phase that blocked (named in the last
+  `## Request` and instruct the retried phase to read that answer before
+  starting, set `Status` to the phase that blocked (named in the last
   `## Loop log` line), set `Active` to that phase, and clear any `Gate: pending`
   from the blocked attempt (e.g. `Gate: applied`) before spawning. Starting
   fresh here would discard a completed PLAN over one missing decision.
 - **`Status: DONE` or `BLOCKED`, and the user has given a genuinely new
-  request** → if `Status` is `DONE` and `Gate` still starts with `pending`,
-  apply that pending final-phase gate before archiving. Otherwise that run is
-  over and has no phase left to spawn: archive the file and start a
-  **fresh run** from "For a fresh run" below, with a new `Baseline`.
+  request** → first normalize any legacy header and perform its required
+  revalidation (lines 84–93); then, if `Status` is `DONE` and `Gate` still starts
+  with `pending`, apply that pending final-phase gate before archiving.
+  Otherwise that run is over and has no phase left to spawn: archive the file
+  and start a **fresh run** from "For a fresh run" below, with a new `Baseline`.
   Resuming would record the new request against the old run's baseline and
   spawn nothing. Pick an unused filename rather than a fixed one — two runs on
   the same day would otherwise overwrite the first archive:
@@ -196,7 +198,8 @@ Wait for the subagent to finish. Then:
 
 - Read **only** the relevant section of `BUILD_STATE.md` (not the whole file if
   it has grown large).
-- Apply the gate for that phase.
+- If the phase reports `BLOCKED`, preserve its pending gate and resolve or
+  report the blocker. Otherwise, apply the gate for that phase.
 - If the gate passes, commit `Status` (the next phase) and
   `Gate: applied <PHASE> iter<N> -> <NEXT_STATUS>` together in one header update
   and continue.

@@ -119,7 +119,9 @@ For a fresh run only, before the initial PLAN: record `Status`, `Active: none`,
 `Gate: applied`, `Iteration: 1`, `PlanReentries: 0`, the scenario (`greenfield`
 | `feature` | `bugfix` | `refactor` | `spike`), and `Baseline:` as the current
 `git rev-parse HEAD` (preserve `PlanReentries` and `Baseline` on resume and PLAN
-loop-backs). Before spawning any phase, generate a unique `Attempt ID`, write `Active: <PHASE> (<attempt-id>)`, and
+loop-backs). Before spawning any phase, confirm that no live worker owns
+`Active` — if a worker is live, wait for it without changing `Active`;
+otherwise, generate a unique `Attempt ID`, write `Active: <PHASE> (<attempt-id>)`, and
 pass that `Attempt ID` plus the completion protocol (`verify Active matches
 phase and Attempt ID before committing Status, Active: none, Gate: pending
 <PHASE> iter<N> (<attempt-id>), and a ## Loop log line`). REVIEW and VERIFY

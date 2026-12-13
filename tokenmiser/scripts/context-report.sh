@@ -124,16 +124,28 @@ if [ -n "$PY_BIN" ] && [ -f "$CLAUDE_HOME/plugins/installed_plugins.json" ]; the
     esac
   fi
   LOCAL_SF="$PWD/.claude/settings.local.json"
+  PROJECT_ROOT="$PWD"
   case "$(uname -s 2>/dev/null || echo "")" in
     MINGW*|MSYS*|CYGWIN*) ;;
     *)
       if command -v git >/dev/null 2>&1; then
+        TOP_DIR=$(git rev-parse --show-toplevel 2>/dev/null || echo "")
+        if [ -n "$TOP_DIR" ]; then
+          REAL_TOP=$(cd "$TOP_DIR" 2>/dev/null && pwd -P 2>/dev/null || echo "$TOP_DIR")
+          REAL_HOME=$(cd "$HOME" 2>/dev/null && pwd -P 2>/dev/null || echo "$HOME")
+          if [ "$REAL_TOP" != "$REAL_HOME" ] \
+            && [ -O "$TOP_DIR" ] \
+            && { [ ! -e "$TOP_DIR/.git" ] || [ -O "$TOP_DIR/.git" ]; } \
+            && { [ ! -e "$TOP_DIR/.claude" ] || [ -O "$TOP_DIR/.claude" ]; }; then
+            PROJECT_ROOT="$TOP_DIR"
+          fi
+        fi
         GIT_DIR=$(git rev-parse --git-dir 2>/dev/null || echo "")
         if [ -n "$GIT_DIR" ] && [ -f "$GIT_DIR/commondir" ]; then
           GIT_COMMON=$(git rev-parse --git-common-dir 2>/dev/null || echo "")
           MAIN_ROOT=$(dirname "$(cd "$GIT_COMMON" 2>/dev/null && pwd)" 2>/dev/null || echo "")
         else
-          MAIN_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || echo "")
+          MAIN_ROOT="$TOP_DIR"
         fi
         if [ -n "$MAIN_ROOT" ]; then
           REAL_ROOT=$(cd "$MAIN_ROOT" 2>/dev/null && pwd -P 2>/dev/null || echo "$MAIN_ROOT")
@@ -148,8 +160,9 @@ if [ -n "$PY_BIN" ] && [ -f "$CLAUDE_HOME/plugins/installed_plugins.json" ]; the
       fi
       ;;
   esac
-  if REG_OUT=$("$PY_BIN" - "$CLAUDE_HOME/plugins/installed_plugins.json" "$CLAUDE_HOME/settings.json" "$PWD/.claude/settings.json" "$PWD/.claude/settings.local.json" "$LOCAL_SF" "$MANAGED_SF" <<'PY' 2>/dev/null
+  if REG_OUT=$("$PY_BIN" - "$CLAUDE_HOME/plugins/installed_plugins.json" "$PROJECT_ROOT" "$CLAUDE_HOME/settings.json" "$PWD/.claude/settings.json" "$PWD/.claude/settings.local.json" "$LOCAL_SF" "$MANAGED_SF" <<'PY' 2>/dev/null
 import json, os, sys
+project_root = sys.argv[2]
 try:
     raw = json.load(open(sys.argv[1], encoding="utf-8"))
     data = raw.get("plugins")
@@ -160,7 +173,7 @@ try:
 except Exception:
     sys.exit(2)
 enabled = {}
-for sf in sys.argv[2:]:
+for sf in sys.argv[3:]:
     try:
         sdata = json.load(open(sf, encoding="utf-8"))
         ep = sdata.get("enabledPlugins") if isinstance(sdata, dict) else None
@@ -181,7 +194,7 @@ for plugin_key, entry in data.items():
         p = item.get("installPath")
         scope = item.get("scope")
         proj = item.get("projectPath")
-        if scope in ("project", "local") and (not isinstance(proj, str) or os.path.realpath(proj) != os.path.realpath(os.getcwd())):
+        if scope in ("project", "local") and (not isinstance(proj, str) or os.path.realpath(proj) != os.path.realpath(project_root)):
             continue
         if isinstance(p, str) and "\n" not in p and "\r" not in p and os.path.isdir(p):
             norm = os.path.realpath(p).replace(os.sep, "/")
@@ -334,7 +347,9 @@ while IFS= read -r -d '' d; do [ -n "$d" ] && PLUGIN_SKILL_DIRS+=("$d"); done < 
 while IFS= read -r -d '' d; do [ -n "$d" ] && PLUGIN_AGENT_DIRS+=("$d"); done < <(plugin_dirs agents)
 while IFS= read -r -d '' d; do [ -n "$d" ] && PLUGIN_CMD_DIRS+=("$d"); done < <(plugin_dirs commands)
 
-count_frontmatter() { # pattern dir... -> "count<TAB>tokens"
+count_frontmatter() { # [--by-path] pattern dir... -> "count<TAB>tokens"
+  local by_path=0
+  if [ "${1:-}" = "--by-path" ]; then by_path=1; shift; fi
   local pat="$1"; shift
   local count=0 chars=0 f real fm_chars seen=$'\n'
   while IFS= read -r -d '' f; do
@@ -343,7 +358,11 @@ count_frontmatter() { # pattern dir... -> "count<TAB>tokens"
       */node_modules|*/node_modules/*|*/plugins/marketplaces|*/plugins/marketplaces/*) continue ;;
       */plugins/*pennywright*/tokenmiser|*/plugins/*pennywright*/tokenmiser/*) continue ;;
     esac
-    real=$(fileid "$f")
+    if [ "$by_path" -eq 1 ]; then
+      real=$(readlink -f "$f" 2>/dev/null || printf '%s' "$f")
+    else
+      real=$(fileid "$f")
+    fi
     case "$seen" in *$'\n'"$real"$'\n'*) continue ;; esac
     fm_chars=$(set -o pipefail; awk '{sub(/\r$/, "")} /^---[[:space:]]*$/{n++; next} n==1' "$f" 2>/dev/null | wc -c) || continue
     seen+="$real"$'\n'
@@ -359,7 +378,7 @@ read -r SK_N SK_T < <(count_frontmatter "SKILL.md" "$CLAUDE_HOME/skills" "$PWD/.
 read -r AG_N AG_T < <(count_frontmatter "*.md" "$CLAUDE_HOME/agents" "$PWD/.claude/agents" ${PLUGIN_AGENT_DIRS[@]+"${PLUGIN_AGENT_DIRS[@]}"})
 [ "${AG_N:-0}" -gt 0 ] && add "$AG_T" "$AG_N subagent definitions" "name + description listed every session"
 
-read -r CMD_N _ < <(count_frontmatter "*.md" "$CLAUDE_HOME/commands" "$PWD/.claude/commands" ${PLUGIN_CMD_DIRS[@]+"${PLUGIN_CMD_DIRS[@]}"})
+read -r CMD_N _ < <(count_frontmatter --by-path "*.md" "$CLAUDE_HOME/commands" "$PWD/.claude/commands" ${PLUGIN_CMD_DIRS[@]+"${PLUGIN_CMD_DIRS[@]}"})
 CMD_N=$(( ${CMD_N:-0} + $(plugin_inline_commands) ))
 [ "${CMD_N:-0}" -gt 0 ] && add $(( CMD_N * 15 )) "$CMD_N slash commands" "rough estimate, ~15 tokens of listing each"
 

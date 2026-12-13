@@ -42,7 +42,8 @@ Color never carries meaning alone. Add a word, icon, shape or underline.
 Put the mouse away and do the task.
 
 - Tab reaches everything, in reading order. `tabindex` is `0` or `-1`, never more.
-- Focus is always visible: `:focus-visible { outline: 2px solid; outline-offset: 2px }`.
+- Focus is always visible: choose an outline (for example via `:focus-visible`)
+  that contrasts at least 3:1 with its surrounding background in every theme.
   Never `outline: none` without a replacement. Sticky bars must not cover it.
 - Escape closes the top layer and focus returns to whatever opened it.
 - For composite widgets such as menus, tabs and listboxes, use arrow keys within

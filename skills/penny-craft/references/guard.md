@@ -76,8 +76,14 @@ none. Pin versions, commit the lockfile, and pin CI actions to a commit hash.
 They run with your permissions or tell an agent what to do, so a plain text file
 can be the attack. Before installing:
 
-1. **List everything that executes:** hooks, scripts, install steps, MCP servers.
-2. **Search the code** for execution, network and encoding (including dotfiles and ignored paths, excluding `.git`; emit `file:line` only so credentials in `.env` are never printed to tool output, and inspect any hits without logging their contents):
+1. **List and read everything that executes:** list and read every hook,
+   script, install step and MCP server that can execute, including symlink
+   targets.
+2. **Search the code** as an additional check (not as the list of files to
+   inspect) for execution, network and encoding (including dotfiles and ignored
+   paths, excluding `.git`; emit `file:line` only so credentials in `.env` are
+   never printed to tool output, and inspect any hits without logging their
+   contents):
    ```bash
    rg -n --text --no-heading --hidden --no-ignore --glob '!.git/**' 'eval|exec|spawn|subprocess|child_process|curl|wget|Invoke-|https?://|base64|atob' . | cut -d: -f1,2
    ```

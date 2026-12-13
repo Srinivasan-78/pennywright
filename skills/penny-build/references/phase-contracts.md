@@ -99,10 +99,13 @@ in which case leave `Status` for the orchestrator to set.
   means PLAN found no workspace, not that scoping was skipped.
 - Run the selected suites. Existing tests and characterization tests must pass,
   except tests that reproduce the requested bug — record those expected failures
-  separately; IMPLEMENT and VERIFY must make them pass. New feature and
-  bug-reproduction tests must **fail**, and each must fail for the intended
-  reason (assertion not met / route missing), not from a typo, import error, or
-  missing fixture. Fix broken tests until that is true, and record both
+  separately; IMPLEMENT and VERIFY must make them pass. On the initial TEST pass,
+  new feature and bug-reproduction tests must **fail**, and each must fail for
+  the intended reason (assertion not met / route missing), not from a typo,
+  import error, or missing fixture. On a loop-back, record already-passing tests
+  and confirm that newly added or corrected failing tests fail for the intended
+  reason; preserve valid implementation rather than changing it to make a passing
+  test fail. Fix broken tests until that is true, and record both
   results.
 - Do **not** write implementation code. Stubs/interfaces only if the language
   needs them to compile — and keep them un-implemented.

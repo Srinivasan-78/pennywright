@@ -173,10 +173,11 @@ To measure your own (Claude Code): first ensure `AGENT_KIT` is set and valid
 resolution order in `references/kit.md`: `$MISER`, `~/.claude/pennywright`, or
 two levels above this skill's directory), then run
 `node "$AGENT_KIT/scripts/miser-bench.mjs" session latest --by-agent` after a
-council, and read the six `council-*` rows. `session latest --by-agent` sums
-the whole session, so if the session ran more than one council (or another
-session is latest), leave that council's cost unmeasured rather than recording a
-previous council's rows. Record measured figures in `.penny/bench.md`.
+council, and read the six `council-*` rows. Attribute any `unnamed:*` spend
+with `/usage` before recording a total; if attribution is incomplete (or if the
+session ran more than one council, or another session is latest), mark the
+named rows as partial or leave that council's total unmeasured rather than
+recording partial or stale figures. Record measured figures in `.penny/bench.md`.
 For Codex councils, per-agent measurement is unavailable (`session latest`
 reads Claude logs only).
 

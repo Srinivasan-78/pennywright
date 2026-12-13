@@ -100,6 +100,16 @@ Copy the definitions:
 ```bash
 # machine-wide (or swap ~/.codex/agents for .codex/agents on repo-only scope)
 dst_dir=~/.codex/agents   # or .codex/agents
+if [ "$dst_dir" = ".codex/agents" ]; then
+  repo_root=$(git rev-parse --show-toplevel 2>/dev/null || pwd -P)
+  repo_real=$(cd "$repo_root" && pwd -P)
+  parent_real=$(cd "$(dirname "$dst_dir")" && pwd -P)
+  case "$parent_real" in "$repo_real"|"$repo_real"/*) ;; *) echo "Refusing to write outside repo: $parent_real" >&2; exit 1 ;; esac
+  if [ -e "$dst_dir" ] || [ -L "$dst_dir" ]; then
+    dst_real=$(cd "$dst_dir" 2>/dev/null && pwd -P) || { echo "Invalid destination: $dst_dir" >&2; exit 1; }
+    case "$dst_real" in "$repo_real"|"$repo_real"/*) ;; *) echo "Refusing symlink outside repo: $dst_real" >&2; exit 1 ;; esac
+  fi
+fi
 mkdir -p "$dst_dir"
 for src in "$AGENT_KIT"/codex/agents/*.toml; do
   dst="$dst_dir/$(basename "$src")"

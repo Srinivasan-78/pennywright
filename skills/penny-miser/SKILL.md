@@ -65,8 +65,10 @@ mode. The full catalog of techniques is `reference/techniques.md` in this packag
 Every script path below is written `"$AGENT_KIT/scripts/…"`. Validate
 `"$AGENT_KIT/scripts/context-report.sh"` even when `AGENT_KIT` is already set
 (a `/plugin update` can leave it pointing at a removed cache path). If it is
-unset or invalid, resolve and export the first candidate that contains
-`scripts/context-report.sh` (or ask for the kit path if none resolves):
+unset or invalid, resolve the first candidate that contains
+`scripts/context-report.sh` (or ask for the kit path if none resolves). For
+repo-only Codex, resolve `AGENT_KIT` in each command that uses it, or pass the
+resolved absolute path directly; otherwise, export it for the session:
 
 1. `$MISER`, the older name for the same directory
 2. `.agents/pennywright` (repo-scoped Codex install) or `~/.agents/pennywright`

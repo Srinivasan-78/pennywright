@@ -43,8 +43,10 @@ Started: <ISO date>
   `node "$AGENT_KIT/scripts/miser-bench.mjs" report --project . --since 24h --json`),
   read that session's `--by-agent` numbers using
   `node "$AGENT_KIT/scripts/miser-bench.mjs" session <id> --by-agent` after the
-  phase returns, and take the row for that phase's agent only when that
-  session has a single attempt for that phase. Do not run `session latest`
+  phase returns, and record a phase total only when all usage is attributable
+  to that attempt (when that session has a single attempt for that phase and no
+  unnamed rows belong to it); otherwise omit the bracket rather than treating a
+  partial agent row as the total. Do not run `session latest`
   unbound across projects: it scans other projects' logs and can print an
   unrelated session's breakdown into the transcript; if the session ID cannot be
   bound to this run (or on repeated attempts), omit the bracket rather than

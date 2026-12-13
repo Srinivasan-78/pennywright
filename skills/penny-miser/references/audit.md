@@ -44,7 +44,7 @@ Find the fattest tool results directly:
 ```bash
 python3 - <<'PY'
 import json,glob,os
-f=max(glob.glob(os.path.expanduser('~/.claude/projects/*/*.jsonl')),key=os.path.getmtime)
+f=max(glob.glob(os.path.join(os.environ.get('CLAUDE_CONFIG_DIR') or os.path.expanduser('~/.claude'),'projects','*','*.jsonl')),key=os.path.getmtime)
 rows=[]
 for line in open(f, encoding='utf-8', errors='replace'):
     try: o=json.loads(line)

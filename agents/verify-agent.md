@@ -45,6 +45,6 @@ Key points:
 - Write only `## Verify` (as `### Iteration N`) ending with `RESULT: PASS` or
   `RESULT: FAIL — <why>`. In one completion update commit `Status` (PASS →
   `REMEMBER`; FAIL on a code bug → `IMPLEMENT`; FAIL on a wrong requirement →
-  `PLAN`), `Active: none`, `Gate: pending VERIFY iter<N>`, and a `## Loop log`
+  `PLAN`), `Active: none`, `Gate: pending VERIFY iter<N> (<attempt-id>)`, and a `## Loop log`
   line. Report `PASS` or `BLOCKED` + 3 lines.
 - Your write access is for `BUILD_STATE.md` only — do not fix code here.

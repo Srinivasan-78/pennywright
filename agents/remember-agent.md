@@ -41,5 +41,5 @@ Key points:
 - Write your notes to their destinations, then write the `## Remember` section
   listing each note and where it landed. In one completion update commit
   `Status: IMPROVE` (leave `Status` alone if your brief says IMPROVE is waived
-  for a spike), `Active: none`, `Gate: pending REMEMBER iter<N>`, and a
+  for a spike), `Active: none`, `Gate: pending REMEMBER iter<N> (<attempt-id>)`, and a
   `## Loop log` line, report `PASS` + 3 lines.

@@ -53,7 +53,8 @@ The most common mobile defect. Find the culprit:
 | `width: 600px` | `max-width: 600px; width: 100%` |
 | `100vw` | `100%`; vw includes the scrollbar |
 | Flex or grid child will not shrink | `min-width: 0` |
-| Long URL, email or code | `overflow-wrap: anywhere` |
+| Long URL or email | `overflow-wrap: anywhere` |
+| Preformatted code | `white-space: pre-wrap` with `overflow-wrap: anywhere`, or contain horizontal scrolling within the code block |
 | Image, video, iframe | `max-width: 100%; height: auto` |
 | Negative margins | remove, or clip at the section |
 
