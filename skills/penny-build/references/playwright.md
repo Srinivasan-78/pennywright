@@ -199,7 +199,14 @@ if [ -z "${AGENT_KIT:-}" ]; then
   fi
 fi
 mkdir -p e2e
-cp "$AGENT_KIT"/skills/penny-build/examples/*.spec.ts e2e/
+for f in "$AGENT_KIT"/skills/penny-build/examples/*.spec.ts; do
+  dest="e2e/$(basename "$f")"
+  if [ -e "$dest" ]; then
+    echo "skipping existing $dest (ask for explicit approval before overwriting)"
+  else
+    cp "$f" "$dest"
+  fi
+done
 ```
 
 The runner only finds specs inside `testDir`, so copy them first.

@@ -60,6 +60,8 @@ session — or ask the user for the kit path if none resolves:
 ```bash
 bash "$AGENT_KIT/scripts/context-report.sh"
 node "$AGENT_KIT/scripts/miser-bench.mjs" report --since 7d
+# Machine-wide Claude setup only (skip under repo-only scope unless the user
+# explicitly consents to saving a machine-wide snapshot in ~/.claude/tokenmiser/):
 node "$AGENT_KIT/scripts/miser-bench.mjs" baseline list     # does "pre" exist?
 node "$AGENT_KIT/scripts/miser-bench.mjs" baseline save pre
 ```
@@ -170,12 +172,13 @@ Not sure? Use `/penny`. Choosing is its job.
 1. `/penny-setup`, once per machine, then `/penny-doctor`.
 2. Send work through `/penny`.
 3. `/penny-miser audit` when a session feels expensive.
-4. After a week, `baseline save post` and `baseline diff pre post`. Prove it or
-   undo it. If setup found no session logs it saved no `pre`, and the diff will
-   fail with `no baseline "pre"` — check `baseline list` first, and if there is
-   none, save one now and compare in another week instead. On Codex-only
-   installs, baseline comparison is unavailable (`baseline` reads Claude
-   sessions only).
+4. After a week, `baseline save post` and `baseline diff <setup-label> post`
+   (using the baseline label saved during setup, e.g. `pre` or the dated label).
+   Prove it or undo it. If setup found no session logs (or skipped `baseline` in
+   repo-only scope) it saved no baseline, and the diff will fail — check
+   `baseline list` first, and if there is none, save one now and compare in
+   another week instead. On Codex-only installs, baseline comparison is
+   unavailable (`baseline` reads Claude sessions only).
 
 ### What it costs
 

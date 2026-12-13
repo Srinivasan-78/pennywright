@@ -229,16 +229,18 @@ if [ "$src" != "$dst" ]; then
     if mv "$stage" "$dst"; then rm -rf "$backup"; else mv "$backup" "$dst"; rm -rf "$stage"; exit 1; fi
   } || { rm -rf "$stage"; exit 1; }
 fi
-# repo-only: resolve and export AGENT_KIT in each new Codex session (add this
-# project-scoped resolver to the repo's AGENTS.md startup note; no .envrc needed):
-if [ -d ".agents/pennywright/skills/penny" ]; then
-  export AGENT_KIT="$(cd .agents/pennywright && pwd -P)"
-fi
+# repo-only: Codex runs each shell tool call in a fresh environment, so a prior
+# `export` does not persist across calls. Resolve AGENT_KIT inline in each
+# command that uses it (for `penny-miser` scripts and the AGENTS.md SETUP lane),
+# or pass the resolved absolute path directly to each agent:
+AGENT_KIT="$(cd .agents/pennywright && pwd -P)"; node "$AGENT_KIT/scripts/miser-bench.mjs" report --codex --since 7d
 ```
 
-Do not write the export into the shell profile under repo-only scope: that is a
-machine-wide change by another route, and it points every other project's
-`$AGENT_KIT` at this repo.
+Do not write `export AGENT_KIT=...` into the shell profile under repo-only
+scope: that is a machine-wide change by another route, and it points every other
+project's `$AGENT_KIT` at this repo. Add the per-command resolver note (or the
+resolved absolute path) to the repo's `AGENTS.md` startup note rather than
+requiring `.envrc`.
 
 Copy `skills/` alongside them, or keep `AGENT_KIT` on a full checkout. The
 Codex `AGENTS.md` SETUP lane points at

@@ -119,11 +119,11 @@ the hook path you installed (`~/.claude/hooks/filter-tool-output.py` for global,
 ```bash
 PY=()
 for c in python3 python; do
-  if "$c" -c 'import sys; sys.exit(0 if sys.version_info[0] >= 3 else 1)' >/dev/null 2>&1; then
+  if "$c" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 7) else 1)' >/dev/null 2>&1; then
     PY=("$c"); break
   fi
 done
-if [ ${#PY[@]} -eq 0 ] && py -3 -c 'import sys; sys.exit(0 if sys.version_info[0] >= 3 else 1)' >/dev/null 2>&1; then
+if [ ${#PY[@]} -eq 0 ] && py -3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 7) else 1)' >/dev/null 2>&1; then
   PY=(py -3)
 fi
 if [ ${#PY[@]} -eq 0 ]; then echo "python 3 not found" >&2; exit 1; fi
@@ -173,7 +173,7 @@ template must save and return the producer's exit status itself (no script edit
 needed):
 
 ```json
-{ "rules": [["^my-runner\\b", "{cmd} 2>&1 | tail -40; s=${PIPESTATUS[0]:-${pipestatus[1]}}; exit $s"]] }
+{ "rules": [["^my-runner\\b", "{cmd} 2>&1 | tail -40; s=${{PIPESTATUS[0]:-${{pipestatus[1]}}}}; exit $s"]] }
 ```
 
 Rule: a rewrite may filter *output*. It may never change *which command runs*.

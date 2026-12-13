@@ -76,10 +76,16 @@ evaluating terminal status branches (`DONE`, `BLOCKED`). Then branch on
   pending final-phase gate (`Gate: pending ...`) before reporting completion or
   archiving the run. If that gate is already applied, say the run already
   finished and stop. Do not invent work.
-- **Any live phase** → resume only when the user wants to continue the existing
-  request. If the user supplies a replacement request, ask whether to archive
-  the active run and start fresh. Do not spawn a phase until that choice is
-  clear.
+- **Any live phase** → check the user's intent **before** running Step 0's
+  `Active` rerun or gate transition. Resume only when the user wants to
+  continue the existing request; if the user supplies a replacement request, ask
+  whether to archive the active run and start fresh. Do not spawn a phase or
+  apply a gate until that choice is clear.
+- **Legacy `BUILD_STATE.md` (missing `Active` or `Gate` in the header)** →
+  preserve the existing `Baseline` (never re-record it), normalize the header by
+  adding `Active: none` and `Gate: applied`, and revalidate from a known phase
+  (if `Status` is `REMEMBER`, `IMPROVE`, or `DONE`, re-run `VERIFY` first so no
+  unverified handoff is trusted).
 
 1. **Read only the header**, the first ~10 lines: `Status`, `Active`, `Gate`,
    `Iteration`, `PlanReentries`, `Baseline`. Nothing else. The state file grows every iteration
@@ -87,13 +93,17 @@ evaluating terminal status branches (`DONE`, `BLOCKED`). Then branch on
    which is deliberate, because that evidence is in the file precisely so it is
    not in your context. Reading it whole to find out where you are costs more
    than the next phase will.
-2. **Check `Active` before trusting `Status`.** Set `Active: <PHASE>` before
-   spawning a phase. The phase preserves `Active: <PHASE>` until it commits
-   `Active: none` and `Gate: pending <PHASE> iter<N>` together in one header
-   update alongside its `## Loop log` line. If `Active` names a phase (not
-   `none`), that phase was interrupted part-way — **re-run it from scratch**
-   even if it already wrote the next `Status`. Do not continue it: a
-   half-written section looks like a finished one to the next phase, and
+2. **Check `Active` before trusting `Status`.** Before spawning a phase, acquire
+   ownership exclusively: confirm no live worker is still writing, generate a
+   unique `<attempt-id>`, write `Active: <PHASE> (<attempt-id>)` to the header,
+   and pass `<attempt-id>` in the phase brief. The phase verifies `Active` still
+   matches its `<attempt-id>` before committing `Active: none` and
+   `Gate: pending <PHASE> iter<N>` together in one header update alongside its
+   `## Loop log` line (late completions from a superseded `<attempt-id>` are
+   rejected). If `Active` names a phase (not `none`) and no live worker owns
+   it, that phase was interrupted part-way — **re-run it from scratch** under a
+   new `<attempt-id>` even if it already wrote the next `Status`. Do not continue
+   it: a half-written section looks like a finished one to the next phase, and
    IMPLEMENT resuming its own partial work is how a loop silently skips the
    tests it never ran.
 3. **Check `Gate` before spawning.** If `Gate` starts with `pending` on resume,

@@ -79,7 +79,9 @@ function listSessions(projectFilter) {
   return out;
 }
 
-const safeReaddir = (d) => { try { return fs.readdirSync(d); } catch { return []; } };
+const safeReaddir = (d, onErr) => {
+  try { return fs.readdirSync(d); } catch (e) { if (onErr && e && e.code !== 'ENOENT') onErr(); return []; }
+};
 const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
 const mtimeOf = (p) => { try { return fs.statSync(p).mtimeMs; } catch { return 0; } };
 
@@ -119,8 +121,8 @@ function scan(file, { mainOnly = false } = {}) {
   // layouts have used a <session>/subagents/ directory, so it is still read
   // when present rather than assumed absent.
   const subDir = path.join(file.slice(0, -'.jsonl'.length), 'subagents');
-  const files = [file, ...safeReaddir(subDir).filter((f) => f.endsWith('.jsonl')).map((f) => path.join(subDir, f))];
   let readErrors = 0;
+  const files = [file, ...safeReaddir(subDir, () => { readErrors++; }).filter((f) => f.endsWith('.jsonl')).map((f) => path.join(subDir, f))];
   const raw = files.map((f) => { try { return fs.readFileSync(f, 'utf8'); } catch { readErrors++; return ''; } }).join('\n');
   acc.readErrors = readErrors;
 
@@ -530,6 +532,7 @@ function report() {
   console.log('-'.repeat(HEAD.length));
   console.log(fmtRow(`TOTAL (${rows.length} sessions)`, sum));
   printRatios(sum);
+  if (codex) console.log('(Codex: turns counts usage updates; /turn and eff input/turn are per-request)');
   if (has('by-agent')) printByAgent(sum);
   if (cost(sum) === null) console.log(`\n(no prices in ${path.basename(RATES_FILE)} — tokens only. Fill it in for $ columns.)`);
   if (hasReadErrors) console.error('warning: one or more main or subagent log reads failed; totals may be incomplete.');
@@ -608,7 +611,7 @@ function baseline() {
   if (sub === 'save') {
     const lbl = args[2];
     if (!lbl) fail('usage: baseline save <label>');
-    const rows = listSessions(null).map((s) => ({ project: s.project, id: s.id, ...scan(s.file) })).filter((r) => r.turns > 0);
+    const rows = listSessions(null).map((s) => ({ project: s.project, id: s.id, ...scan(s.file) })).filter((r) => r.turns > 0 || r.readErrors > 0);
     fs.writeFileSync(file(lbl), JSON.stringify({ at: Date.now(), label: lbl, rows }, null, 2));
     const agg = sumAcc(rows);
     console.log(`saved ${rows.length} sessions to ${file(lbl)}`);

@@ -114,7 +114,7 @@ if [ -n "$PY_BIN" ] && [ -f "$CLAUDE_HOME/plugins/installed_plugins.json" ]; the
   if REG_OUT=$("$PY_BIN" - "$CLAUDE_HOME/plugins/installed_plugins.json" <<'PY' 2>/dev/null
 import json, os, sys
 try:
-    raw = json.load(open(sys.argv[1]))
+    raw = json.load(open(sys.argv[1], encoding="utf-8"))
     data = raw.get("plugins")
     if data is None:
         data = {}
@@ -173,7 +173,7 @@ manifest_real = os.path.realpath(manifest)
 if os.path.commonpath([root, manifest_real]) != root:
     sys.exit(0)
 try:
-    data = json.load(open(manifest_real))
+    data = json.load(open(manifest_real, encoding="utf-8"))
 except Exception:
     sys.exit(0)
 if not isinstance(data, dict):
@@ -185,6 +185,10 @@ if key not in data or data.get(key) is None:
         sys.stdout.buffer.write(default_dir.replace(os.sep, "/").encode("utf-8") + b"\0")
     sys.exit(0)
 declared = data.get(key)
+# Object-form `commands` are counted by manifest key in plugin_inline_commands so
+# distinct keys sharing one `source` file are each counted once per plugin.
+if key == "commands" and isinstance(declared, dict):
+    sys.exit(0)
 # A string, a list of strings, or a dict of command objects (with optional `source`).
 if isinstance(declared, dict):
     entries = [v.get("source") for v in declared.values() if isinstance(v, dict) and isinstance(v.get("source"), str)]
@@ -230,10 +234,25 @@ manifest = os.path.join(root, ".claude-plugin", "plugin.json")
 if os.path.islink(manifest) or not os.path.isfile(manifest) or os.path.commonpath([root, os.path.realpath(manifest)]) != root:
     print(0); sys.exit(0)
 try:
-    declared = json.load(open(manifest)).get("commands")
+    declared = json.load(open(manifest, encoding="utf-8")).get("commands")
 except Exception:
     print(0); sys.exit(0)
-print(sum(1 for v in declared.values() if isinstance(v, dict) and not isinstance(v.get("source"), str)) if isinstance(declared, dict) else 0)
+n = 0
+if isinstance(declared, dict):
+    for v in declared.values():
+        if not isinstance(v, dict):
+            continue
+        src = v.get("source")
+        if not isinstance(src, str):
+            n += 1
+        elif "\n" not in src and "\r" not in src:
+            try:
+                p = os.path.realpath(os.path.join(root, src))
+                if "\n" not in p and "\r" not in p and os.path.commonpath([root, p]) == root and os.path.exists(p):
+                    n += 1
+            except (OSError, ValueError):
+                continue
+print(n)
 PY
 )
     count=$(( count + ${n:-0} ))

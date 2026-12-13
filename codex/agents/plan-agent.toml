@@ -33,7 +33,7 @@ Produce the `## Plan` section and nothing else:
   workspace's own affected command already computes the closure. A changed
   shared file outside a workspace package, at any path — a shared tsconfig,
   jest preset, lint config or CI script — has no dependents to walk, so list
-  every package that loads it, or fall back to the whole suite and say why. A
+  every package that loads it and all of those packages' transitive dependents, or fall back to the whole suite and say why if either set cannot be determined. A
   list naming only the
   edited package is worse than no line, because it silences the full-suite
   fallback. Detect a workspace from

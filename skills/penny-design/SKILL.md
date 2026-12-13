@@ -78,10 +78,12 @@ an unseen interface is unverified.
 failures outside the requested scope without changing them.**
 
 - [ ] Text contrast at least 4.5:1, large text and control edges 3:1. Measured
-      with `scripts/contrast.py`, not judged by eye. If the background is
-      translucent, pass the real underlayer as the third argument — the default
-      assumes white, and the same two colors can read 4.54:1 over white and
-      1.42:1 over a dark surface.
+      with `scripts/contrast.py`, not judged by eye. Include ancestor opacity
+      and other compositing effects when determining the rendered foreground and
+      background colors, and pass those effective colors to `contrast.py`. If the
+      background is translucent, pass the real underlayer as the third argument —
+      the default assumes white, and the same two colors can read 4.54:1 over
+      white and 1.42:1 over a dark surface.
 - [ ] Everything works by keyboard, with focus always visible.
 - [ ] No sideways scroll at 320 px. Nothing cut off at 200% zoom.
 - [ ] Every control does something. No dead links, no fake buttons.

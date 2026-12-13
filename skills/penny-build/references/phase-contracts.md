@@ -96,11 +96,13 @@ in which case leave `Status` for the orchestrator to set.
   it buries the failure you are looking for in output from packages the diff
   never touched. With no `Packages:` line, run the whole suite — a missing line
   means PLAN found no workspace, not that scoping was skipped.
-- Run the selected suites. Existing tests and characterization tests must pass;
-  new feature and bug-reproduction tests must **fail**, and each must fail for
-  the intended reason (assertion not met / route missing), not from a typo,
-  import error, or missing fixture. Fix broken tests until that is true, and
-  record both results.
+- Run the selected suites. Existing tests and characterization tests must pass,
+  except tests that reproduce the requested bug — record those expected failures
+  separately; IMPLEMENT and VERIFY must make them pass. New feature and
+  bug-reproduction tests must **fail**, and each must fail for the intended
+  reason (assertion not met / route missing), not from a typo, import error, or
+  missing fixture. Fix broken tests until that is true, and record both
+  results.
 - Do **not** write implementation code. Stubs/interfaces only if the language
   needs them to compile — and keep them un-implemented.
 
@@ -234,6 +236,10 @@ destinations cost wildly different amounts:
 | A rule an agent must obey on **every** turn | `CLAUDE.md` | **5 lines per run, hard** |
 | A decision and why it was made | `docs/adr/NNNN-<slug>.md` | one page |
 | A fact, gotcha or environment quirk | `.penny/notes.md` | append, no cap |
+
+On a resumed retry of REMEMBER, inspect existing `CLAUDE.md`, `docs/adr/`, and
+`.penny/notes.md` entries from the interrupted attempt first and reconcile or
+skip them so notes and numbered ADR files are never duplicated.
 
 **The 5-line cap on `CLAUDE.md` is the point of this phase, not a style note.**
 `CLAUDE.md` is re-sent on every turn of every future session, so a line added

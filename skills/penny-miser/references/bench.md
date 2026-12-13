@@ -45,13 +45,15 @@ Totals across sessions are not a scorecard — a big task legitimately costs mor
 
 ## A/B protocol
 
-For Codex, select both sessions with `report --codex --json` and calculate their per-turn delta as described in `templates/BENCH_RESULTS.md`. `session`, `compare`, and `baseline` are Claude-only; skip the baseline commands below.
-
 1. Pick a task you can repeat honestly: a fixed prompt against a fixed commit (`git stash` or a scratch worktree between runs).
-2. Run A in a fresh session (`/clear` first), config unchanged. Note the session id from `node "$B" session latest`.
+2. Run A in a fresh session (`/clear` first), config unchanged:
+   - **Claude:** note the session id from `node "$B" session latest`.
+   - **Codex:** select row A from `node "$B" report --codex --json` and compute its tokens per counted request as `(input + cacheRead + cacheWrite + output) / turns`.
 3. Apply exactly one change (the hook, the CLAUDE.md diet, terse mode, a model switch).
 4. Run B in a fresh session with the identical prompt.
-5. `node "$B" compare <A> <B>`.
+5. Compare A and B:
+   - **Claude:** `node "$B" compare <A> <B>`.
+   - **Codex:** select row B from `node "$B" report --codex --json`, compute its tokens per counted request with the same formula, and when A is nonzero compute `100 × (B − A) / A` (`session`, `compare`, and `baseline` are Claude-only — skip them on Codex).
 6. Record the result in `.penny/bench.md`: date, change, per-turn delta, and whether the task still succeeded. On the first run the file does not exist — copy `"$AGENT_KIT/skills/penny-miser/templates/BENCH_RESULTS.md"` to `.penny/bench.md`, creating `.penny/` if needed — a bare `templates/…` resolves against the user's project, not the installed kit — then append a row to it on every run after that. Never rewrite earlier rows: the value of the ledger is that it shows the change you tried twice and the one you reverted.
 
 Rules: one variable per run, fresh session each time (history skews everything), and record failures — a change that saves 30% of tokens and gets the answer wrong is a loss. Cache state differs between runs, so read `eff input` and `output` separately rather than only the total.

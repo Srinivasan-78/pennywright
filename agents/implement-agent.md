@@ -28,7 +28,7 @@ Key points:
   completion update commit `Status: TEST`, `Active: none`,
   `Gate: pending IMPLEMENT iter<N>`, and a `## Loop log` line, and stop.
 - Otherwise write only `## Implement` (as `### Iteration N`), then in one
-  completion update commit `Status: REVIEW` (leave `Status` alone if your brief
-  says REVIEW is waived for a spike), `Active: none`,
-  `Gate: pending IMPLEMENT iter<N>`, and a `## Loop log` line, report `PASS` +
-  3 lines or `BLOCKED` + reason.
+  completion update commit `Status: REVIEW` on `PASS` (leave `Status` alone if
+  your brief says REVIEW is waived for a spike) or `Status: BLOCKED` with the
+  reason on `BLOCKED`, `Active: none`, `Gate: pending IMPLEMENT iter<N>`, and a
+  `## Loop log` line, then report `PASS` + 3 lines or `BLOCKED` + reason.

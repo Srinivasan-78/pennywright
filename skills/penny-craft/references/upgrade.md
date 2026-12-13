@@ -64,9 +64,10 @@ npm pack <codemod>@<exact>                  # run in an empty temp dir: fetch th
 Then run `references/guard.md` over the unpacked codemod (and over the upgrade
 candidate below) **before** any install into the project. Whenever any install
 step runs before vetting completes, pass `--ignore-scripts` (mandatory, not
-optional), since install scripts run before you have read anything. Only after
-vetting passes should you run the codemod from the unpacked temp dir or an
-isolated install.
+optional), since install scripts run before you have read anything. Resolve the
+codemod's complete runtime dependency tree and run `references/guard.md` over
+every package in it. Only after every package passes should you run the codemod
+from the unpacked temp dir or an isolated install.
 
 The re-vet below covers the upgraded release, not the codemod — usually a
 separate package, often a different maintainer, and the thing you are about to

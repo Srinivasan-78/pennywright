@@ -144,6 +144,7 @@ fn declared_paths_from(root: &Path, val: &serde_json::Value, sub: &str) -> Vec<P
     let entries: Vec<&str> = match val.get(sub) {
         Some(serde_json::Value::String(s)) => vec![s.as_str()],
         Some(serde_json::Value::Array(a)) => a.iter().filter_map(|v| v.as_str()).collect(),
+        Some(serde_json::Value::Object(_)) if sub == "commands" => return Vec::new(),
         Some(serde_json::Value::Object(m)) => m
             .values()
             .filter_map(|v| v.get("source").and_then(|s| s.as_str()))
@@ -264,10 +265,22 @@ fn inline_commands(claude_home: &Path) -> usize {
         let ManifestState::Valid(val) = read_plugin_manifest(&root) else {
             continue;
         };
+        let Ok(root_real) = fs::canonicalize(&root) else {
+            continue;
+        };
         if let Some(map) = val.get("commands").and_then(|v| v.as_object()) {
             count += map
                 .values()
-                .filter(|v| v.is_object() && v.get("source").and_then(|s| s.as_str()).is_none())
+                .filter(|v| {
+                    let Some(obj) = v.as_object() else {
+                        return false;
+                    };
+                    match obj.get("source").and_then(|s| s.as_str()) {
+                        Some(src) => fs::canonicalize(root.join(src))
+                            .is_ok_and(|p| p.starts_with(&root_real)),
+                        None => true,
+                    }
+                })
                 .count();
         }
     }

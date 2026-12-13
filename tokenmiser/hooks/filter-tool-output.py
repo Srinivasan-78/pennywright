@@ -90,9 +90,12 @@ RULES: list[tuple[str, str]] = [
     # linters: findings only
     (r"^(npx eslint|eslint|ruff check|flake8|golangci-lint run|clippy|cargo clippy)\b",
      "{cmd} 2>&1 | grep -E -v '^\\s*$' | awk 'NR<=80'" + STATUS),
-    # log sources: error lines only
+    # log sources: error lines only (capture producer status in `if` so `set -eo pipefail` cannot abort on grep exit 1)
     (r"^(docker logs|kubectl logs|journalctl|heroku logs)\b",
-     "{cmd} 2>&1 | grep -E -i '(error|fatal|panic|exception|traceback)' | tail -60" + STATUS),
+     "if {cmd} 2>&1 | grep -E -i '(error|fatal|panic|exception|traceback)' | tail -60; "
+     "then s=${{PIPESTATUS[0]:-${{pipestatus[1]}}}}; "
+     "else s=${{PIPESTATUS[0]:-${{pipestatus[1]}}}}; fi; "
+     "echo \"[tokenmiser] exit=$s, output filtered\"; exit $s"),
     (r"^git log\b", "{cmd} --oneline | awk 'NR<=30'" + STATUS),
     (r"^git diff\b", "{cmd} | awk 'NR<=400'" + STATUS),
     (r"^git show\b", "{cmd} | awk 'NR<=300'" + STATUS),
@@ -257,6 +260,7 @@ CASES = [
     ("cat README.md", False),
     ("ls -la", False),
     ("echo hi", False),
+    ("journalctl -u app", True),
 ]
 
 
@@ -282,7 +286,7 @@ def selftest() -> int:
             print(f"FAIL {pattern}: PIPESTATUS with no zsh fallback")
         # Any rule that pipes the wrapped command must recover its status, or a
         # failing command reports the status of the last stage instead.
-        if "{cmd} |" in template and "PIPESTATUS" not in template:
+        if re.search(r"\{cmd\}\s*(?:2>&1\s*)?\|", template) and "PIPESTATUS" not in template:
             failures += 1
             print(f"FAIL {pattern}: pipes {{cmd}} without recovering its exit status")
 
