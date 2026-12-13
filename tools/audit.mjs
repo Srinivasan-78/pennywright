@@ -26,7 +26,26 @@ import path from 'node:path';
 
 const ROOT = process.cwd();
 const p = (...a) => path.join(ROOT, ...a);
-const read = (f) => fs.readFileSync(f, 'utf8');
+// Files the audit walks are known to exist. Files it names by a fixed path may
+// not, and a missing one is exactly what the audit exists to report -- so it
+// must not die reading it. An unhandled ENOENT prints a Node stack trace
+// instead of the grouped report, which reads as "the audit is broken" rather
+// than "a file the plugin needs is gone", and nothing else is checked after it.
+const missingFiles = [];
+const read = (f) => {
+  try {
+    return fs.readFileSync(f, 'utf8');
+  } catch {
+    // Report and return '' rather than throwing or returning null. Throwing
+    // prints a Node stack trace instead of the grouped report, which reads as
+    // "the audit is broken" rather than "a file the plugin needs is gone", and
+    // stops every later check from running. Returning null would crash the
+    // first `.matchAll` downstream. '' is safe everywhere, and the recorded
+    // path keeps it from being a silent pass.
+    missingFiles.push(path.relative(ROOT, f).replace(/\\/g, '/'));
+    return '';
+  }
+};
 const ls = (d) => (fs.existsSync(d) ? fs.readdirSync(d) : []);
 const issues = [];
 const seen = new Set();
@@ -164,7 +183,7 @@ for (const a of AGENTS) {
 // scout-agent is spawned speculatively; its brief is the only thing bounding it,
 // so it must be structurally incapable of editing.
 {
-  const f = fm(read(p('agents', 'scout-agent.md')) || '');
+  const f = fm(read(p('agents', 'scout-agent.md')));
   if (f && /\bWrite\b|\bEdit\b/.test(f.tools || '')) add('agent', `scout-agent: tools include a write tool (${f.tools})`);
 }
 
@@ -622,6 +641,10 @@ for (const d of SKILLS) {
 }
 
 // ---------------------------------------------------------------- report
+for (const f of [...new Set(missingFiles)]) {
+  add('missing', `${f} does not exist — the plugin ships it and the audit checks it`);
+}
+
 const head = `scanned ${ALL.length} files | skills ${SKILLS.length} `
   + `| agents ${AGENTS.length} | commands ${CMDS.length} | codex ${CTOML.length}`;
 console.log(head);
