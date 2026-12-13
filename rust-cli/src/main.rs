@@ -73,7 +73,10 @@ fn path_is_pruned(path: &Path) -> bool {
     if comps.iter().any(|c| *c == "node_modules") {
         return true;
     }
-    if comps.windows(2).any(|w| w[0] == "plugins" && w[1] == "marketplaces") {
+    if comps
+        .windows(2)
+        .any(|w| w[0] == "plugins" && w[1] == "marketplaces")
+    {
         return true;
     }
     if comps.iter().any(|c| *c == "plugins")
@@ -164,7 +167,13 @@ fn enabled_plugins_map(claude_home: &Path, cwd: &Path) -> std::collections::Hash
         .ok()
         .filter(|s| !s.is_empty())
         .map(PathBuf::from)
-        .map(|p| if p.is_dir() { p.join("managed-settings.json") } else { p })
+        .map(|p| {
+            if p.is_dir() {
+                p.join("managed-settings.json")
+            } else {
+                p
+            }
+        })
         .unwrap_or_else(|| {
             if cfg!(target_os = "macos") {
                 PathBuf::from("/Library/Application Support/ClaudeCode/managed-settings.json")
@@ -223,7 +232,9 @@ fn enabled_plugins_map(claude_home: &Path, cwd: &Path) -> std::collections::Hash
                     .and_then(|o| String::from_utf8(o.stdout).ok())
                     .and_then(|s| s.trim().parse::<u32>().ok());
                 let owned_or_missing = |p: &Path| -> bool {
-                    let Some(uid) = euid else { return true; };
+                    let Some(uid) = euid else {
+                        return true;
+                    };
                     match fs::metadata(p) {
                         Ok(m) => m.uid() == uid,
                         Err(e) if e.kind() == std::io::ErrorKind::NotFound => true,
@@ -301,10 +312,14 @@ fn plugin_roots(claude_home: &Path, cwd: &Path) -> Vec<PathBuf> {
                             for item in items {
                                 let scope = item.get("scope").and_then(|s| s.as_str());
                                 if matches!(scope, Some("project" | "local")) {
-                                    let Some(proj) = item.get("projectPath").and_then(|s| s.as_str()) else {
+                                    let Some(proj) =
+                                        item.get("projectPath").and_then(|s| s.as_str())
+                                    else {
                                         continue;
                                     };
-                                    let (Ok(proj_real), Ok(cwd_real)) = (fs::canonicalize(proj), fs::canonicalize(cwd)) else {
+                                    let (Ok(proj_real), Ok(cwd_real)) =
+                                        (fs::canonicalize(proj), fs::canonicalize(cwd))
+                                    else {
                                         continue;
                                     };
                                     if proj_real != cwd_real {
@@ -349,7 +364,12 @@ fn plugin_roots(claude_home: &Path, cwd: &Path) -> Vec<PathBuf> {
     roots
 }
 
-fn push_default_dir_or_root_skill(out: &mut Vec<PathBuf>, root: &Path, sub: &str, has_manifest_key: bool) {
+fn push_default_dir_or_root_skill(
+    out: &mut Vec<PathBuf>,
+    root: &Path,
+    sub: &str,
+    has_manifest_key: bool,
+) {
     let Ok(root_real) = fs::canonicalize(root) else {
         return;
     };
