@@ -118,9 +118,9 @@ get it safely.
 
 ## Destructive steps
 
-`DROP TABLE`, `DROP COLUMN`, `TRUNCATE`, and any `DELETE` or `UPDATE` without a
-key in the `WHERE` clause are **not migrations you may run on your own
-judgment.** Before any of them:
+`DROP TABLE`, `DROP COLUMN`, `TRUNCATE`, and any `DELETE` or `UPDATE` not
+restricted to one row by a unique-key equality are **not migrations you may run
+on your own judgment.** Before any of them:
 
 1. Run `references/guard.md` over the statement. It is the pillar's safety read
    and it exists for exactly this.

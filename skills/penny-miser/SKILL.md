@@ -83,7 +83,7 @@ expansion fails with a confusing "No such file" naming only the first word.
 
 ## Order that pays
 
-1. `bench`: save a baseline, or you will never know.
+1. `bench`: under repo-only scope, use the repo-scoped report on Claude (`--project .`). Save a baseline only under machine-wide scope or with explicit consent. On Codex, follow the A/B procedure in `references/bench.md`.
 2. `audit`: find the largest sink.
 3. `/penny-setup`: filter hook, tiers, pruning. Once per machine.
 4. `session`, `read`, `prompt`: the daily habits.

@@ -1,6 +1,6 @@
 ---
 description: "Browser tests and automation with Playwright: setup, patterns, examples"
-argument-hint: "[setup|write|look|debug|verify|examples|question]"
+argument-hint: "[setup|write|look|debug|verify|examples|question|help]"
 ---
 
 Invoke the `penny-build` skill for browser work only. Do not start its loop.
@@ -19,7 +19,7 @@ sections needed to answer the mode and target.
 | `verify` | §5 Verify the install |
 | `examples` | §6 Examples |
 | `question` | whichever section answers it |
-| *(no argument)* | list the modes above and stop; do not read a section |
+| `help` or *(no argument)* | list the modes above and stop; do not read a section |
 
 Pattern specs are in `skills/penny-build/examples/` — they target `example.com`,
 so they show the shape but do not pass as-is. For `question` and `examples`,

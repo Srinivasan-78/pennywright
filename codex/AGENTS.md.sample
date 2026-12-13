@@ -121,7 +121,11 @@ For a fresh run only, before the initial PLAN: record `Status`, `Active: none`,
 `git rev-parse HEAD` (preserve `PlanReentries` and `Baseline` on resume and PLAN
 loop-backs). Before spawning any phase, confirm that no live worker owns
 `Active` — if a worker is live, wait for it without changing `Active`;
-otherwise, generate a unique `Attempt ID`, write `Active: <PHASE> (<attempt-id>)`, and
+otherwise, acquire `BUILD_STATE.lock` with `mkdir BUILD_STATE.lock` (if it
+exists, wait and retry without changing `Active`; remove an existing lock only
+after confirming its owner process is dead). Inside the lock, re-read `Active`,
+generate a unique `Attempt ID`, write `Active: <PHASE> (<attempt-id>)`,
+release the lock with `rmdir BUILD_STATE.lock`, and
 pass that `Attempt ID` plus the completion protocol (`verify Active matches
 phase and Attempt ID before committing Status, Active: none, Gate: pending
 <PHASE> iter<N> (<attempt-id>), and a ## Loop log line`). REVIEW and VERIFY

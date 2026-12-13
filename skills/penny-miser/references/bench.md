@@ -10,16 +10,19 @@ node "$B" report --since 7d --top 10     # heaviest sessions, totals, ratios
 node "$B" report --project . --since 24h # this repo only
 node "$B" session latest                 # one session: tools, models, per-turn
 node "$B" compare <sessA> <sessB>        # two runs of the same task
-node "$B" baseline save pre              # snapshot everything, before the change
-node "$B" baseline save post             # again, after a week of real work
-node "$B" baseline diff pre post         # "post" row is only what was added after "pre"
+node "$B" baseline list                  # check what snapshots exist; pick two unused labels
+node "$B" baseline save <before-label>   # snapshot before the measured work
+node "$B" baseline save <after-label>    # snapshot after a week of real work
+node "$B" baseline diff <before-label> <after-label>  # only what was added between them
 node "$B" report --main-only             # exclude subagent (sidechain) turns
 node "$B" baseline list                  # what snapshots exist
 node "$B" report --json                  # machine-readable
 node "$B" report --codex                 # Codex rollout logs instead of Claude's
 node "$B" report --by-agent              # subagent spend split per agent
 ```
-No `AGENT_KIT` set? Export it first — `/penny-doctor` reports it when it is missing.
+Resolve `AGENT_KIT` using `../SKILL.md` before running these examples. In
+repo-only Codex, resolve it and set `B` in the same shell call as each command,
+or invoke the script by its resolved absolute path.
 
 Usage records are deduplicated by request id — Claude Code writes several log lines per assistant response, and counting them all inflates a session by 2-3x. `session <id>` prints how many were skipped.
 

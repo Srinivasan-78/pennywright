@@ -51,14 +51,18 @@ evaluating terminal status branches (`DONE`, `BLOCKED`). Then branch on
 `Status`:**
 
 - **`Status: BLOCKED` and the user has answered what blocked it** → the run is
-  not over, it is waiting. Re-read the header first, bind the answer and retry
-  to the blocked attempt, and publish the transition together as one recoverable
-  update: append the user's answer (naming the blocked phase and attempt) to
-  `## Request` and instruct the retried phase to read that answer before
-  starting, set `Status` to the phase that blocked (named in the last
-  `## Loop log` line), set `Active` to that phase, and clear any `Gate: pending`
-  from the blocked attempt (e.g. `Gate: applied`) before spawning. Starting
-  fresh here would discard a completed PLAN over one missing decision.
+  not over, it is waiting. Acquire `BUILD_STATE.lock` using the lock procedure
+  at lines 105–124, re-read the header inside the lock, and confirm that
+  `Status` (`BLOCKED`), `Active`, and the last `## Loop log` line still identify
+  the blocked phase and attempt. If they match, publish the transition together
+  as one recoverable update: append the user's answer (naming the blocked phase
+  and attempt) to `## Request` and instruct the retried phase to read that answer
+  before starting, set `Status` to the phase that blocked, set `Active` to that
+  phase (`<PHASE> (<new-attempt-id>)`), and clear any `Gate: pending` from the
+  blocked attempt (e.g. `Gate: applied`), then release the lock and spawn. If
+  they do not match, release the lock without changing state and report the
+  current owner. Starting fresh here would discard a completed PLAN over one
+  missing decision.
 - **`Status: DONE` or `BLOCKED`, and the user has given a genuinely new
   request** → first normalize any legacy header and perform its required
   revalidation (lines 84–93); then, if `Status` is `DONE` and `Gate` still starts

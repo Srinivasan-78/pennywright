@@ -90,9 +90,9 @@ alone:
    in-flight writes. Reconcile and compare after they finish. Switch reads only
    after reconciliation succeeds (or keep the new reader compatible with old-only
    events).
-5. **Remove** the old shape only after all supported callers have migrated and
-   all producers have stopped sending it and their queued events have drained.
-   Otherwise, retain it in a supported API version.
+5. **Remove** the old shape only after all supported callers have migrated, all
+   producers have stopped sending it, and queued and in-flight operations using
+   it have drained. Otherwise, retain it in a supported API version.
 
 Each step deploys by itself, but they are not all reversible. **Steps 1 to 3
 can be rolled back while reads use the old shape (if old-only writes resume,

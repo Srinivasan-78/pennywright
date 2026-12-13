@@ -14,7 +14,7 @@ must not modify `~/.claude/hooks/` or `~/.claude/settings.json`.
 
 ## What it rewrites
 
-Test runners keep failures with 5 lines of context; builds and type checks keep errors; installs keep the tail; linters keep findings; container and journal logs keep error lines; `git log` gets `--oneline | head -30`; `git diff` and `git show` are capped; unbounded `find` is capped.
+Test runners keep failures with 5 lines of context; builds and type checks keep matching error lines (some diagnostics may be omitted); installs keep the tail; linters keep findings; container and journal logs keep error lines; `git log` gets `--oneline | head -30`; `git diff` and `git show` are capped; unbounded `find` is capped.
 
 Left untouched: anything already piped or redirected, any compound command (`&&`, `||`, `;`), and already-bounded forms such as `git log -1 --format=%H` or `git diff --stat` — appending a pipe there would change what runs.
 

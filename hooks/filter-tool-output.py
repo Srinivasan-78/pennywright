@@ -48,7 +48,7 @@ CONFIG_PATH = os.path.join(
 # `#` because anything appended after it is commented out, so the rewrite is
 # inert while the hook reports having filtered. `(` and `)` because a subshell
 # or a glob group changes where the appended pipe attaches.
-SHELL_OPS = ("|", "&", ";", ">", "<", "$(", "`", "\n", "#", "(", ")", "$?", "${?")
+SHELL_OPS = ("|", "&", ";", ">", "<", "$(", "`", "\n", "#", "(", ")", "$?", "${?", "$_", "${_")
 
 # Commands that must never be rewritten even though they match a rule prefix.
 SKIP_IF = {
@@ -284,6 +284,9 @@ CASES = [
     ("npm test &", False),                    # backgrounded: a rewrite would exit 0 at once
     ("npm test # note", False),               # trailing comment would swallow the filter
     ("(cd sub && npm test)", False),          # subshell
+    ('npm test "$_"', False),
+    ('npm test "${_}"', False),
+    ('npm test "$?"', False),
     ("npm test 2>&1", False),                 # already redirected
     ("git log", True),
     ("git log --oneline", False),             # already bounded

@@ -397,12 +397,27 @@ function rateFor(model) {
   }
   return best?.v || r.default || null;
 }
+/** Validate a rate entry: zero is valid, missing or non-numeric rates are not. */
+function validRate(p) {
+  return Boolean(
+    p && typeof p === 'object'
+    && typeof p.input === 'number' && Number.isFinite(p.input) && p.input >= 0
+    && typeof p.output === 'number' && Number.isFinite(p.output) && p.output >= 0
+    && (p.cacheRead === undefined || (typeof p.cacheRead === 'number' && Number.isFinite(p.cacheRead) && p.cacheRead >= 0))
+    && (p.cacheWrite === undefined || (typeof p.cacheWrite === 'number' && Number.isFinite(p.cacheWrite) && p.cacheWrite >= 0))
+  );
+}
+function allModelsPriced(a) {
+  return Object.entries(a.perModel || {}).every(
+    ([m, u]) => (u.input + u.cacheRead + u.cacheWrite + u.output) === 0 || validRate(rateFor(m))
+  );
+}
 /** Per-model cost, so a mixed Haiku/Opus session is not priced at one rate. */
 function cost(a) {
   let sum = 0, priced = false;
   for (const [model, u] of Object.entries(a.perModel)) {
     const p = rateFor(model);
-    if (!p || !p.input) continue;
+    if (!validRate(p)) continue;
     priced = true;
     sum += (u.input * p.input
       + u.cacheRead * (p.cacheRead ?? p.input * 0.1)
@@ -470,10 +485,7 @@ function printByAgent(a) {
   rows.sort((x, y) => total(y[1]) - total(x[1]));
   console.log(`\n${'agent'.padEnd(28)} ${'total'.padStart(8)} ${'in(eff)'.padStart(8)} ${'out'.padStart(7)} ${'turns'.padStart(5)} ${'/turn'.padStart(7)}`);
   for (const [name, g] of rows) {
-    const allPriced = Object.entries(g.perModel || {}).every(
-      ([m, u]) => (u.input + u.cacheRead + u.cacheWrite + u.output) === 0 || rateFor(m)
-    );
-    const c = allPriced ? cost(g) : null;
+    const c = allModelsPriced(g) ? cost(g) : null;
     console.log(`${name.slice(0, 28).padEnd(28)} ${k(total(g)).padStart(8)} ${k(effIn(g)).padStart(8)} ${k(g.output).padStart(7)} ${String(g.turns).padStart(5)} ${k(perTurn(g)).padStart(7)}${c === null ? '' : ('  $' + c.toFixed(2)).padStart(9)}`);
   }
   const unnamed = rows.filter(([n]) => n === 'unnamed' || n.startsWith('unnamed:'));
@@ -603,10 +615,7 @@ function report() {
     return;
   }
   const sum = sumAcc(rows.map((r) => r.acc));
-  const fullPriced = (a) => Object.entries(a.perModel || {}).every(
-    ([m, u]) => (u.input + u.cacheRead + u.cacheWrite + u.output) === 0 || rateFor(m)
-  );
-  const pricedAcc = (a) => (fullPriced(a) ? a : { ...a, perModel: {} });
+  const pricedAcc = (a) => (allModelsPriced(a) ? a : { ...a, perModel: {} });
   console.log(HEAD);
   for (const r of rows.slice(0, top)) console.log(fmtRow(label(r), pricedAcc(r.acc)));
   if (rows.length > top) console.log(`${`... ${rows.length - top} more`.padEnd(38)}`);
@@ -746,9 +755,7 @@ function baseline() {
     const added = deltas.filter((r) => !r.shrank && r.turns > 0);
     const hasPartialPrice = added.some((r) => (r.input + r.cacheRead + r.cacheWrite + r.output) > 0 && Object.keys(r.perModel).length === 0);
     const a = sumAcc(aRows), b = sumAcc(added);
-    const allPriced = Object.entries(b.perModel || {}).every(
-      ([m, u]) => (u.input + u.cacheRead + u.cacheWrite + u.output) === 0 || rateFor(m)
-    );
+    const allPriced = allModelsPriced(b);
     if (hasPartialPrice || !allPriced) b.perModel = {};
     console.log(HEAD); console.log(fmtRow(la, a)); console.log(fmtRow(`${lb} (added since ${la})`, b));
     if (incomplete.size) {

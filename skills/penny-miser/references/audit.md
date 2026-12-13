@@ -46,7 +46,8 @@ Find the fattest tool results directly:
 ```bash
 python3 - <<'PY'
 import json,glob,os
-f=max(glob.glob(os.path.join(os.environ.get('CLAUDE_CONFIG_DIR') or os.path.expanduser('~/.claude'),'projects','*','*.jsonl')),key=os.path.getmtime,default=None)
+config_dir = os.environ.get('CLAUDE_CONFIG_DIR') or os.path.expanduser('~/.claude')
+f=max(glob.glob(os.path.join(glob.escape(config_dir),'projects','*','*.jsonl')),key=os.path.getmtime,default=None)
 if f is None:
     print('No session logs in the active Claude config; tool-result usage is unavailable.')
     raise SystemExit(0)

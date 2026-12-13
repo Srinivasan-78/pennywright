@@ -97,9 +97,11 @@ reviews:
     custom_checks:
       - name: agent-mirror-sync
         mode: error
+        uses_linked_issues: false
         instructions: If any agents/*.md changed, the matching codex/agents/*.toml changed too, and vice versa.
       - name: audit-covers-new-invariant
         mode: warning
+        uses_linked_issues: false
         instructions: A new hard rule in AGENTS.md has a matching check in tools/audit.mjs.
   finishing_touches:
     docstrings:

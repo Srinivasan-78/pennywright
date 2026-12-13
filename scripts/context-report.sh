@@ -159,7 +159,7 @@ if [ -n "$PY_BIN" ] && [ -f "$CLAUDE_HOME/plugins/installed_plugins.json" ]; the
       fi
       ;;
   esac
-  if REG_OUT=$("$PY_BIN" - "$CLAUDE_HOME/plugins/installed_plugins.json" "$PROJECT_ROOT" "$CLAUDE_HOME/settings.json" "$PWD/.claude/settings.json" "$PWD/.claude/settings.local.json" "$LOCAL_SF" "$MANAGED_SF" <<'PY' 2>/dev/null
+  if REG_OUT=$("$PY_BIN" - "$CLAUDE_HOME/plugins/installed_plugins.json" "$PROJECT_ROOT" "$CLAUDE_HOME/settings.json" "$PROJECT_ROOT/.claude/settings.json" "$PWD/.claude/settings.local.json" "$LOCAL_SF" "$MANAGED_SF" <<'PY' 2>/dev/null
 import json, os, sys
 project_root = sys.argv[2]
 try:
@@ -184,7 +184,12 @@ for sf in sys.argv[3:]:
         continue
 seen = set()
 for plugin_key, entry in data.items():
-    items = entry if isinstance(entry, list) else ([entry] if isinstance(entry, dict) else [])
+    if isinstance(entry, list):
+        items = entry
+    elif isinstance(entry, dict):
+        items = [entry]
+    else:
+        sys.exit(2)
     for item in items:
         if not isinstance(item, dict):
             continue
@@ -374,6 +379,65 @@ count_frontmatter() { # [--by-path] pattern dir... -> "count<TAB>tokens"
   local by_path=0
   if [ "${1:-}" = "--by-path" ]; then by_path=1; shift; fi
   local pat="$1"; shift
+  if [ -n "$PY_BIN" ]; then
+    find "$@" -name "$pat" "${PRUNE[@]}" -print0 2>/dev/null | "$PY_BIN" -c '
+import os, sys
+by_path = sys.argv[1] == "1"
+raw = sys.stdin.buffer.read().split(b"\0")
+seen = set()
+count = 0
+chars = 0
+for bpath in raw:
+    if not bpath:
+        continue
+    f = os.fsdecode(bpath)
+    if sys.platform == "win32" and len(f) >= 3 and f[0] == "/" and f[1].isalpha() and f[2] == "/":
+        f = f[1].upper() + ":" + f[2:]
+    if os.path.islink(f) or not os.path.isfile(f):
+        continue
+    norm = f.replace("\\", "/")
+    if "/node_modules/" in norm or norm.endswith("/node_modules") or "/plugins/marketplaces/" in norm or norm.endswith("/plugins/marketplaces"):
+        continue
+    cur = norm
+    pruned = False
+    while cur and cur != "/" and cur != ".":
+        base = os.path.basename(cur)
+        par = os.path.dirname(cur)
+        if par == cur:
+            break
+        if base == "tokenmiser" and os.path.isfile(os.path.join(par, ".claude-plugin", "plugin.json")):
+            pruned = True
+            break
+        cur = par
+    if pruned:
+        continue
+    try:
+        st = os.stat(f)
+        key = os.path.realpath(f) if by_path else (st.st_dev, st.st_ino)
+    except OSError:
+        continue
+    if key in seen:
+        continue
+    try:
+        text = open(f, "r", encoding="utf-8").read()
+    except (OSError, UnicodeDecodeError):
+        continue
+    seen.add(key)
+    fm_chars = 0
+    n = 0
+    for line in text.splitlines(True):
+        s = line.rstrip("\r\n")
+        if s.strip() == "---":
+            n += 1
+            continue
+        if n == 1:
+            fm_chars += len(line.replace("\r\n", "\n").encode("utf-8"))
+    count += 1
+    chars += fm_chars
+sys.stdout.buffer.write(f"{count}\t{chars // 4}\n".encode("utf-8"))
+' "$by_path" 2>/dev/null
+    return 0
+  fi
   local count=0 chars=0 f real fm_chars seen=$'\n'
   while IFS= read -r -d '' f; do
     [ -f "$f" ] && [ ! -L "$f" ] && [ -r "$f" ] || continue
@@ -398,9 +462,7 @@ count_frontmatter() { # [--by-path] pattern dir... -> "count<TAB>tokens"
       real=$(fileid "$f")
     fi
     case "$seen" in *$'\n'"$real"$'\n'*) continue ;; esac
-    if [ -n "$PY_BIN" ]; then
-      "$PY_BIN" -c 'import sys; open(sys.argv[1], encoding="utf-8").read()' "$f" 2>/dev/null || continue
-    elif command -v iconv >/dev/null 2>&1; then
+    if command -v iconv >/dev/null 2>&1; then
       iconv -f UTF-8 -t UTF-8 "$f" >/dev/null 2>&1 || continue
     fi
     fm_chars=$(set -o pipefail; awk '{sub(/\r$/, "")} /^---[[:space:]]*$/{n++; next} n==1' "$f" 2>/dev/null | wc -c) || continue

@@ -197,7 +197,7 @@ if [ "$skills_dir" = ".agents/skills" ]; then
   parent_dir=$(dirname "$skills_dir")
   case "$parent_dir" in /*|..|../*|*/..|*/../*) echo "Refusing to write outside repo: $parent_dir" >&2; exit 1 ;; esac
   if [ -e "$parent_dir" ] || [ -L "$parent_dir" ]; then
-    parent_real=$(cd "$parent_dir" 2>/dev/null && pwd -P) || { echo "Invalid parent: $parent_dir" >&2; exit 1 ;; }
+    parent_real=$(cd "$parent_dir" 2>/dev/null && pwd -P) || { echo "Invalid parent: $parent_dir" >&2; exit 1; }
     case "$parent_real" in "$repo_real"|"$repo_real"/*) ;; *) echo "Refusing to write outside repo: $parent_real" >&2; exit 1 ;; esac
   fi
   if [ -e "$skills_dir" ] || [ -L "$skills_dir" ]; then

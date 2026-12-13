@@ -256,7 +256,11 @@ fn resolve_git_root(cwd: &Path, follow_worktree_commondir: bool) -> PathBuf {
     }
 }
 
-fn enabled_plugins_map(claude_home: &Path, cwd: &Path) -> std::collections::HashMap<String, bool> {
+fn enabled_plugins_map(
+    claude_home: &Path,
+    cwd: &Path,
+    project_root: &Path,
+) -> std::collections::HashMap<String, bool> {
     let mut enabled = std::collections::HashMap::new();
     let managed = env::var("CLAUDE_CODE_MANAGED_SETTINGS_PATH")
         .ok()
@@ -282,7 +286,7 @@ fn enabled_plugins_map(claude_home: &Path, cwd: &Path) -> std::collections::Hash
     let local_sf = main_root.join(".claude").join("settings.local.json");
     for sf in [
         claude_home.join("settings.json"),
-        cwd.join(".claude").join("settings.json"),
+        project_root.join(".claude").join("settings.json"),
         cwd.join(".claude").join("settings.local.json"),
         local_sf,
         managed,
@@ -309,8 +313,8 @@ fn plugin_roots_with_source(claude_home: &Path, cwd: &Path) -> (Vec<PathBuf>, bo
     if !plugins.exists() {
         return (Vec::new(), true);
     }
-    let enabled = enabled_plugins_map(claude_home, cwd);
     let project_root = resolve_git_root(cwd, false);
+    let enabled = enabled_plugins_map(claude_home, cwd, &project_root);
     let installed_file = plugins.join("installed_plugins.json");
     if let Ok(raw) = fs::read_to_string(&installed_file) {
         if let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) {
@@ -323,17 +327,21 @@ fn plugin_roots_with_source(claude_home: &Path, cwd: &Path) -> (Vec<PathBuf>, bo
                 };
                 if let Some(maybe_map) = valid_plugins {
                     let mut roots = Vec::new();
+                    let mut malformed_entry = false;
                     if let Some(map) = maybe_map {
                         for (plugin_key, entry) in map {
                             let explicit_enabled = enabled.get(plugin_key).copied();
-                            if explicit_enabled == Some(false) {
-                                continue;
-                            }
                             let items: Vec<&serde_json::Value> = match entry {
                                 serde_json::Value::Array(arr) => arr.iter().collect(),
                                 obj @ serde_json::Value::Object(_) => vec![obj],
-                                _ => Vec::new(),
+                                _ => {
+                                    malformed_entry = true;
+                                    break;
+                                }
                             };
+                            if explicit_enabled == Some(false) {
+                                continue;
+                            }
                             for item in items {
                                 let scope = item.get("scope").and_then(|s| s.as_str());
                                 if matches!(scope, Some("project" | "local")) {
@@ -376,9 +384,11 @@ fn plugin_roots_with_source(claude_home: &Path, cwd: &Path) -> (Vec<PathBuf>, bo
                             }
                         }
                     }
-                    roots.sort();
-                    roots.dedup();
-                    return (roots, false);
+                    if !malformed_entry {
+                        roots.sort();
+                        roots.dedup();
+                        return (roots, false);
+                    }
                 }
             }
         }

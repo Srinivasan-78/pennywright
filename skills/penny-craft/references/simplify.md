@@ -85,7 +85,19 @@ already lost.
 ### The ledger (`debt` mode)
 
 ```bash
-{ git grep -n "shortcut:" 2>/dev/null; rg -n --hidden "shortcut:" --glob '!.git' --glob '!node_modules' --glob '!dist' .; } | cut -d: -f1,2 | sed 's|^\./||' | sort -u
+python3 - <<'PY'
+import os, re, subprocess
+out = subprocess.run(["git", "grep", "-nz", "shortcut:"], capture_output=True).stdout
+if not out:
+    out = subprocess.run(["rg", "-n0", "--hidden", "shortcut:", "--glob", "!.git", "--glob", "!node_modules", "--glob", "!dist", "."], capture_output=True).stdout
+seen = set()
+for rec in out.splitlines():
+    if b"\x00" not in rec: continue
+    path, rest = rec.split(b"\x00", 1)
+    m = re.match(rb"(\d+):", rest)
+    if m: seen.add((path.decode("utf-8", "replace").removeprefix("./"), int(m.group(1))))
+for p, ln in sorted(seen): print(f"{p}:{ln}")
+PY
 ```
 
 Inspect reported locations only through a redacted tool — never print matched

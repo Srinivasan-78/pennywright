@@ -144,8 +144,9 @@ flowchart TD
 Each phase runs as its own subagent and writes its section of `BUILD_STATE.md`.
 That file is where the verbose evidence lives — full logs, long diffs — precisely
 so it stays out of the orchestrator's context. REVIEW sends the run back to
-IMPLEMENT while any blocking finding is unresolved; VERIFY emits the `PASS`/`FAIL`
-that ends the loop.
+IMPLEMENT while any blocking finding is unresolved; VERIFY sends failures back
+to IMPLEMENT or PLAN and advances to REMEMBER on PASS, subject to the loop
+limits.
 
 ---
 

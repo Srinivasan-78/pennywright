@@ -332,7 +332,7 @@ flowchart LR
 
 - **Test runners** keep failures plus five lines of context. **Builds** keep errors. **Installers** keep the tail. **Linters** keep findings. **`git log`** gets `--oneline | head -30`. **`git diff`** and **`git show`** are capped. Unbounded **`find`** is capped.
 - Anything already piped, redirected, or joined with `&&` is left completely alone — appending a pipe there would change what actually runs.
-- Built-in filters capture the producer's exit status (`${PIPESTATUS[0]:-${pipestatus[1]}}`) and print a one-line `[tokenmiser] exit=N` marker, **so a hidden failure can never read as a pass.** The fallback covers zsh, which has no `PIPESTATUS` and indexes arrays from 1. Caps use `awk 'NR<=N'` rather than `head -N`, which would SIGPIPE the producer and turn a long passing run into exit 141. Custom rules are formatted but not wrapped, so they must preserve the producer's exit status themselves.
+- When a built-in filter rewrites a command, it prints the producer's exit status (`${PIPESTATUS[0]:-${pipestatus[0]:-${pipestatus[1]}}}`) and a one-line `[tokenmiser] exit=N` marker, **so a hidden failure can never read as a pass.** If the shell already has an `EXIT` trap or the hook cannot safely inspect it, the hook runs the original command unchanged without a marker. The fallback covers zsh, which has no `PIPESTATUS` and indexes arrays from 1 (or 0 under `KSH_ARRAYS`). Caps use `awk 'NR<=N'` rather than `head -N`, which would SIGPIPE the producer and turn a long passing run into exit 141. Custom rules are formatted but not wrapped, so they must preserve the producer's exit status themselves.
 
 Add your own rules without touching the script — `~/.claude/tokenmiser-filter.json`:
 
