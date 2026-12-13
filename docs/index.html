@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pennywright — a utility belt for coding agents</title>
+<meta name="description" content="Pennywright makes a coding agent classify your request first, then follow a workflow with numeric caps and bounded subagents. Claude Code, with a Codex mirror.">
+<link rel="canonical" href="https://srinidevops.com/pennywright/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Pennywright">
+<meta property="og:title" content="Pennywright — a utility belt for coding agents">
+<meta property="og:description" content="Route the request first, then follow a workflow with numeric caps and bounded subagents. No build step, no dependencies.">
+<meta property="og:url" content="https://srinidevops.com/pennywright/">
+<meta property="og:image" content="https://srinidevops.com/pennywright/assets/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Pennywright — a utility belt for coding agents">
+<meta name="twitter:description" content="Route the request first, then follow a workflow with numeric caps and bounded subagents.">
+<meta name="twitter:image" content="https://srinidevops.com/pennywright/assets/og.png">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="./"><span class="coin">◎</span> Pennywright</a>
+    <nav class="site-nav" aria-label="Primary">
+      <a href="./" aria-current="page">Home</a>
+      <a href="tools.html">Tools</a>
+      <a href="how-it-works.html">How it works</a>
+      <a href="contributing.html">Contributing</a>
+      <a href="https://github.com/Srinivasan-78/pennywright">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<div class="wrap">
+
+  <h1>A utility belt for coding agents</h1>
+  <p class="lede">
+    A coding agent handed a vague request either interviews you to death or
+    confidently builds the wrong thing. Pennywright makes it classify the request
+    first, then follow a workflow with numeric caps and bounded subagents.
+  </p>
+
+  <div class="btn-row">
+    <a class="btn btn-primary" href="#quick-start">Quick start</a>
+    <a class="btn" href="tools.html">See the tools</a>
+    <a class="btn" href="https://github.com/Srinivasan-78/pennywright">Source</a>
+  </div>
+
+  <h2>What it gives you</h2>
+  <ul class="features">
+    <li><strong>One front door.</strong> <code>/penny &lt;anything&gt;</code> picks
+      the lane and routes it. You never have to know which tool to reach for.</li>
+    <li><strong>A build loop that gates itself.</strong> Seven phases, each its own
+      subagent, each handing off against a written contract.</li>
+    <li><strong>Five bounded opinions, then a referee.</strong> For decisions with
+      real trade-offs — not for questions of fact.</li>
+    <li><strong>Token discipline you can measure.</strong> A tool-output filter
+      hook, a context audit, and A/B measurement from your own session logs.</li>
+    <li><strong>Prose, not a program.</strong> No build step and no dependencies.
+      Claude Code, with a mirrored Codex tree.</li>
+  </ul>
+
+  <h2 id="quick-start">Quick start</h2>
+  <p>Install the plugin:</p>
+<pre><code>/plugin marketplace add Srinivasan-78/pennywright
+/plugin install pennywright</code></pre>
+
+  <p>On Claude Code 2.1.275 or later, one step does both:</p>
+<pre><code>/plugin install pennywright --marketplace Srinivasan-78/pennywright</code></pre>
+
+  <p>Restart, then configure once per machine and check it took:</p>
+<pre><code>/penny-setup       # shows every change as a diff, asks, backs up, merges
+/penny-doctor      # read-only verification</code></pre>
+
+  <p>Then say what you want:</p>
+<pre><code>/penny add rate limiting to the orders endpoint</code></pre>
+
+  <p>
+    <code>/penny</code> names the lane it chose before it acts, so a wrong guess
+    costs you one word to correct:
+  </p>
+<pre class="out"><code>Lane: BUILD — clear change, acceptance criteria recoverable. Running /penny-build.</code></pre>
+
+  <h2>What it costs</h2>
+  <p>
+    <strong>2,270 tokens every session, before you type anything.</strong>
+    Measured on a clean install, not estimated:
+  </p>
+
+  <div class="table-scroll">
+  <table>
+    <thead><tr><th>Loaded every session</th><th>Tokens</th></tr></thead>
+    <tbody>
+      <tr><td>5 skill descriptions</td><td>539</td></tr>
+      <tr><td>14 agent descriptions</td><td>1,566</td></tr>
+      <tr><td>11 command listings</td><td>165</td></tr>
+      <tr><td><strong>Total</strong></td><td><strong>2,270</strong></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>Check it yourself:</p>
+<pre><code>bash "$AGENT_KIT/scripts/context-report.sh" --quiet</code></pre>
+<pre class="out"><code>    2270  ESTIMATED ALWAYS-ON TOKENS (excludes the system prompt and built-in tools)</code></pre>
+
+  <div class="note">
+    <p>
+      <strong>Honest limit.</strong> Skill bodies and references load only when
+      read, so they are free until used. But agents cost real money once spawned:
+      a council is 11 agent runs. On a small codebase with quiet tests this kit
+      may not pay for itself — <code>miser-bench baseline diff</code> is how you
+      find out instead of assuming.
+    </p>
+  </div>
+
+  <h2>The five pillars</h2>
+  <div class="table-scroll">
+  <table>
+    <thead><tr><th>Pillar</th><th>Owns</th></tr></thead>
+    <tbody>
+      <tr><td><code>penny</code></td><td>Working out what you need: routing, the council, setup, doctor</td></tr>
+      <tr><td><code>penny-build</code></td><td>Making software: the loop, phase contracts, browser tests</td></tr>
+      <tr><td><code>penny-design</code></td><td>Anything people see or read: look, layout, accessibility, copy</td></tr>
+      <tr><td><code>penny-craft</code></td><td>Code judgment: simplify, debug, review, test, migrate, stay safe</td></tr>
+      <tr><td><code>penny-miser</code></td><td>Tokens: measure, find waste, cut it</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p class="muted">
+    Five, on purpose. A skill's description is loaded every session whether or not
+    it fires, so thirty-one small skills cost several times what five do. New
+    knowledge becomes a file in a pillar's <code>references/</code>, which costs
+    nothing until it is read.
+  </p>
+
+</div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <span>MIT licensed</span>
+    <a href="https://github.com/Srinivasan-78/pennywright">Source</a>
+    <a href="https://github.com/Srinivasan-78/pennywright/issues">Issues</a>
+    <a href="contributing.html">Contributing</a>
+  </div>
+</footer>
+
+</body>
+</html>

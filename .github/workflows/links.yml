@@ -1,0 +1,64 @@
+name: Links
+
+# The docs site and the README are the first thing a visitor reads, and a dead
+# link there is the cheapest possible way to look unmaintained. Runs only when
+# something that carries links actually changed.
+on:
+  pull_request:
+    paths:
+      - 'docs/**'
+      - 'README.md'
+      - 'CONTRIBUTING.md'
+      - '.github/workflows/links.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - 'README.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: links-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lychee:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      # Internal links and anchors are ours, so a broken one fails the build.
+      - name: Check internal links and anchors
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8  # v2.9.0
+        with:
+          args: >-
+            --offline
+            --include-fragments
+            --no-progress
+            docs/**/*.html README.md CONTRIBUTING.md AGENTS.md
+          fail: true
+
+      # External links are someone else's uptime. A third-party outage must not
+      # block a merge, so this reports and never fails.
+      - name: Check external links (report only)
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8  # v2.9.0
+        with:
+          args: >-
+            --no-progress
+            --max-concurrency 4
+            --timeout 20
+            --retry-wait-time 5
+            --max-retries 2
+            --accept 200,206,429
+            --exclude-path docs/assets
+            docs/**/*.html README.md
+          fail: false
+          output: lychee-external.md
+
+      - name: Summarise external results
+        if: always()
+        run: cat lychee-external.md >> "$GITHUB_STEP_SUMMARY" || true
