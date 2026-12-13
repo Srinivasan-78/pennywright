@@ -73,9 +73,9 @@ They run with your permissions or tell an agent what to do, so a plain text file
 can be the attack. Before installing:
 
 1. **List everything that executes:** hooks, scripts, install steps, MCP servers.
-2. **Search the code** for execution, network and encoding (including dotfiles and ignored paths, excluding `.git`):
+2. **Search the code** for execution, network and encoding (including dotfiles and ignored paths, excluding `.git`; emit `file:line` only so credentials in `.env` are never printed to tool output, and inspect any hits without logging their contents):
    ```bash
-   rg -n --hidden --no-ignore --glob '!.git/**' 'eval|exec|spawn|subprocess|child_process|curl|wget|Invoke-|https?://|base64|atob'
+   rg -n --no-heading --hidden --no-ignore --glob '!.git/**' 'eval|exec|spawn|subprocess|child_process|curl|wget|Invoke-|https?://|base64|atob' | cut -d: -f1,2
    ```
    For each hit ask what it runs and what leaves the machine.
 3. **Search the prose** for instructions to hide things, skip permission, or

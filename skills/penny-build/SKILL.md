@@ -75,7 +75,7 @@ evaluating terminal status branches (`DONE`, `BLOCKED`). Then branch on
   clear.
 
 1. **Read only the header**, the first ~10 lines: `Status`, `Active`, `Gate`,
-   `Iteration`, `Baseline`. Nothing else. The state file grows every iteration
+   `Iteration`, `PlanReentries`, `Baseline`. Nothing else. The state file grows every iteration
    — three iterations of a real feature is thousands of lines of logs and diffs,
    which is deliberate, because that evidence is in the file precisely so it is
    not in your context. Reading it whole to find out where you are costs more
@@ -149,9 +149,11 @@ Working repo:  <abs path of the working repo>
 State file:    <abs path>/BUILD_STATE.md
 Contract file: <abs path of this skill's base dir>/references/phase-contracts.md
 Phase: <PHASE NAME>  (your contract is section <N> of the Contract file)
-Read BUILD_STATE.md, do your phase, write only your section, append your
-`## Loop log` line, set the next Status, and report back only: PASS or
-BLOCKED + a 3-line summary. Keep all verbose output inside BUILD_STATE.md.
+Read BUILD_STATE.md, do your phase, write only your section, and in one
+completion update commit your proposed Status, `Active: none`,
+`Gate: pending <PHASE> iter<N>`, and your `## Loop log` line (including for
+spike runs), then report back only: PASS or BLOCKED + a 3-line summary. Keep
+all verbose output inside BUILD_STATE.md.
 ```
 
 Pass the **absolute** Contract file path — a subagent's working directory is the
@@ -162,15 +164,20 @@ Wait for the subagent to finish. Then:
 - Read **only** the relevant section of `BUILD_STATE.md` (not the whole file if
   it has grown large).
 - Apply the gate for that phase.
-- If the gate passes, advance `Status` to the next phase and continue.
-- If the gate fails, follow the loop-back rules.
+- If the gate passes, commit `Status` (the next phase) and
+  `Gate: applied <PHASE> iter<N> -> <NEXT_STATUS>` together in one header update
+  and continue.
+- If the gate fails, follow the loop-back rules and commit `Status`, any
+  `Iteration` / `PlanReentries` update, and
+  `Gate: applied <PHASE> iter<N> -> <NEXT_STATUS>` together in one header update.
 
-**Who owns what.** The orchestrator owns `Iteration` and is the final authority
-on `Status`. A subagent proposes the next `Status` per its contract; if that
-disagrees with the gate you just applied, your decision wins — correct the
-header before spawning the next phase. On every loop-back you increment
-`Iteration` (a loop-back to PLAN resets it to `1`) and append the reason to
-`## Loop log`.
+**Who owns what.** The orchestrator owns `Iteration`, `PlanReentries`, and
+`Gate: applied ...`, and is the final authority on `Status`. A subagent commits
+`Active: none`, `Gate: pending <PHASE> iter<N>`, and its proposed `Status` per
+its contract; if that disagrees with the gate you just applied, your decision
+wins — correct the header before spawning the next phase. On every loop-back you
+increment `Iteration` (a loop-back to PLAN resets it to `1` and increments
+`PlanReentries`) and append the reason to `## Loop log`.
 
 Do not skip a phase. If a phase is genuinely not applicable (e.g. REMEMBER for a
 throwaway spike), record why in its section and move on — do not silently omit.

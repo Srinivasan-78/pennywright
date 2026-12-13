@@ -172,7 +172,17 @@ project-scoped one.
 
 ```bash
 mkdir -p ~/.agents/skills
-cp -r "$AGENT_KIT"/skills/penny-{design,craft,miser} ~/.agents/skills/
+for s in penny-design penny-craft penny-miser; do
+  src="$AGENT_KIT/skills/$s"
+  dst="$HOME/.agents/skills/$s"
+  if [ -L "$dst" ] && [ "$(cd "$dst" 2>/dev/null && pwd -P)" = "$(cd "$src" 2>/dev/null && pwd -P)" ]; then
+    continue
+  elif [ -e "$dst" ] || [ -L "$dst" ]; then
+    echo "$dst already exists and differs from $src. Ask before replacing it." >&2
+  else
+    cp -r "$src" "$dst"
+  fi
+done
 ```
 
 **`penny-miser` does not work from that copy alone.** Its references call

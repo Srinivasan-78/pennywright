@@ -39,6 +39,7 @@ Key points:
   applies to whatever file is re-sent every turn.
 - Do not restate code structure or past fixes that git already records.
 - Write your notes to their destinations, then write the `## Remember` section
-  listing each note and where it landed. Set `Status: IMPROVE` (leave `Status`
-  alone if your brief says IMPROVE is waived for a spike), append a
+  listing each note and where it landed. In one completion update commit
+  `Status: IMPROVE` (leave `Status` alone if your brief says IMPROVE is waived
+  for a spike), `Active: none`, `Gate: pending REMEMBER iter<N>`, and a
   `## Loop log` line, report `PASS` + 3 lines.

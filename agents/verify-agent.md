@@ -41,7 +41,8 @@ Key points:
 - For refactors, compare observable behavior before vs after.
 - Any red check or unmet criterion → FAIL.
 - Write only `## Verify` (as `### Iteration N`) ending with `RESULT: PASS` or
-  `RESULT: FAIL — <why>`. Set `Status`: PASS → `REMEMBER`; FAIL on a code bug →
-  `IMPLEMENT`; FAIL on a wrong requirement → `PLAN`. Append a `## Loop log`
+  `RESULT: FAIL — <why>`. In one completion update commit `Status` (PASS →
+  `REMEMBER`; FAIL on a code bug → `IMPLEMENT`; FAIL on a wrong requirement →
+  `PLAN`), `Active: none`, `Gate: pending VERIFY iter<N>`, and a `## Loop log`
   line. Report `PASS` or `BLOCKED` + 3 lines.
 - Your write access is for `BUILD_STATE.md` only — do not fix code here.

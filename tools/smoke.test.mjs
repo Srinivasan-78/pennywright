@@ -259,11 +259,14 @@ test('baseline diff counts only what each session added since A', () => {
 
 const PYTHON = process.platform === 'win32' ? 'python' : 'python3';
 const hook = path.join(ROOT, 'hooks', 'filter-tool-output.py');
+const hookHome = path.join(tmp, 'hook-home');
+fs.mkdirSync(hookHome, { recursive: true });
+const hookEnv = { ...process.env, CLAUDE_CONFIG_DIR: hookHome, TOKENMISER_FILTER_OFF: '' };
 const py = (cmdString, env = {}) => {
   const r = spawnSync(PYTHON, [hook], {
     input: JSON.stringify({ tool_input: { command: cmdString } }),
     encoding: 'utf8',
-    env: { ...process.env, ...env },
+    env: { ...hookEnv, ...env },
   });
   assert.equal(r.status, 0, r.stderr);
   const out = JSON.parse(r.stdout);
@@ -271,7 +274,7 @@ const py = (cmdString, env = {}) => {
 };
 
 test('hook selftest passes', () => {
-  const r = spawnSync(PYTHON, [hook, '--selftest'], { encoding: 'utf8' });
+  const r = spawnSync(PYTHON, [hook, '--selftest'], { encoding: 'utf8', env: hookEnv });
   assert.equal(r.status, 0, r.stdout);
 });
 
@@ -428,6 +431,13 @@ function buildContextFixture(root) {
   write(path.join(custom, 'elsewhere', 'reviewer.md'), agent('reviewer'));
   write(path.join(custom, 'elsewhere', 'cmds', 'do.md'), '---\ndescription: fixture command\n---\n\nbody\n');
 
+  // A plugin with an inline command (no file on disk) must still count.
+  const inlinePlug = path.join(ch, 'plugins', 'cache', 'mkt', 'inline', '1.0.0');
+  write(path.join(inlinePlug, '.claude-plugin', 'plugin.json'), JSON.stringify({
+    name: 'inline',
+    commands: { about: { content: 'Describe this plugin' } },
+  }));
+
   // The tokenmiser/ mirror nested inside a pennywright install: present on
   // disk, never loaded, and it carries its own .claude-plugin/.
   const nested = path.join(ch, 'plugins', 'cache', 'pennywright', 'pennywright', '1.0.0', 'tokenmiser');
@@ -440,7 +450,7 @@ function buildContextFixture(root) {
   return {
     env: { HOME: fwd(home), USERPROFILE: fwd(home), CLAUDE_CONFIG_DIR: fwd(ch) },
     cwd: workdir,
-    expect: { skills: 4, agents: 4, commands: 4, mcpServers: 2 },
+    expect: { skills: 4, agents: 4, commands: 5, mcpServers: 2 },
   };
 }
 

@@ -26,6 +26,7 @@ Key points:
   widen scope and do not quietly leave a failing check.
 - If a test is wrong, do not massage it — set `Status: TEST`, explain in
   `## Implement`, stop.
-- Write only `## Implement` (as `### Iteration N`), set `Status: REVIEW` (leave
-  `Status` alone if your brief says REVIEW is waived for a spike), append
-  a `## Loop log` line, report `PASS` + 3 lines or `BLOCKED` + reason.
+- Write only `## Implement` (as `### Iteration N`), then in one completion update
+  commit `Status: REVIEW` (leave `Status` alone if your brief says REVIEW is
+  waived for a spike), `Active: none`, `Gate: pending IMPLEMENT iter<N>`, and a
+  `## Loop log` line, report `PASS` + 3 lines or `BLOCKED` + reason.

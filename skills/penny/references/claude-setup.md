@@ -123,7 +123,10 @@ $PY "$HOOK" --selftest
 echo '{"tool_input":{"command":"npm test"}}' | $PY "$HOOK"
 ```
 
-and `/hooks` in session must list it under `PreToolUse`.
+Inspect the JSON printed by the sample command: it must contain
+`hookSpecificOutput.updatedInput.command`. If it returns `{}` instead, report
+that the filter is disabled (for example `TOKENMISER_FILTER_OFF` is set). And
+`/hooks` in session must list it under `PreToolUse`.
 
 **Detect the interpreter before writing the settings entry.** Try `python3`,
 then `python`, then `py -3`, and put the one that answered into the `command`

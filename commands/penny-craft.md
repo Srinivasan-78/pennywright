@@ -7,7 +7,8 @@ Invoke the `penny-craft` skill on this:
 
 $ARGUMENTS
 
-Follow its SKILL.md. Infer the mode if none is named, and read the reference that
-mode needs — plus any reference that one explicitly sends you to. `upgrade` and
-`secure` both hand off to `guard.md` and cannot finish their vetting step
-without it. Do not read the rest. The read-only modes report and edit nothing.
+Follow its SKILL.md. Infer the mode if none is named, and read the references
+needed for the mode and task — plus any references they explicitly require.
+`upgrade` and `secure` both hand off to `guard.md` and cannot finish their
+vetting step without it. Do not read the rest. The read-only modes report and
+edit nothing.

@@ -26,5 +26,6 @@ Key points:
   tighten a type, add a small missing test). Re-run tests after. Anything risky
   or large → backlog only, ranked, each with a rough size.
 - Write only `## Improve` — retro notes, ranked backlog, quick wins applied with
-  a diff summary. Set `Status: DONE`, append a `## Loop log` line, report
-  `PASS` + 3 lines.
+  a diff summary. In one completion update commit `Status: DONE`,
+  `Active: none`, `Gate: pending IMPROVE iter<N>`, and a `## Loop log` line,
+  report `PASS` + 3 lines.

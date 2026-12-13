@@ -119,6 +119,10 @@ fn declared_paths(root: &Path, sub: &str) -> Vec<PathBuf> {
     let entries: Vec<&str> = match val.get(sub) {
         Some(serde_json::Value::String(s)) => vec![s.as_str()],
         Some(serde_json::Value::Array(a)) => a.iter().filter_map(|v| v.as_str()).collect(),
+        Some(serde_json::Value::Object(m)) => m
+            .values()
+            .filter_map(|v| v.get("source").and_then(|s| s.as_str()))
+            .collect(),
         _ => return Vec::new(),
     };
     // Canonicalise before the containment check: `starts_with` compares path
@@ -134,37 +138,92 @@ fn declared_paths(root: &Path, sub: &str) -> Vec<PathBuf> {
         .collect()
 }
 
-fn plugin_dirs(claude_home: &Path, sub: &str) -> Vec<PathBuf> {
+fn plugin_roots(claude_home: &Path) -> Vec<PathBuf> {
     let plugins = claude_home.join("plugins");
     if !plugins.exists() {
         return Vec::new();
     }
-    let mut out = Vec::new();
+    let installed_file = plugins.join("installed_plugins.json");
+    if let Ok(raw) = fs::read_to_string(&installed_file) {
+        if let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) {
+            let mut roots = Vec::new();
+            if let Some(map) = val.get("plugins").and_then(|v| v.as_object()) {
+                for entry in map.values() {
+                    let items: Vec<&serde_json::Value> = match entry {
+                        serde_json::Value::Array(arr) => arr.iter().collect(),
+                        obj @ serde_json::Value::Object(_) => vec![obj],
+                        _ => Vec::new(),
+                    };
+                    for item in items {
+                        if let Some(p) = item.get("installPath").and_then(|s| s.as_str()) {
+                            let pb = PathBuf::from(p);
+                            if pb.join(".claude-plugin").is_dir() {
+                                roots.push(pb);
+                            }
+                        }
+                    }
+                }
+            }
+            roots.sort();
+            roots.dedup();
+            return roots;
+        }
+    }
+    let mut roots = Vec::new();
     for entry in WalkDir::new(&plugins)
         .max_depth(6)
         .into_iter()
         .filter_entry(|e| !is_pruned(e))
         .flatten()
     {
-        if !entry.file_type().is_dir() || entry.file_name() != ".claude-plugin" {
-            continue;
-        }
-        if let Some(root) = entry.path().parent() {
-            let dir = root.join(sub);
-            if dir.is_dir() {
-                out.push(dir);
+        if entry.file_type().is_dir() && entry.file_name() == ".claude-plugin" {
+            if let Some(root) = entry.path().parent() {
+                roots.push(root.to_path_buf());
             }
-            // Plus anything the manifest declares. A plugin may place its
-            // components outside the default directory --
-            // `"agents": ["./custom/reviewer.md"]` -- and counting only the
-            // default reports zero for it, the same undercount this function
-            // exists to fix.
-            out.extend(declared_paths(root, sub));
         }
+    }
+    roots.sort();
+    roots.dedup();
+    roots
+}
+
+fn plugin_dirs(claude_home: &Path, sub: &str) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    for root in plugin_roots(claude_home) {
+        let dir = root.join(sub);
+        if dir.is_dir() {
+            out.push(dir);
+        }
+        // Plus anything the manifest declares. A plugin may place its
+        // components outside the default directory --
+        // `"agents": ["./custom/reviewer.md"]` -- and counting only the
+        // default reports zero for it, the same undercount this function
+        // exists to fix.
+        out.extend(declared_paths(&root, sub));
     }
     out.sort();
     out.dedup();
     out
+}
+
+fn inline_commands(claude_home: &Path) -> usize {
+    let mut count = 0usize;
+    for root in plugin_roots(claude_home) {
+        let manifest = root.join(".claude-plugin").join("plugin.json");
+        let Ok(raw) = fs::read_to_string(&manifest) else {
+            continue;
+        };
+        let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) else {
+            continue;
+        };
+        if let Some(map) = val.get("commands").and_then(|v| v.as_object()) {
+            count += map
+                .values()
+                .filter(|v| v.is_object() && v.get("source").and_then(|s| s.as_str()).is_none())
+                .count();
+        }
+    }
+    count
 }
 
 fn count_frontmatter(dirs: &[PathBuf], file_name: Option<&str>) -> (usize, usize) {
@@ -376,7 +435,8 @@ fn build_report(
         cwd.join(".claude").join("commands"),
     ];
     cmd_dirs.extend(plugin_dirs(claude_home, "commands"));
-    let (cmd_n, _) = count_frontmatter(&cmd_dirs, None);
+    let (file_cmd_n, _) = count_frontmatter(&cmd_dirs, None);
+    let cmd_n = file_cmd_n + inline_commands(claude_home);
     if cmd_n > 0 {
         add(
             cmd_n * 15,

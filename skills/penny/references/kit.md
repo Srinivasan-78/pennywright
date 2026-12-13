@@ -47,8 +47,11 @@ the chosen scope in the report's `skipped:` line.
 
 A setup that cannot show a before and after cannot be defended.
 
-`$AGENT_KIT` is this package's root. If unset, resolve it before running the
-reports using the first that exists and export it for the session:
+`$AGENT_KIT` is this package's root. Validate that `"$AGENT_KIT/scripts/context-report.sh"`
+exists even when `AGENT_KIT` is already set (a plugin update can leave it
+pointing at a removed cache path). If it is unset or invalid, resolve the first
+candidate that contains `scripts/context-report.sh` and export it for the
+session — or ask the user for the kit path if none resolves:
 
 1. `$MISER`, the older name for the same thing
 2. `~/.claude/pennywright`

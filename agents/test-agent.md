@@ -27,5 +27,6 @@ Key points:
 - Run the tests. Each must fail **only** because the implementation is absent.
   Fix flaky/broken tests until that is true; capture the failing output.
 - No implementation code. Language-mandated stubs only, left un-implemented.
-- Write only `## Tests`, set `Status: IMPLEMENT`, append a `## Loop log` line,
+- Write only `## Tests`, then in one completion update commit `Status: IMPLEMENT`,
+  `Active: none`, `Gate: pending TEST iter<N>`, and a `## Loop log` line,
   report `PASS` + 3 lines or `BLOCKED` + reason.

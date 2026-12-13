@@ -89,8 +89,11 @@ test.describe('Mobile Testing @example', () => {
     await page.setViewportSize({ width: 375, height: 667 });
     await page.goto('https://example.com/carousel');
 
-    const active = page.locator('.carousel-item.active');
-    const initialItem = await active.textContent();
+    const slides = page.locator('.carousel-item');
+    const initialIndex = await slides.evaluateAll((els) =>
+      els.findIndex((el) => el.classList.contains('active')),
+    );
+    expect(initialIndex).toBeGreaterThanOrEqual(0);
 
     // Assert the box exists instead of wrapping the swipe in `if (box)`: with
     // the guard, a missing carousel skips the gesture and the test still passes.
@@ -102,11 +105,16 @@ test.describe('Mobile Testing @example', () => {
     await page.mouse.move(box!.x + 50, box!.y + box!.height / 2);
     await page.mouse.up();
 
-    // Wait for the text to change, not for half a second. `expect.not` polls,
-    // so this passes as soon as the slide advances and fails with the actual
-    // value if it never does -- where `typeof newItem === 'string'` passed even
-    // when the carousel had not moved at all.
-    await expect(active).not.toHaveText(initialItem ?? '');
+    // Compare the active slide's index rather than its text: an image-only
+    // carousel has empty text on every slide, so text comparison would fail even
+    // when the swipe worked.
+    await expect
+      .poll(() =>
+        slides.evaluateAll((els) =>
+          els.findIndex((el) => el.classList.contains('active')),
+        ),
+      )
+      .not.toBe(initialIndex);
   });
 
   test('landscape orientation', async ({ browser }) => {

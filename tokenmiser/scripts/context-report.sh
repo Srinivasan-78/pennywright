@@ -109,9 +109,34 @@ PRUNE=(
 PY_BIN=$(command -v python3 || command -v python || true)
 
 PLUGIN_ROOTS=()
-while IFS= read -r marker; do
-  [ -n "$marker" ] && PLUGIN_ROOTS+=("$(dirname "$marker")")
-done < <(find "$CLAUDE_HOME/plugins" -maxdepth 6 -type d -name '.claude-plugin' "${PRUNE[@]}" 2>/dev/null)
+if [ -n "$PY_BIN" ] && [ -f "$CLAUDE_HOME/plugins/installed_plugins.json" ]; then
+  while IFS= read -r -d '' root_dir; do
+    [ -n "$root_dir" ] && PLUGIN_ROOTS+=("$root_dir")
+  done < <("$PY_BIN" - "$CLAUDE_HOME/plugins/installed_plugins.json" <<'PY' 2>/dev/null
+import json, os, sys
+try:
+    data = json.load(open(sys.argv[1])).get("plugins") or {}
+except Exception:
+    sys.exit(0)
+seen = set()
+for entry in data.values():
+    items = entry if isinstance(entry, list) else ([entry] if isinstance(entry, dict) else [])
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        p = item.get("installPath")
+        if isinstance(p, str) and "\n" not in p and "\r" not in p and os.path.isdir(os.path.join(p, ".claude-plugin")):
+            norm = p.replace(os.sep, "/")
+            if norm not in seen:
+                seen.add(norm)
+                sys.stdout.buffer.write(norm.encode("utf-8") + b"\0")
+PY
+)
+else
+  while IFS= read -r -d '' marker; do
+    [ -n "$marker" ] && PLUGIN_ROOTS+=("$(dirname "$marker")")
+  done < <(find "$CLAUDE_HOME/plugins" -maxdepth 6 -type d -name '.claude-plugin' "${PRUNE[@]}" -print0 2>/dev/null)
+fi
 
 # The default `<root>/<sub>`, plus any path the manifest declares. A plugin may
 # put its components elsewhere — `"agents": ["./custom/reviewer.md"]` in
@@ -123,15 +148,10 @@ done < <(find "$CLAUDE_HOME/plugins" -maxdepth 6 -type d -name '.claude-plugin' 
 plugin_dirs() {
   local sub="$1" r
   for r in ${PLUGIN_ROOTS[@]+"${PLUGIN_ROOTS[@]}"}; do
-    [ -d "$r/$sub" ] && printf '%s\n' "$r/$sub"
+    [ -d "$r/$sub" ] && printf '%s\0' "$r/$sub"
     [ -n "$PY_BIN" ] && [ -f "$r/.claude-plugin/plugin.json" ] &&
       "$PY_BIN" - "$r" "$sub" <<'PY' 2>/dev/null
 import json, os, sys
-# Emit bare \n. On Windows Python translates \n to \r\n on write, and the shell
-# keeps that \r in the path, so `find` looks for "reviewer.md\r" and finds
-# nothing -- silently, because the error goes to /dev/null.
-if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(newline="\n")
 # Resolve symlinks on both sides before comparing: normpath/abspath alone leaves
 # a symlinked directory inside root looking contained even when it points
 # outside the plugin, and on Windows normpath returns backslashes.
@@ -147,13 +167,15 @@ if isinstance(declared, dict):
 else:
     entries = [declared] if isinstance(declared, str) else declared or []
 for entry in entries:
-    if not isinstance(entry, str):
+    if not isinstance(entry, str) or "\n" in entry or "\r" in entry:
         continue
     path = os.path.realpath(os.path.join(root, entry))
+    if "\n" in path or "\r" in path:
+        continue
     if os.path.commonpath([root, path]) == root and os.path.exists(path):
         # Forward slashes: `find` under Git Bash cannot use a backslash path,
-        # and realpath produces one on Windows.
-        print(path.replace(os.sep, "/"))
+        # and realpath produces one on Windows. NUL-delimited so paths stay atomic.
+        sys.stdout.buffer.write(path.replace(os.sep, "/").encode("utf-8") + b"\0")
 PY
   done
   return 0
@@ -177,20 +199,20 @@ PY
   echo "$count"
 }
 PLUGIN_AGENT_DIRS=(); PLUGIN_CMD_DIRS=()
-while IFS= read -r d; do [ -n "$d" ] && PLUGIN_AGENT_DIRS+=("$d"); done < <(plugin_dirs agents)
-while IFS= read -r d; do [ -n "$d" ] && PLUGIN_CMD_DIRS+=("$d"); done < <(plugin_dirs commands)
+while IFS= read -r -d '' d; do [ -n "$d" ] && PLUGIN_AGENT_DIRS+=("$d"); done < <(plugin_dirs agents)
+while IFS= read -r -d '' d; do [ -n "$d" ] && PLUGIN_CMD_DIRS+=("$d"); done < <(plugin_dirs commands)
 
 count_frontmatter() { # pattern dir... -> "count<TAB>tokens"
   local pat="$1"; shift
   local count=0 chars=0 f real seen=$'\n'
-  while IFS= read -r f; do
+  while IFS= read -r -d '' f; do
     [ -f "$f" ] && [ ! -L "$f" ] || continue
     real=$(fileid "$f")
     case "$seen" in *$'\n'"$real"$'\n'*) continue ;; esac
     seen+="$real"$'\n'
     count=$(( count + 1 ))
     chars=$(( chars + $(awk '/^---[[:space:]]*$/{n++; next} n==1' "$f" | wc -c) ))
-  done < <(find "$@" -name "$pat" "${PRUNE[@]}" 2>/dev/null)
+  done < <(find "$@" -name "$pat" "${PRUNE[@]}" -print0 2>/dev/null)
   printf '%s\t%s\n' "$count" "$(( chars / 4 ))"
 }
 

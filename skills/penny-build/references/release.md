@@ -35,6 +35,10 @@ The rules that get this wrong in practice:
   not mean a breaking change needs no note.
 - **One version per release.** If you cannot decide between minor and major,
   it is a major.
+- **Apply, commit, and test the bump before tagging.** Update the package's
+  version fields, commit that change, and run the test suite on that commit
+  before creating the tag — tagging an unbumped commit builds an artifact that
+  still reports the old version.
 
 ## 2. The changelog
 
@@ -43,6 +47,8 @@ Built from the commits since the last tag, never from memory:
 ```bash
 git describe --tags --abbrev=0                 # the last tag
 git log --oneline --no-merges <last-tag>..HEAD
+git log --oneline --merges <last-tag>..HEAD    # conflict resolutions can break things too
+git diff --stat <last-tag>..HEAD               # inspect the full release-range diff
 ```
 
 Then:

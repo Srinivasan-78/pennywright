@@ -4,10 +4,13 @@ Read-only. Report findings; do not fix them unless asked.
 
 ## Reviewing a diff
 
-**Get the real diff.** `git diff "$(git merge-base HEAD <base>)" HEAD` (comparing
-the merge-base commit with `HEAD` so target-branch advances do not appear as
-reversals and uncommitted reverts do not hide committed branch changes), plus
-working-tree changes separately when needed and untracked files from
+**Get the real diff.** When `HEAD` and `<base>` exist, run
+`git diff "$(git merge-base HEAD <base>)" HEAD` (so target-branch advances do
+not appear as reversals and uncommitted reverts do not hide committed branch
+changes), plus working-tree changes separately when needed and untracked files
+from `git status --porcelain`. When `HEAD` or `<base>` is unavailable (such as
+a new repository with no commits yet), inspect staged changes with
+`git diff --cached`, unstaged changes with `git diff`, and untracked files from
 `git status --porcelain`. Review the code, never the author's summary of it: the
 summary describes what they meant to do.
 

@@ -160,9 +160,9 @@ them in `.codex/config.toml`, `.codex/agents/` and `.agents/skills/`, so
 checking only the home paths reports a perfectly good install as missing. Check
 the project location first, fall back to the home one, and say which you found.
 
-C7 is worth measuring, not eyeballing: `wc -c AGENTS.md` against the configured
-`project_doc_max_bytes`. Over the limit it is silently truncated mid-file, and
-whatever was at the bottom never loads.
+C7 is worth measuring, not eyeballing: `wc -c ~/.codex/AGENTS.md AGENTS.md 2>/dev/null`
+(whichever apply) against the configured `project_doc_max_bytes`. Over the limit
+it is silently truncated mid-file, and whatever was at the bottom never loads.
 
 ---
 

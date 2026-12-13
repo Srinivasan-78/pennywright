@@ -100,8 +100,9 @@ the longest realistic string, not the average one.
 `padding-inline`, `inset-inline-end`, `border-inline-start` — never `left`,
 `right`, `margin-left`. In Arabic and Hebrew the whole layout mirrors, and a
 physical property does not: the gap that sat beside the icon ends up on the
-wrong side of it. One pass of search-and-replace now costs nothing; retrofitting
-it after a page is built means touching every rule. See `references/layout.md`.
+wrong side of it. Convert properties according to their layout purpose, and
+check LTR and RTL; keep physical positioning when it expresses a physical or
+symmetric position. See `references/layout.md`.
 
 **Render once with pseudo-localization before you believe it works.**
 Pseudo-localize translation-catalog entries through the normal localization

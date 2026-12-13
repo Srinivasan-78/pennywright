@@ -13,6 +13,7 @@ Status: PLAN | TEST | IMPLEMENT | REVIEW | VERIFY | REMEMBER | IMPROVE | DONE | 
 Active: PLAN | TEST | IMPLEMENT | REVIEW | VERIFY | REMEMBER | IMPROVE | none
 Gate: pending <PHASE> iter<N> | applied <PHASE> iter<N> -> <NEXT_STATUS>
 Iteration: <int>
+PlanReentries: <int>   # starts at 0; incremented when a gate loops back to PLAN
 Scenario: greenfield | feature | bugfix | refactor | spike
 Baseline: <git sha or "empty repo" — recorded at Step 0 so REVIEW/VERIFY can diff>
 Started: <ISO date>
@@ -52,26 +53,27 @@ The header exists so a run can be picked up without reading the body. To
 resume:
 
 1. Read the **header only** — `Status`, `Active`, `Gate`, `Iteration`,
-   `Baseline`. The body is append-mostly and grows every iteration, so by
+   `PlanReentries`, `Baseline`. The body is append-mostly and grows every iteration, so by
    iteration 3 reading it whole costs more than the phase you are about to run.
    The verbose evidence is in this file exactly so it stays out of the
    orchestrator's context; reading it to find your place defeats the design.
 2. Check `Active`. Set `Active` to the phase name before spawning it. A phase
-   preserves `Active: <PHASE>` until it commits `Active: none` and
+   preserves `Active: <PHASE>` until it commits `Status`, `Active: none`, and
    `Gate: pending <PHASE> iter<N>` together in one header update alongside its
-   `## Loop log` line. If `Active` names a phase (not `none`), that phase died
+   `## Loop log` line (including spike runs). If `Active` names a phase (not `none`), that phase died
    part-way and must be **re-run from scratch** before applying the next gate —
    even if it already wrote the next `Status` before stopping. A half-written
    section is indistinguishable from a finished one to the next phase, which is
    how a loop ends up trusting tests that were never run.
 3. Check `Gate`. When the orchestrator applies the gate, it commits `Status`,
-   any `Iteration` increment or reset, and
+   any `Iteration` or `PlanReentries` update, and
    `Gate: applied <PHASE> iter<N> -> <NEXT_STATUS>` together in one header
    update. If `Gate` starts with `pending` on resume, re-read the previous
-   phase's section, apply its gate and any pending `Iteration` update once, and
-   commit the `Gate: applied ...` transition before spawning the next phase. If
+   phase's section, apply its gate and any pending `Iteration`/`PlanReentries`
+   update once (enforcing the 3rd `PlanReentries` stop without reading `## Loop log`),
+   and commit the `Gate: applied ...` transition before spawning the next phase. If
    `Gate` already records `applied` for that phase attempt, do not change
-   `Iteration` again.
+   `Iteration` or `PlanReentries` again.
 4. `Baseline` is never re-recorded on resume. REVIEW and VERIFY diff against
    it, so replacing it with the current HEAD hides every change the run has
    already made.
@@ -79,8 +81,10 @@ resume:
 ## Rules
 
 - A subagent edits only its own section, the `## Loop log`, and the header
-  `Status`. The orchestrator owns `Iteration` and is the final authority on
-  `Status` if a subagent's hand-off disagrees with the gate.
+  completion fields (`Status`, `Active: none`, and `Gate: pending <PHASE> iter<N>`).
+  The orchestrator owns `Iteration`, `PlanReentries`, and `Gate: applied ...`,
+  and is the final authority on `Status` if a subagent's hand-off disagrees
+  with the gate.
 - Verbose evidence (full logs, long diffs) goes here, not into chat or the
   subagent's report.
 - If the file passes ~1500 lines, older `### Iteration` blocks may be collapsed
