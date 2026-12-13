@@ -120,7 +120,7 @@ for src in "$AGENT_KIT"/codex/agents/*.toml; do
   if [ -e "$dst" ]; then
     diff -u "$dst" "$src" || echo "Existing $dst differs — ask before replacing it." >&2
   else
-    cp "$src" "$dst"
+    cp "$src" "$dst" || exit 1
   fi
 done
 ```
@@ -218,7 +218,12 @@ for s in penny-design penny-craft penny-miser; do
   elif [ -e "$dst" ] || [ -L "$dst" ]; then
     echo "$dst already exists and differs from $src. Ask before replacing it." >&2
   else
-    cp -r "$src" "$dst" || exit 1
+    tmp_dst=$(mktemp -d "$(dirname "$dst")/.skill.XXXXXX") || exit 1
+    if cp -r "$src" "$tmp_dst/skill"; then
+      mv "$tmp_dst/skill" "$dst" && rmdir "$tmp_dst" || { rm -rf "$tmp_dst"; exit 1; }
+    else
+      rm -rf "$tmp_dst"; exit 1
+    fi
   fi
 done
 ```

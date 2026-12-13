@@ -745,6 +745,16 @@ test('audit catches stale command listings count in README', () => {
   assert.match(r.stdout, /10 command listings/);
 });
 
+test('audit catches wrong single-quoted model pin in Codex agent', () => {
+  const r = auditFixture((dir) => {
+    const p = path.join(dir, 'codex', 'agents', 'plan-agent.toml');
+    const txt = fs.readFileSync(p, 'utf8').replace(/^model\s*=\s*"[^"]+"/m, "model = 'gpt-6-luna'");
+    fs.writeFileSync(p, txt);
+  });
+  assert.equal(r.status, 1, 'wrong single-quoted model pin must fail the audit');
+  assert.match(r.stdout, /does not match judgment tier/);
+});
+
 // ----------------------------------------------------------------- teardown
 
 fs.rmSync(tmp, { recursive: true, force: true });

@@ -293,12 +293,18 @@ for (const t of CTOML) {
   if (!hasM) add('codex', `${t}: no model pin`);
   if ((src.match(/"""/g) || []).length % 2) add('codex', `${t}: unbalanced """ block`);
 
-  const nm = /^name\s*=\s*"([^"]+)"/m.exec(src)?.[1];
+  const strVal = (key) => {
+    const m = new RegExp(`^${key}\\s*=\\s*(?:"([^"]+)"|'([^']+)')`, 'm').exec(src);
+    return m ? (m[1] ?? m[2]) : undefined;
+  };
+  const nm = strVal('name');
   if (!nm) add('codex', `${t}: unparseable name`);
   else { if (codexNames.has(nm)) add('codex', `duplicate codex agent name "${nm}"`); codexNames.add(nm); }
 
-  const mdl = /^model\s*=\s*"([^"]+)"/m.exec(src)?.[1];
-  const eff = /^model_reasoning_effort\s*=\s*"([^"]+)"/m.exec(src)?.[1];
+  const mdl = strVal('model');
+  const eff = strVal('model_reasoning_effort');
+  if (hasM && !mdl) add('tier', `codex/${t}: unparseable model pin`);
+  if (hasE && !eff) add('tier', `codex/${t}: unparseable model_reasoning_effort pin`);
   const tier = TIER_OF[t.replace(/\.toml$/, '')];
   if (!tier) {
     add('tier', `codex/${t}: not in tools/audit.mjs TIER_OF — add it with its tier`);

@@ -145,28 +145,32 @@ fn read_plugin_manifest(root: &Path) -> ManifestState {
     }
 }
 
-fn declared_paths_from(root: &Path, val: &serde_json::Value, sub: &str) -> Vec<PathBuf> {
+fn declared_paths_from(root: &Path, val: &serde_json::Value, sub: &str) -> (Vec<PathBuf>, bool) {
     let entries: Vec<&str> = match val.get(sub) {
         Some(serde_json::Value::String(s)) => vec![s.as_str()],
         Some(serde_json::Value::Array(a)) => a.iter().filter_map(|v| v.as_str()).collect(),
-        Some(serde_json::Value::Object(_)) if sub == "commands" => return Vec::new(),
+        Some(serde_json::Value::Object(_)) if sub == "commands" => return (Vec::new(), false),
         Some(serde_json::Value::Object(m)) => m
             .values()
             .filter_map(|v| v.get("source").and_then(|s| s.as_str()))
             .collect(),
-        _ => return Vec::new(),
+        _ => return (Vec::new(), false),
     };
     // Canonicalise before the containment check: `starts_with` compares path
     // components, so a declared "../../etc" still "starts with" the root until
     // the `..` is resolved away.
     let Ok(root_real) = fs::canonicalize(root) else {
-        return Vec::new();
+        return (Vec::new(), !entries.is_empty());
     };
-    entries
-        .into_iter()
-        .filter_map(|e| fs::canonicalize(root.join(e)).ok())
-        .filter(|p| p.starts_with(&root_real))
-        .collect()
+    let mut out = Vec::new();
+    let mut missing = false;
+    for e in entries {
+        match fs::canonicalize(root.join(e)) {
+            Ok(p) if p.starts_with(&root_real) && p.exists() => out.push(p),
+            _ => missing = true,
+        }
+    }
+    (out, missing)
 }
 
 fn resolve_git_root(cwd: &Path, follow_worktree_commondir: bool) -> PathBuf {
@@ -262,7 +266,11 @@ fn resolve_git_root(cwd: &Path, follow_worktree_commondir: bool) -> PathBuf {
     }
 }
 
-fn enabled_plugins_map(claude_home: &Path, cwd: &Path) -> std::collections::HashMap<String, bool> {
+fn enabled_plugins_map(
+    claude_home: &Path,
+    cwd: &Path,
+    project_root: &Path,
+) -> std::collections::HashMap<String, bool> {
     let mut enabled = std::collections::HashMap::new();
     let managed = env::var("CLAUDE_CODE_MANAGED_SETTINGS_PATH")
         .ok()
@@ -288,6 +296,7 @@ fn enabled_plugins_map(claude_home: &Path, cwd: &Path) -> std::collections::Hash
     let local_sf = main_root.join(".claude").join("settings.local.json");
     for sf in [
         claude_home.join("settings.json"),
+        project_root.join(".claude").join("settings.json"),
         cwd.join(".claude").join("settings.json"),
         cwd.join(".claude").join("settings.local.json"),
         local_sf,
@@ -310,13 +319,16 @@ fn enabled_plugins_map(claude_home: &Path, cwd: &Path) -> std::collections::Hash
     enabled
 }
 
-fn plugin_roots_with_source(claude_home: &Path, cwd: &Path) -> (Vec<PathBuf>, bool, bool) {
+fn plugin_roots_with_source(
+    claude_home: &Path,
+    cwd: &Path,
+) -> (Vec<(PathBuf, ManifestState)>, bool, bool) {
     let plugins = claude_home.join("plugins");
     if !plugins.exists() {
         return (Vec::new(), true, false);
     }
     let project_root = resolve_git_root(cwd, false);
-    let enabled = enabled_plugins_map(claude_home, cwd);
+    let enabled = enabled_plugins_map(claude_home, cwd, &project_root);
     let installed_file = plugins.join("installed_plugins.json");
     if let Ok(raw) = fs::read_to_string(&installed_file) {
         if let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) {
@@ -328,7 +340,7 @@ fn plugin_roots_with_source(claude_home: &Path, cwd: &Path) -> (Vec<PathBuf>, bo
                     _ => None,
                 };
                 if let Some(maybe_map) = valid_plugins {
-                    let mut roots = Vec::new();
+                    let mut roots: Vec<(PathBuf, ManifestState)> = Vec::new();
                     let mut malformed_entry = false;
                     let mut missing_install = false;
                     if let Some(map) = maybe_map {
@@ -365,10 +377,9 @@ fn plugin_roots_with_source(claude_home: &Path, cwd: &Path) -> (Vec<PathBuf>, bo
                                 if let Some(p) = item.get("installPath").and_then(|s| s.as_str()) {
                                     let pb = PathBuf::from(p);
                                     if pb.is_dir() {
+                                        let mstate = read_plugin_manifest(&pb);
                                         let eff_enabled = explicit_enabled.unwrap_or_else(|| {
-                                            if let ManifestState::Valid(mval) =
-                                                read_plugin_manifest(&pb)
-                                            {
+                                            if let ManifestState::Valid(ref mval) = mstate {
                                                 mval.get("defaultEnabled")
                                                     .and_then(|v| v.as_bool())
                                                     .unwrap_or(true)
@@ -380,7 +391,7 @@ fn plugin_roots_with_source(claude_home: &Path, cwd: &Path) -> (Vec<PathBuf>, bo
                                             continue;
                                         }
                                         if let Ok(canon) = fs::canonicalize(&pb) {
-                                            roots.push(canon);
+                                            roots.push((canon, mstate));
                                         } else {
                                             missing_install = true;
                                         }
@@ -394,15 +405,15 @@ fn plugin_roots_with_source(claude_home: &Path, cwd: &Path) -> (Vec<PathBuf>, bo
                         }
                     }
                     if !malformed_entry {
-                        roots.sort();
-                        roots.dedup();
+                        roots.sort_by(|a, b| a.0.cmp(&b.0));
+                        roots.dedup_by(|a, b| a.0 == b.0);
                         return (roots, false, missing_install);
                     }
                 }
             }
         }
     }
-    let mut roots = Vec::new();
+    let mut roots: Vec<(PathBuf, ManifestState)> = Vec::new();
     for entry in WalkDir::new(&plugins)
         .max_depth(6)
         .into_iter()
@@ -419,13 +430,14 @@ fn plugin_roots_with_source(claude_home: &Path, cwd: &Path) -> (Vec<PathBuf>, bo
                     continue;
                 }
                 if let Ok(canon) = fs::canonicalize(root) {
-                    roots.push(canon);
+                    let st = read_plugin_manifest(&canon);
+                    roots.push((canon, st));
                 }
             }
         }
     }
-    roots.sort();
-    roots.dedup();
+    roots.sort_by(|a, b| a.0.cmp(&b.0));
+    roots.dedup_by(|a, b| a.0 == b.0);
     (roots, true, false)
 }
 
@@ -453,8 +465,9 @@ fn push_default_dir_or_root_skill(
     }
 }
 
-fn plugin_dirs_for(manifests: &[(PathBuf, ManifestState)], sub: &str) -> Vec<PathBuf> {
+fn plugin_dirs_for(manifests: &[(PathBuf, ManifestState)], sub: &str) -> (Vec<PathBuf>, bool) {
     let mut out = Vec::new();
+    let mut missing = false;
     for (root, state) in manifests {
         match state {
             ManifestState::Rejected => continue,
@@ -471,18 +484,23 @@ fn plugin_dirs_for(manifests: &[(PathBuf, ManifestState)], sub: &str) -> Vec<Pat
                     if sub == "skills" {
                         push_default_dir_or_root_skill(&mut out, root, sub, true);
                     }
-                    out.extend(declared_paths_from(root, val, sub));
+                    let (declared, m) = declared_paths_from(root, val, sub);
+                    if m {
+                        missing = true;
+                    }
+                    out.extend(declared);
                 }
             }
         }
     }
     out.sort();
     out.dedup();
-    out
+    (out, missing)
 }
 
-fn inline_commands_for(manifests: &[(PathBuf, ManifestState)]) -> usize {
+fn inline_commands_for(manifests: &[(PathBuf, ManifestState)]) -> (usize, bool) {
     let mut count = 0usize;
+    let mut missing = false;
     for (root, state) in manifests {
         let ManifestState::Valid(val) = state else {
             continue;
@@ -491,34 +509,38 @@ fn inline_commands_for(manifests: &[(PathBuf, ManifestState)]) -> usize {
             continue;
         };
         if let Some(map) = val.get("commands").and_then(|v| v.as_object()) {
-            count += map
-                .values()
-                .filter(|v| {
-                    let Some(obj) = v.as_object() else {
-                        return false;
-                    };
-                    let has_src = obj.contains_key("source");
-                    let has_content = obj.contains_key("content");
-                    if has_src == has_content {
-                        return false;
-                    }
-                    if has_src {
-                        let Some(src) = obj.get("source").and_then(|s| s.as_str()) else {
-                            return false;
-                        };
-                        fs::canonicalize(root.join(src)).is_ok_and(|p| {
-                            p.starts_with(&root_real)
-                                && p.is_file()
-                                && p.extension().is_some_and(|e| e == "md")
-                        })
+            for v in map.values() {
+                let Some(obj) = v.as_object() else {
+                    continue;
+                };
+                let has_src = obj.contains_key("source");
+                let has_content = obj.contains_key("content");
+                if has_src == has_content {
+                    continue;
+                }
+                if has_src {
+                    let ok = obj
+                        .get("source")
+                        .and_then(|s| s.as_str())
+                        .is_some_and(|src| {
+                            fs::canonicalize(root.join(src)).is_ok_and(|p| {
+                                p.starts_with(&root_real)
+                                    && p.is_file()
+                                    && p.extension().is_some_and(|e| e == "md")
+                            })
+                        });
+                    if ok {
+                        count += 1;
                     } else {
-                        obj.get("content").is_some_and(|c| c.is_string())
+                        missing = true;
                     }
-                })
-                .count();
+                } else if obj.get("content").is_some_and(|c| c.is_string()) {
+                    count += 1;
+                }
+            }
         }
     }
-    count
+    (count, missing)
 }
 
 fn count_frontmatter(
@@ -574,16 +596,23 @@ fn count_frontmatter(
             if !seen.insert(key) {
                 continue;
             }
-            if let Ok(content) = fs::read_to_string(entry.path()) {
-                count += 1;
-                let mut fences = 0;
-                for line in content.lines() {
-                    if line.trim() == "---" {
-                        fences += 1;
-                        continue;
+            match fs::read_to_string(entry.path()) {
+                Ok(content) => {
+                    count += 1;
+                    let mut fences = 0;
+                    for line in content.lines() {
+                        if line.trim() == "---" {
+                            fences += 1;
+                            continue;
+                        }
+                        if fences == 1 {
+                            chars += line.len() + 1;
+                        }
                     }
-                    if fences == 1 {
-                        chars += line.len() + 1;
+                }
+                Err(e) => {
+                    if e.kind() != std::io::ErrorKind::NotFound {
+                        had_error = true;
                     }
                 }
             }
@@ -721,12 +750,8 @@ fn build_report(
         }
     }
 
-    let (plugin_roots_list, is_fallback, missing_install) =
+    let (plugin_manifests, is_fallback, missing_install) =
         plugin_roots_with_source(claude_home, cwd);
-    let plugin_manifests: Vec<(PathBuf, ManifestState)> = plugin_roots_list
-        .iter()
-        .map(|r| (r.clone(), read_plugin_manifest(r)))
-        .collect();
     let manifest_incomplete = plugin_manifests
         .iter()
         .any(|(_, st)| matches!(st, ManifestState::Rejected));
@@ -754,7 +779,8 @@ fn build_report(
             }
         }
     }
-    skill_dirs.extend(plugin_dirs_for(&plugin_manifests, "skills"));
+    let (p_skill_dirs, missing_sk) = plugin_dirs_for(&plugin_manifests, "skills");
+    skill_dirs.extend(p_skill_dirs);
     let (sk_n, sk_t, sk_err) = count_frontmatter(&skill_dirs, Some("SKILL.md"), false);
     if sk_n > 0 {
         add(
@@ -768,7 +794,8 @@ fn build_report(
         claude_home.join("agents"),
         cwd.join(".claude").join("agents"),
     ];
-    agent_dirs.extend(plugin_dirs_for(&plugin_manifests, "agents"));
+    let (p_agent_dirs, missing_ag) = plugin_dirs_for(&plugin_manifests, "agents");
+    agent_dirs.extend(p_agent_dirs);
     let (ag_n, ag_t, ag_err) = count_frontmatter(&agent_dirs, None, false);
     if ag_n > 0 {
         add(
@@ -782,9 +809,11 @@ fn build_report(
         claude_home.join("commands"),
         cwd.join(".claude").join("commands"),
     ];
-    cmd_dirs.extend(plugin_dirs_for(&plugin_manifests, "commands"));
+    let (p_cmd_dirs, missing_cmd) = plugin_dirs_for(&plugin_manifests, "commands");
+    cmd_dirs.extend(p_cmd_dirs);
     let (file_cmd_n, _, cmd_err) = count_frontmatter(&cmd_dirs, None, true);
-    let cmd_n = file_cmd_n + inline_commands_for(&plugin_manifests);
+    let (inline_cmd_n, missing_inline) = inline_commands_for(&plugin_manifests);
+    let cmd_n = file_cmd_n + inline_cmd_n;
     if cmd_n > 0 {
         add(
             cmd_n * 15,
@@ -805,6 +834,10 @@ fn build_report(
         incomplete: is_fallback
             || manifest_incomplete
             || missing_install
+            || missing_sk
+            || missing_ag
+            || missing_cmd
+            || missing_inline
             || sk_err
             || ag_err
             || cmd_err,

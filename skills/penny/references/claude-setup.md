@@ -7,7 +7,10 @@ file first and merge into it — never overwrite a settings file.
 
 ## Step 1 — settings.json
 
-Target `~/.claude/settings.json` (machine) or `.claude/settings.json` (repo).
+Target `~/.claude/settings.json` (machine) or `"$repo_real/.claude/settings.json"`
+(repo — before writing, validate `.claude` and the resolved `settings.json`
+target against `repo_real` as in Step 2 and reject any symlink/target outside
+the repository).
 
 ```json
 {
@@ -85,7 +88,9 @@ else
 fi
 ```
 
-Then wire the `PreToolUse` entry from Step 1. Copying the file is not enough on
+Then wire and test the hook only after installing the kit hook or obtaining
+explicit approval to use the existing file. Otherwise, skip it and report it.
+Copying the file is not enough on
 its own — a hook on disk that `settings.json` does not reference does nothing,
 and nothing warns you.
 
@@ -189,7 +194,7 @@ Turn it off for one shell with `TOKENMISER_FILTER_OFF=1`.
 ### Extending it
 
 Built-in rules automatically add the status-preserving wrapper above; custom
-user-rule templates in `~/.claude/tokenmiser-filter.json` do not, so a custom
+user-rule templates in `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/tokenmiser-filter.json` do not, so a custom
 template must save and return the producer's exit status itself (no script edit
 needed):
 

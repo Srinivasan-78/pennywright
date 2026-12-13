@@ -68,8 +68,12 @@ evaluating terminal status branches (`DONE`, `BLOCKED`). Then branch on
   request** → first normalize any legacy header and perform its required
   revalidation (lines 84–93); then, if `Status` is `DONE` and `Gate` still starts
   with `pending`, apply that pending final-phase gate before archiving.
-  Otherwise that run is over and has no phase left to spawn: archive the file
-  and start a **fresh run** from "For a fresh run" below, with a new `Baseline`.
+  Otherwise that run is over and has no phase left to spawn: acquire
+  `BUILD_STATE.lock` and re-read `BUILD_STATE.md`. Archive only if it still
+  identifies the same terminal run selected for replacement and `Active` is
+  `none`; select an unused archive filename, move the file, and initialize the
+  **fresh run** from "For a fresh run" below (with a new `Baseline`) while
+  holding that lock (otherwise, release the lock and restart classification).
   Resuming would record the new request against the old run's baseline and
   spawn nothing. Pick an unused filename rather than a fixed one — two runs on
   the same day would otherwise overwrite the first archive:

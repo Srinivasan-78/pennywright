@@ -23,8 +23,13 @@ Plus, in session, `/context` (live breakdown: system prompt, tools, MCP, memory,
 ## 2. Per-turn cost
 
 ```bash
-node "$AGENT_KIT/scripts/miser-bench.mjs" report --since 7d
-node "$AGENT_KIT/scripts/miser-bench.mjs" session latest
+# Repo-scoped (default): select SESSION_ID from the scoped report
+node "$AGENT_KIT/scripts/miser-bench.mjs" report --project . --since 7d
+node "$AGENT_KIT/scripts/miser-bench.mjs" session "$SESSION_ID"
+
+# Machine-wide only (requires explicit machine-wide scope or consent):
+# node "$AGENT_KIT/scripts/miser-bench.mjs" report --since 7d
+# node "$AGENT_KIT/scripts/miser-bench.mjs" session latest
 ```
 Read three numbers:
 - **eff input/turn** — context size per request. The dominant term; everything below is about shrinking it.
@@ -42,7 +47,7 @@ Score each candidate `tokens x sessions_hit` and sort:
 | skill listing | N skills x ~100 tokens | uninstall unused plugins/skills |
 | MCP servers | `/context` MCP row | disable, or use CLI (`references/tools.md`) |
 | tool results | biggest Bash outputs in the log | filter hook (`references/hooks.md`) |
-| file reads | Read calls in `session latest` | grep + line ranges (`references/read.md`) |
+| file reads | Read calls in the selected session | grep + line ranges (`references/read.md`) |
 | history | long single session | `/clear` + handoff (`references/session.md`) |
 | subagents | `/usage` attribution | bounded contracts (`references/delegate.md`) |
 

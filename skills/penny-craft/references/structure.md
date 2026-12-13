@@ -86,10 +86,10 @@ alone:
    reconciliation mechanism that prevents partial writes from being accepted**,
    while reading the old.
 3. **Backfill** and compare existing data.
-4. **Read** the new — stop old-only producers and drain their queued and
-   in-flight writes. Reconcile and compare after they finish. Switch reads only
-   after reconciliation succeeds (or keep the new reader compatible with old-only
-   events).
+4. **Read** the new — stop old-only writers and drain their queued and
+   in-flight writes. Reconcile afterward before switching reads. Alternatively,
+   ensure old-only writes also update the new representation before they are
+   accepted. Switch reads only after reconciliation succeeds.
 5. **Remove** the old shape only after all supported callers have migrated, all
    producers have stopped sending it, and queued and in-flight operations using
    it have drained. Otherwise, retain it in a supported API version.

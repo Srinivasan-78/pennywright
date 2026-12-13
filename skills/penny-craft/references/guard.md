@@ -41,17 +41,21 @@ someone's decision: report it.
   ```bash
   # file:line only — NUL-delimited parsing drops matched content and preserves colons in filenames
   python3 - <<'PY'
-  import re, subprocess
-  out = subprocess.run(
+  import re, subprocess, sys
+  res = subprocess.run(
       ["git", "grep", "--cached", "-nzEIi",
        "-e", r"api[_-]?key|secret|token|passw|PRIVATE KEY",
        "-e", r"[a-z][a-z0-9+.-]*://[^/[:space:]:@]+:[^/[:space:]@]+@"],
-      capture_output=True).stdout
-  for rec in out.splitlines():
+      capture_output=True)
+  for rec in res.stdout.splitlines():
       if b"\x00" not in rec: continue
       path, rest = rec.split(b"\x00", 1)
       m = re.match(rb"(\d+)[:\x00]", rest)
       if m: print(f"{path.decode('utf-8', 'replace')}:{int(m.group(1))}")
+  if res.returncode > 1 or res.stderr.strip():
+      msg = res.stderr.decode("utf-8", "replace").strip().splitlines()[:3]
+      print("error: git grep failed: " + (" | ".join(msg) if msg else f"exit {res.returncode}"), file=sys.stderr)
+      sys.exit(res.returncode or 1)
   PY
   ```
   Two things that bite here. Piping the whole `git diff --cached` into one

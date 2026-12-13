@@ -45,14 +45,14 @@ The rules that get this wrong in practice:
 Built from the commits since the last tag, never from memory:
 
 ```bash
-git describe --tags --abbrev=0 --match '<pkg>@*'   # latest tag for this package (or git describe --tags --abbrev=0 in single-package repos)
-git log --oneline --no-merges <last-tag>..HEAD
-git log --oneline --merges <last-tag>..HEAD        # conflict resolutions can break things too
-git diff --stat <last-tag>..HEAD                   # inspect the full release-range diff
+git describe --tags --abbrev=0 --match '<pkg>@*' <tested-sha>   # latest tag before tested commit (or git describe --tags --abbrev=0 <tested-sha> in single-package repos)
+git log --oneline --no-merges <last-tag>..<tested-sha>
+git log --oneline --merges <last-tag>..<tested-sha>        # conflict resolutions can break things too
+git diff --stat <last-tag>..<tested-sha>                   # inspect the full release-range diff
 ```
 
-If no matching tag exists (first release), review all commits through `HEAD`
-and compare `HEAD` with the empty tree (`git hash-object -t tree /dev/null`).
+If no matching tag exists (first release), review all commits through `<tested-sha>`
+and compare `<tested-sha>` with the empty tree (`git hash-object -t tree /dev/null`).
 
 Then:
 

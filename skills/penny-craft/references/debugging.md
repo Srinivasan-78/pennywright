@@ -19,7 +19,7 @@ Try the cheapest that reaches the bug:
 - A captured request, payload or log, replayed.
 - Two versions or configs on the same input, outputs compared.
 - Initialize `git bisect` with known bad and good revisions. Use a command that
-  returns `0` for good, a nonzero status for the reproduced bug, and `125` when
+  returns `0` for good, a status from `1` through `127` excluding `125` for the reproduced bug (map crash statuses such as `139` into that range), and `125` when
   setup prevents testing, run `git bisect run <command>`, then run
   `git bisect reset` before making the fix.
 
@@ -117,8 +117,21 @@ mitigate.
 logs are unbounded and an incident is the worst moment to blow up your context:
 
 ```bash
-grep -m 20 -i 'error\|fatal\|panic' app.log    # first 20 matches, then stop
-tail -n 200 app.log                            # the end, not the whole file
+# Redact credentials/tokens before printing timestamps and summary fields for the timeline
+python3 - <<'PY'
+import re, sys
+pat = re.compile(r'([A-Za-z0-9+.-]*://)[^/\s:@]+:[^/\s@]+@|(?i)(api[_-]?key|token|secret|password)\s*[=:]\s*\S+')
+hits = 0
+with open("app.log", encoding="utf-8", errors="replace") as fh:
+    for line in fh:
+        if any(k in line.lower() for k in ("error", "fatal", "panic")):
+            ts = line.split(None, 1)[0]
+            clean = pat.sub("[REDACTED]", line.rstrip())
+            print(f"{ts}  {clean[:160]}")
+            hits += 1
+            if hits >= 20:
+                break
+PY
 ```
 
 `-m` and `-n` are not politeness. A 2 GB log read whole leaves no room to think

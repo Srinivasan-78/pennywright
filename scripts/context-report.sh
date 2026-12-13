@@ -166,7 +166,7 @@ if [ -n "$PY_BIN" ] && [ -f "$CLAUDE_HOME/plugins/installed_plugins.json" ]; the
       fi
       ;;
   esac
-  if REG_OUT=$("$PY_BIN" - "$CLAUDE_HOME/plugins/installed_plugins.json" "$PROJECT_ROOT" "$CLAUDE_HOME/settings.json" "$PWD/.claude/settings.json" "$PWD/.claude/settings.local.json" "$LOCAL_SF" "$MANAGED_SF" <<'PY' 2>/dev/null
+  if REG_OUT=$("$PY_BIN" - "$CLAUDE_HOME/plugins/installed_plugins.json" "$PROJECT_ROOT" "$CLAUDE_HOME/settings.json" "$PROJECT_ROOT/.claude/settings.json" "$PWD/.claude/settings.json" "$PWD/.claude/settings.local.json" "$LOCAL_SF" "$MANAGED_SF" <<'PY' 2>/dev/null
 import json, os, sys
 project_root = sys.argv[2]
 try:
@@ -199,6 +199,8 @@ for plugin_key, entry in data.items():
         sys.exit(2)
     for item in items:
         if not isinstance(item, dict):
+            if enabled.get(plugin_key) is not False:
+                print("__MISSING__")
             continue
         p = item.get("installPath")
         scope = item.get("scope")
@@ -272,7 +274,7 @@ fi
 #
 # Never a recursive search: pennywright also ships codex/agents/, which Claude
 # Code does not load.
-PLUGIN_SKILL_DIRS=(); PLUGIN_AGENT_DIRS=(); PLUGIN_CMD_DIRS=(); INLINE_CMD_COUNT=0
+PLUGIN_SKILL_DIRS=(); PLUGIN_AGENT_DIRS=(); PLUGIN_CMD_DIRS=(); INLINE_CMD_COUNT=0; _HELPER_OK=0
 if [ ${#PLUGIN_ROOTS[@]} -gt 0 ]; then
   if [ -n "$PY_BIN" ]; then
     while IFS= read -r -d '' _rec; do
@@ -284,12 +286,21 @@ if [ ${#PLUGIN_ROOTS[@]} -gt 0 ]; then
         A) [ -n "$_val" ] && PLUGIN_AGENT_DIRS+=("$_val") ;;
         C) [ -n "$_val" ] && PLUGIN_CMD_DIRS+=("$_val") ;;
         N) INLINE_CMD_COUNT="${_val:-0}" ;;
+        OK) _HELPER_OK=1 ;;
       esac
     done < <("$PY_BIN" - "${PLUGIN_ROOTS[@]}" <<'PY' 2>/dev/null
 import json, os, sys
 
 def emit(tag, val):
-    sys.stdout.buffer.write(f"{tag}\t{val}".encode("utf-8") + b"\0")
+    vb = val if isinstance(val, bytes) else os.fsencode(val)
+    sys.stdout.buffer.write(tag.encode("ascii") + b"\t" + vb + b"\0")
+
+def emit_path(tag, p):
+    pb = os.fsencode(p).replace(os.fsencode(os.sep), b"/")
+    if b"\n" in pb or b"\r" in pb:
+        return False
+    emit(tag, pb)
+    return True
 
 inline_cmds = 0
 for raw_root in sys.argv[1:]:
@@ -321,19 +332,19 @@ for raw_root in sys.argv[1:]:
     for key, tag in (("skills", "S"), ("agents", "A"), ("commands", "C")):
         if data is None or key not in data or data.get(key) is None:
             default_dir = os.path.realpath(os.path.join(root, key))
-            if "\n" not in default_dir and "\r" not in default_dir and os.path.commonpath([root, default_dir]) == root and os.path.isdir(default_dir):
-                emit(tag, default_dir.replace(os.sep, "/"))
+            if os.path.commonpath([root, default_dir]) == root and os.path.isdir(default_dir):
+                emit_path(tag, default_dir)
             elif key == "skills":
                 root_skill = os.path.realpath(os.path.join(root, "SKILL.md"))
-                if "\n" not in root_skill and "\r" not in root_skill and os.path.commonpath([root, root_skill]) == root and os.path.isfile(root_skill):
-                    emit(tag, root_skill.replace(os.sep, "/"))
+                if os.path.commonpath([root, root_skill]) == root and os.path.isfile(root_skill):
+                    emit_path(tag, root_skill)
             continue
 
         declared = data.get(key)
         if key == "skills":
             default_dir = os.path.realpath(os.path.join(root, key))
-            if "\n" not in default_dir and "\r" not in default_dir and os.path.commonpath([root, default_dir]) == root and os.path.isdir(default_dir):
-                emit(tag, default_dir.replace(os.sep, "/"))
+            if os.path.commonpath([root, default_dir]) == root and os.path.isdir(default_dir):
+                emit_path(tag, default_dir)
         if key == "commands" and isinstance(declared, dict):
             for v in declared.values():
                 if not isinstance(v, dict):
@@ -347,10 +358,15 @@ for raw_root in sys.argv[1:]:
                     if isinstance(src, str) and "\n" not in src and "\r" not in src:
                         try:
                             p = os.path.realpath(os.path.join(root, src))
-                            if "\n" not in p and "\r" not in p and os.path.commonpath([root, p]) == root and os.path.isfile(p) and p.endswith(".md"):
+                            pb = os.fsencode(p)
+                            if b"\n" not in pb and b"\r" not in pb and os.path.commonpath([root, p]) == root and os.path.isfile(p) and p.endswith(".md"):
                                 inline_cmds += 1
+                            else:
+                                emit("I", "1")
                         except (OSError, ValueError):
-                            continue
+                            emit("I", "1")
+                    else:
+                        emit("I", "1")
                 elif isinstance(v.get("content"), str):
                     inline_cmds += 1
             continue
@@ -365,19 +381,22 @@ for raw_root in sys.argv[1:]:
             continue
         for entry in entries:
             if not isinstance(entry, str) or "\n" in entry or "\r" in entry:
+                emit("I", "1")
                 continue
             try:
                 path = os.path.realpath(os.path.join(root, entry))
-                if "\n" in path or "\r" in path:
-                    continue
                 if os.path.commonpath([root, path]) == root and os.path.exists(path):
-                    emit(tag, path.replace(os.sep, "/"))
+                    emit_path(tag, path)
+                else:
+                    emit("I", "1")
             except (OSError, ValueError):
-                continue
+                emit("I", "1")
 
 emit("N", str(inline_cmds))
+emit("OK", "1")
 PY
 )
+    [ "$_HELPER_OK" -eq 1 ] || MANIFEST_INCOMPLETE=1
   else
     for r in "${PLUGIN_ROOTS[@]}"; do
       [ -d "$r/skills" ] && [ ! -L "$r/skills" ] && PLUGIN_SKILL_DIRS+=("$r/skills")

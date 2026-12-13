@@ -613,6 +613,7 @@ function report() {
   if (codex && hasProjectFlag) fail('--project is not supported with --codex: Codex logs are not grouped by project');
   if (codex && mainOnly) fail('--main-only is not supported with --codex: Codex rollouts do not separate subagent turns');
   if (codex && has('by-agent')) fail('--by-agent is not supported with --codex: Codex rollouts do not separate subagent turns');
+  if (mainOnly && has('by-agent')) fail('--main-only is not supported with --by-agent: --main-only excludes subagent turns');
   let discoveryErrors = 0;
   const scanned = (codex ? listCodexSessions(() => { discoveryErrors++; }) : listSessions(proj, () => { discoveryErrors++; }, exactProj))
     .filter((s) => !since || s.mtime >= since)          // cheap pre-filter on mtime
@@ -654,7 +655,8 @@ function report() {
 
 function sessionCmd() {
   const q = args[1] && !args[1].startsWith('--') ? args[1] : 'latest';
-  const all = listSessions(null);
+  let discoveryErrors = 0;
+  const all = listSessions(null, () => { discoveryErrors++; });
   let s;
   let skippedUnreadable = 0;
   if (q === 'latest') {
@@ -668,6 +670,9 @@ function sessionCmd() {
     if (match) s = { ...match, acc: scan(match.file) };
   }
   if (!s) fail(`session not found: ${q}`);
+  if (discoveryErrors > 0) {
+    console.error('warning: one or more project session directories could not be listed; latest session may be incomplete or stale.');
+  }
   if (skippedUnreadable > 0) {
     console.error(`warning: skipped ${skippedUnreadable} newer unreadable session(s); showing latest measurable session.`);
   }
@@ -734,10 +739,15 @@ function baseline() {
   if (sub === 'save') {
     const lbl = args[2];
     if (!lbl) fail('usage: baseline save <label>');
+    const startAt = Date.now();
     let discoveryErrors = 0;
-    const rows = listSessions(null, () => { discoveryErrors++; }).map((s) => ({ project: s.project, id: s.id, ...scan(s.file) })).filter((r) => r.turns > 0 || r.readErrors > 0);
+    const rows = listSessions(null, () => { discoveryErrors++; }).map((s) => {
+      const acc = scan(s.file);
+      if (mtimeOf(s.file) !== s.mtime) acc.readErrors = (acc.readErrors || 0) + 1;
+      return { project: s.project, id: s.id, ...acc };
+    }).filter((r) => r.turns > 0 || r.readErrors > 0);
     if (discoveryErrors > 0) fail('failed to list one or more project session directories; aborting baseline save.');
-    fs.writeFileSync(file(lbl), JSON.stringify({ version: 2, at: Date.now(), label: lbl, rows }, null, 2));
+    fs.writeFileSync(file(lbl), JSON.stringify({ version: 2, at: startAt, label: lbl, rows }, null, 2));
     const agg = sumAcc(rows);
     const partialCount = rows.filter((r) => (r.readErrors || 0) > 0).length;
     console.log(`saved ${rows.length} sessions to ${file(lbl)}${partialCount ? ` (partial: ${partialCount} session(s) had readErrors)` : ''}`);
@@ -787,10 +797,11 @@ function baseline() {
     const added = deltas.filter((r) => !r.shrank && r.turns > 0);
     const hasPartialPrice = added.some((r) => (r.input + r.cacheRead + r.cacheWrite + r.output) > 0 && Object.keys(r.perModel).length === 0);
     const a = sumAcc(aRows), b = sumAcc(added);
+    const aPriced = allModelsPriced(a) ? a : { ...a, perModel: {} };
     const allPriced = allModelsPriced(b);
     if (hasPartialPrice || !allPriced) b.perModel = {};
     const aLabel = incomplete.size ? `${la} (filtered)` : la;
-    console.log(HEAD); console.log(fmtRow(aLabel, a)); console.log(fmtRow(`${lb} (added since ${la})`, b));
+    console.log(HEAD); console.log(fmtRow(aLabel, aPriced)); console.log(fmtRow(`${lb} (added since ${la})`, b));
     if (incomplete.size) {
       console.log(`\nexcluded ${incomplete.size} session(s) with readErrors > 0 in "${la}" or "${lb}" (incomplete snapshot; cannot measure added work).`);
     }

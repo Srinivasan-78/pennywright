@@ -44,7 +44,7 @@ existing durable-notes location (such as `docs/project-notes.md`) when present
   `shared`, stopping one level out leaves `app` untested. Identify the planned
   packages from the plan, then compute their transitive dependents (for example
   with `nx show projects --affected --files=<planned-file-paths>`,
-  `turbo run test --filter=...<pkg>`, `cargo tree -i`, or
+  `turbo run test --filter=...<pkg>`, `cargo tree --workspace --all-features --target all -i <package>`, or
   `pnpm --filter '...<package>' list --depth -1`; avoid
   `--filter=...[HEAD]` in PLAN, since no diff exists yet). If you cannot
   determine them, omit `Packages:` and run the whole suite.

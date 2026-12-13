@@ -47,8 +47,8 @@ The single most common serious hole, and the one a type checker never catches.
 ### 2. Injection sinks
 
 Work backwards from the sink, not forwards from the input. There are far fewer
-sinks, and a sink with a concatenated string is a finding regardless of where
-the string came from.
+sinks; trace concatenated values to their sources and report injection when
+an attacker can alter the interpreted command.
 
 | Sink | What to require |
 |------|-----------------|

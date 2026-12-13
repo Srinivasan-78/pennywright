@@ -124,9 +124,10 @@ only if `BUILD_STATE.md` is still absent (recording `Status`, `Active: none`,
 `git rev-parse HEAD`); if `BUILD_STATE.md` already exists, preserve its header
 and follow the resume procedure (never re-recording `PlanReentries` or
 `Baseline`). Before spawning any phase, confirm that no live worker owns
-`Active` — if a worker is live, wait for it without changing `Active`;
-otherwise, acquire `BUILD_STATE.lock` with `mkdir BUILD_STATE.lock` (if it
-exists, wait and retry without changing `Active`). After acquiring the lock,
+`Active` — if a worker is live, wait for it without changing `Active`.
+If this invocation already holds `BUILD_STATE.lock` from initialization,
+continue under that lock; otherwise, acquire `BUILD_STATE.lock` with
+`mkdir BUILD_STATE.lock` (if it exists, wait and retry without changing `Active`). After acquiring the lock,
 write `BUILD_STATE.lock/owner` with PID, host, and timestamp. Remove an
 abandoned lock only after confirming that owner is dead; if owner metadata is
 missing, stop and ask the user to confirm that no invocation is active before
