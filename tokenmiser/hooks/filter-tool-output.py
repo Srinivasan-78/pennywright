@@ -38,7 +38,17 @@ CONFIG_PATH = os.path.join(
 
 # Any of these means the user (or the agent) already shaped the output, or the
 # command is a compound one where appending a pipe would change what runs.
-SHELL_OPS = ("|", "&&", "||", ";", ">", "<", "$(", "`", "\n")
+#
+# `&` is in the list for a specific reason, not for symmetry with `&&`. Given
+# `npm test &`, appending the filter produces `npm test & 2>&1 | grep ... ;
+# exit $s`: npm is backgrounded, the pipeline runs as a separate command over
+# empty input and exits 0, and the agent is told the suite passed before it has
+# finished. That is the one outcome this file promises cannot happen.
+#
+# `#` because anything appended after it is commented out, so the rewrite is
+# inert while the hook reports having filtered. `(` and `)` because a subshell
+# or a glob group changes where the appended pipe attaches.
+SHELL_OPS = ("|", "&", ";", ">", "<", "$(", "`", "\n", "#", "(", ")")
 
 # Commands that must never be rewritten even though they match a rule prefix.
 SKIP_IF = {
@@ -174,6 +184,10 @@ CASES = [
     ("npm test | tail -5", False),            # already bounded
     ("npm test && npm run build", False),     # compound: leave alone
     ("npm test > out.txt", False),            # redirect: leave alone
+    ("npm test &", False),                    # backgrounded: a rewrite would exit 0 at once
+    ("npm test # note", False),               # trailing comment would swallow the filter
+    ("(cd sub && npm test)", False),          # subshell
+    ("npm test 2>&1", False),                 # already redirected
     ("git log", True),
     ("git log --oneline", False),             # already bounded
     ("git log -1 --format=%H", False),        # bounded and formatted

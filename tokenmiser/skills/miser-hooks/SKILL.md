@@ -35,7 +35,7 @@ chmod +x ~/.claude/hooks/filter-tool-output.py
 Verify: `/hooks` lists it under PreToolUse; `claude --debug` shows `modified tool input keys: [command]` on a rewritten command. Test offline:
 
 ```bash
-python3 ~/.claude/hooks/filter-tool-output.py --selftest                      # 14 cases
+python3 ~/.claude/hooks/filter-tool-output.py --selftest                      # 18 cases
 echo '{"tool_input":{"command":"npm test"}}' | python3 ~/.claude/hooks/filter-tool-output.py
 ```
 

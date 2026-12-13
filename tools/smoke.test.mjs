@@ -268,6 +268,19 @@ test('hook leaves compound and redirected commands alone', () => {
   assert.equal(py('pytest | head -20'), null);
 });
 
+test('hook leaves backgrounded, commented and subshell commands alone', () => {
+  // `npm test &` rewritten becomes `npm test & <pipeline>; exit $s`: npm is
+  // backgrounded, the pipeline reads empty input and exits 0, and the agent is
+  // told the suite passed before it ran. The hook's one invariant is that a
+  // suppressed failure can never read as a pass.
+  assert.equal(py('npm test &'), null);
+  // Anything appended after `#` is commented out, so the rewrite is inert
+  // while the hook reports having filtered.
+  assert.equal(py('npm test # note'), null);
+  assert.equal(py('(cd sub && npm test)'), null);
+  assert.equal(py('npm test 2>&1'), null);
+});
+
 test('hook leaves already-bounded git commands alone', () => {
   assert.equal(py('git log --oneline'), null);
   assert.equal(py('git log -1 --format=%H'), null);
