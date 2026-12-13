@@ -12,7 +12,7 @@ findings in `BUILD_STATE.md`.
 Work the plan's tasks in order. Write the minimal code that satisfies the tests.
 Reuse before adding: grep for an existing helper before writing a new one, and
 match the surrounding style rather than importing your own. The rule and its
-order of preference are `penny-craft/references/principles.md`, and REVIEW
+order of preference are `$AGENT_KIT/skills/penny-craft/references/principles.md`, and REVIEW
 grades you against that same file, so read it rather than guessing where the bar
 is. Run the phase tests after each task and keep going until all are green.
 

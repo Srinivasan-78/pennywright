@@ -19,7 +19,7 @@ phase-contracts.md file at the `Contract file:` path in your prompt.
 Key points:
 - Work the plan's tasks in order; minimal code to satisfy the tests.
 - Reuse before adding; match the repo's style. The rule and its order of
-  preference are `penny-craft/references/principles.md` — REVIEW grades you
+  preference are `../../penny-craft/references/principles.md` — REVIEW grades you
   against that same file, so read it rather than guessing where the bar is.
 - Run the phase tests after each task; stop only when all are green.
 - On a loop-back, resolve every `BLOCKING` review finding and record how.

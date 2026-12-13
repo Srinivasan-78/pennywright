@@ -212,7 +212,7 @@ rest in an ADR.
 entry, and holds three headings and nothing else: **Context**, **Decision**,
 **Consequences**. One page. The rejected option and why belongs under Decision —
 it is usually the more valuable half. The full shape, and why each part earns
-its place, is `penny-design/references/docs.md`. Create `.penny/` if it does
+its place, is `../../penny-design/references/docs.md`. Create `.penny/` if it does
 not exist.
 
 Match the repo if it already keeps knowledge somewhere else (a `docs/decisions/`

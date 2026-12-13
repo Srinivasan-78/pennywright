@@ -320,8 +320,22 @@ for (const f of DOCS) {
   // skill-relative nor the repo-root check saw these, so a cross-pillar
   // pointer could name a file that was never written — the worst failure in
   // this design, because the agent spawns anyway and runs with no contract.
-  for (const m of src.matchAll(/`(penny(?:-[a-z]+)?)\/((?:references|templates|scripts|examples)\/[A-Za-z0-9_.\-]+\.(?:md|py|ts|mjs|sh|json))`/g)) {
+  // Both the bare form and the `../../` form agents use. An agent resolves it
+  // against its `Contract file:` directory (skills/penny-build/references/), so
+  // `../../penny-craft/...` lands in skills/. Without this, moving a cross-pillar
+  // pointer to the resolvable form would take it out of every check.
+  for (const m of src.matchAll(/`(?:\.\.\/\.\.\/|\$AGENT_KIT\/skills\/)?(penny(?:-[a-z]+)?)\/((?:references|templates|scripts|examples)\/[A-Za-z0-9_.\-]+\.(?:md|py|ts|mjs|sh|json))`/g)) {
     if (!fs.existsSync(p('skills', m[1], m[2]))) add('ref', `${rel(f)}: missing skills/${m[1]}/${m[2]}`);
+  }
+  // A cross-pillar pointer needs an anchor, or it is read as a path under the
+  // naming file's own directory and resolves to nothing. Claude agents anchor on
+  // the `Contract file:` directory, so `../../`. Codex agents get no contract
+  // path at all and their skills install to a different root, so they anchor on
+  // `$AGENT_KIT/skills/`.
+  if (/^agents\//.test(rel(f))) {
+    for (const m of src.matchAll(/(?<!\/)`(penny(?:-[a-z]+)?)\/(?:references|templates|scripts|examples)\//g)) {
+      add('ref', `${rel(f)}: \`${m[1]}/…\` needs \`../../${m[1]}/…\` to resolve from the contract file`);
+    }
   }
   // Repo-root-relative paths quoted in backticks.
   for (const m of src.matchAll(/`((?:skills|agents|commands|codex|scripts|hooks|reference|tools)\/[A-Za-z0-9_.\-/]*\.(?:md|mjs|sh|py|json|toml|sample))`/g)) {
@@ -345,6 +359,25 @@ for (const f of DOCS) {
     if (!CMDS.includes(`${m[1]}.md`) && !SKILLS.includes(m[1])) {
       add('nameref', `${rel(f)}: /${m[1]} is neither a command nor a skill`);
     }
+  }
+}
+
+// ------------------------------- 5a. references inside Codex agent bodies
+//
+// The scan above only walks .md and .sample, so every path quoted in a
+// codex/agents/*.toml body went unchecked -- the same class of failure the
+// markdown scan exists to prevent, on the half of the kit nobody runs locally.
+//
+// Codex agents get no `Contract file:` path and their skills install to a
+// different root, so a cross-pillar pointer has to be anchored on
+// `$AGENT_KIT/skills/`. A bare or `../../` path resolves to nothing there.
+for (const t of CTOML) {
+  const src = read(p('codex', 'agents', t));
+  for (const m of src.matchAll(/`\$AGENT_KIT\/skills\/(penny(?:-[a-z]+)?)\/((?:references|templates|scripts|examples)\/[A-Za-z0-9_.\-]+\.(?:md|py|ts|mjs|sh|json))`/g)) {
+    if (!fs.existsSync(p('skills', m[1], m[2]))) add('ref', `codex/agents/${t}: missing skills/${m[1]}/${m[2]}`);
+  }
+  for (const m of src.matchAll(/`(?:\.\.\/\.\.\/)?(penny(?:-[a-z]+)?)\/(?:references|templates|scripts|examples)\//g)) {
+    add('ref', `codex/agents/${t}: \`${m[1]}/…\` needs \`$AGENT_KIT/skills/${m[1]}/…\` — Codex supplies no contract path`);
   }
 }
 

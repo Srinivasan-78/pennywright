@@ -93,7 +93,7 @@ to:
   next patch", not "unpublish". Say which.
 - **What cannot be undone?** A migration that ran, a schema that changed, a
   webhook that fired, a cache that was invalidated. If the release includes a
-  migration, read `penny-craft/references/migrations.md` first — the rollback
+  migration, read `../../penny-craft/references/migrations.md` first — the rollback
   story there is the release's rollback story.
 
 A release whose rollback is "we would work it out" has no rollback.
