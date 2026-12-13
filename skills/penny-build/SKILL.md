@@ -40,8 +40,18 @@ Phases, in order:
 
 ### Step 0 — set up the run
 
-**If `./BUILD_STATE.md` already exists, or the user said `resume`, do this
-instead of the rest of Step 0:**
+**If `./BUILD_STATE.md` already exists, or the user said `resume`, read its
+header first and branch on `Status`:**
+
+- **`Status: DONE` (or `BLOCKED`) and the user has given a new request** →
+  that run is over and has no phase left to spawn. Archive the file
+  (`mv BUILD_STATE.md BUILD_STATE.<date>.md`, or delete it if the user prefers)
+  and start a **fresh run** from "For a fresh run" below, with a new `Baseline`.
+  Resuming a finished run would record the new request against the old run's
+  baseline and spawn nothing. Say in one line that you archived it.
+- **`Status: DONE` and the user said `resume` with no new request** → say the
+  run already finished and stop. Do not invent work.
+- **Any live phase** → resume it with the steps below.
 
 1. **Read only the header**, the first ~10 lines: `Status`, `Iteration`,
    `Baseline`. Nothing else. The state file grows every iteration — three
@@ -58,9 +68,17 @@ instead of the rest of Step 0:**
      it: a half-written section looks like a finished one to the next phase, and
      IMPLEMENT resuming its own partial work is how a loop silently skips the
      tests it never ran.
-3. **Continue from `Status`.** Spawn that phase's agent with the usual brief.
-   Say in one line what you resumed and whether you re-ran an interrupted
-   phase, so the user can stop you if the state is stale.
+3. **Re-apply the previous phase's gate before spawning.** A subagent writes the
+   next `Status` as part of its own hand-off, so a run that stopped between that
+   write and your gate check looks identical to one you already gated. Resuming
+   on `Status` alone would skip it. Re-read the previous phase's section and
+   apply its gate from "Loop-back rules" below: if REVIEW left unresolved
+   BLOCKING findings, go back to IMPLEMENT rather than forward to VERIFY. The
+   gate is cheap; a skipped gate is the whole point of the loop lost.
+4. **Continue from `Status`.** Spawn that phase's agent with the usual brief.
+   Say in one line what you resumed, whether you re-ran an interrupted phase,
+   and whether re-applying the gate changed the target, so the user can stop you
+   if the state is stale.
 
 Then skip to Step 1. Do not re-fill the header, do not re-record `Baseline` —
 REVIEW and VERIFY diff against the original, and a fresh `git rev-parse HEAD`

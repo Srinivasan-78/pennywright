@@ -24,10 +24,15 @@ Key points:
 - If the repo is a monorepo — `pnpm-workspace.yaml`, `workspaces` in the root
   `package.json`, `[workspace]` in the root `Cargo.toml`, `go.work`, `nx.json`
   or `turbo.json` — add a `Packages:` line naming the workspace packages the
-  change touches and the command that runs each one's suite. You are the only
-  phase that reads the repo structure, so without that line TEST and VERIFY run
-  the whole tree: minutes per phase, repeated on every loop-back, testing
-  packages the diff never touched.
+  change touches **and everything that depends on them**, since a change inside
+  `shared` breaks `app` without editing a line of `app`, and a root lint gate
+  does not run `app`'s tests. Walk one level out with the workspace's own
+  affected/why command. A list naming only the edited package is worse than no
+  line, because it silences the full-suite fallback. Give each package's name
+  and the command that runs its suite. You are the only phase that reads the
+  repo structure, so without that line TEST and VERIFY run the whole tree:
+  minutes per phase, repeated on every loop-back, testing packages the diff
+  never touched.
 - Give a test strategy precise enough that test-agent can act on it without
   guessing.
 - If the change touches anything a person sees or reads, read the "Must pass"

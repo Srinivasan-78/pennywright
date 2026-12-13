@@ -22,6 +22,10 @@ Key points:
   gate that spans the workspace, not the whole tree: untouched packages are not
   evidence about this change. Keep the root gates — they are precisely what a
   per-package run misses.
+- Reconcile that list against `git diff --name-only <Baseline>` and its
+  dependents before trusting it. PLAN wrote it before the code existed, and a
+  blocking review returns to IMPLEMENT rather than PLAN, so a review fix can
+  touch a package the list never named. Use the union and say if it grew.
 - Actually start the app and exercise the new behavior (HTTP/CLI/UI as
   available); capture the output as evidence.
 - Go criterion by criterion from `## Plan`; mark Met / Not met each with the

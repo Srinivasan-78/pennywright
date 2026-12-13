@@ -22,7 +22,12 @@ Produce the `## Plan` section and nothing else:
 - A test strategy precise enough to act on without guessing: which levels, what
   to mock, how to run the suite, what "fails for the right reason" looks like.
 - On a monorepo, a `Packages:` line naming the workspace packages the change
-  touches and the command that runs each one's suite. Detect a workspace from
+  touches **and everything that depends on them**, with the command that runs
+  each one's suite. A change inside `shared` breaks `app` without editing a line
+  of `app`, and a root lint gate does not run `app`'s tests, so walk one level
+  out with the workspace's own affected/why command. A list naming only the
+  edited package is worse than no line, because it silences the full-suite
+  fallback. Detect a workspace from
   `pnpm-workspace.yaml`, a `workspaces` field in the root `package.json`,
   `[workspace]` in the root `Cargo.toml`, `go.work`, `nx.json` or `turbo.json`.
   You are the only phase that reads the repo structure, so without that line
