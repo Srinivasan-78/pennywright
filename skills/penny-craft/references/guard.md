@@ -42,20 +42,28 @@ someone's decision: report it.
   # file:line only — NUL-delimited parsing drops matched content and preserves colons in filenames
   python3 - <<'PY'
   import re, subprocess, sys
-  res = subprocess.run(
-      ["git", "grep", "--cached", "-nzEIi",
-       "-e", r"api[_-]?key|secret|token|passw|PRIVATE KEY",
-       "-e", r"[a-z][a-z0-9+.-]*://[^/[:space:]:@]+:[^/[:space:]@]+@"],
-      capture_output=True)
-  for rec in res.stdout.splitlines():
+  url_creds = re.compile(r'[A-Za-z][A-Za-z0-9+.-]{0,31}://[^/\s:@]+:[^/\s@]+@')
+  def scan(cmd):
+      res = subprocess.run(cmd, capture_output=True)
+      if res.returncode > 1 or res.stderr.strip():
+          msg = res.stderr.decode("utf-8", "replace").strip().splitlines()[:3]
+          print("error: git grep failed: " + (" | ".join(msg) if msg else f"exit {res.returncode}"), file=sys.stderr)
+          sys.exit(res.returncode or 1)
+      return res.stdout.splitlines()
+  hits = set()
+  for rec in scan(["git", "grep", "--cached", "-nzEIi", "-e", r"api[_-]?key|secret|token|passw|PRIVATE KEY"]):
       if b"\x00" not in rec: continue
       path, rest = rec.split(b"\x00", 1)
       m = re.match(rb"(\d+)[:\x00]", rest)
-      if m: print(f"{path.decode('utf-8', 'replace')}:{int(m.group(1))}")
-  if res.returncode > 1 or res.stderr.strip():
-      msg = res.stderr.decode("utf-8", "replace").strip().splitlines()[:3]
-      print("error: git grep failed: " + (" | ".join(msg) if msg else f"exit {res.returncode}"), file=sys.stderr)
-      sys.exit(res.returncode or 1)
+      if m: hits.add((path.decode("utf-8", "replace"), int(m.group(1))))
+  for rec in scan(["git", "grep", "--cached", "-nzF", "://"]):
+      if b"\x00" not in rec: continue
+      path, rest = rec.split(b"\x00", 1)
+      m = re.match(rb"(\d+)[:\x00]", rest)
+      if m and url_creds.search(rest[m.end():].decode("utf-8", "replace")[:2048]):
+          hits.add((path.decode("utf-8", "replace"), int(m.group(1))))
+  for path, line in sorted(hits):
+      print(f"{path}:{line}")
   PY
   ```
   Two things that bite here. Piping the whole `git diff --cached` into one

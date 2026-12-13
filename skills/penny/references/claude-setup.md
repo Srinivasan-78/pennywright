@@ -277,8 +277,11 @@ A day of real work later (machine-wide scope; under repo-only scope, skip
 `~/.claude/tokenmiser/`):
 
 ```bash
-node "$AGENT_KIT/scripts/miser-bench.mjs" baseline save post
-node "$AGENT_KIT/scripts/miser-bench.mjs" baseline diff pre post   # replace pre if you chose a different label during setup
+node "$AGENT_KIT/scripts/miser-bench.mjs" baseline list
+# If 'post' already exists, ask before replacing it or choose an unused AFTER_LABEL:
+AFTER_LABEL="post"
+node "$AGENT_KIT/scripts/miser-bench.mjs" baseline save "$AFTER_LABEL"
+node "$AGENT_KIT/scripts/miser-bench.mjs" baseline diff pre "$AFTER_LABEL"   # replace pre if you chose a different label during setup
 ```
 
 Compare **per-turn** numbers, never totals — a bigger task legitimately costs

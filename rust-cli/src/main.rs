@@ -182,22 +182,23 @@ fn declared_paths_from(root: &Path, val: &serde_json::Value, sub: &str) -> (Vec<
     (out, missing)
 }
 
-fn resolve_git_root(cwd: &Path, follow_worktree_commondir: bool) -> PathBuf {
+fn resolve_git_root_opt(cwd: &Path, follow_worktree_commondir: bool) -> (Option<PathBuf>, bool) {
     if cfg!(windows) {
-        return cwd.to_path_buf();
+        return (Some(cwd.to_path_buf()), false);
     }
     let home = env::var_os("HOME")
         .or_else(|| env::var_os("USERPROFILE"))
         .map(PathBuf::from)
         .and_then(|h| fs::canonicalize(&h).ok().or(Some(h)));
-    let candidate = std::process::Command::new("git")
+    let mut unverified_commondir = false;
+    let candidate_opt = std::process::Command::new("git")
         .args(["rev-parse", "--show-toplevel"])
         .current_dir(cwd)
         .output()
         .ok()
         .filter(|o| o.status.success())
         .and_then(|o| String::from_utf8(o.stdout).ok())
-        .map(|s| PathBuf::from(s.trim()))
+        .map(|s| PathBuf::from(s.strip_suffix('\n').unwrap_or(&s)))
         .filter(|p| !p.as_os_str().is_empty())
         .and_then(|root| {
             if !follow_worktree_commondir {
@@ -235,9 +236,46 @@ fn resolve_git_root(cwd: &Path, follow_worktree_commondir: bool) -> PathBuf {
                 gitdir.join(t)
             };
             let resolved = fs::canonicalize(&commondir).unwrap_or(commondir);
-            resolved.parent().map(Path::to_path_buf)
-        })
-        .unwrap_or_else(|| cwd.to_path_buf());
+            let Some(parent) = resolved.parent() else {
+                unverified_commondir = true;
+                return None;
+            };
+            let parent_git = parent.join(".git");
+            let is_main = if parent_git.is_dir() {
+                fs::canonicalize(&parent_git).ok().as_ref() == Some(&resolved)
+            } else if parent_git.is_file() {
+                fs::read_to_string(&parent_git)
+                    .ok()
+                    .and_then(|s| {
+                        s.lines()
+                            .find_map(|l| l.strip_prefix("gitdir:"))
+                            .map(|g| g.trim().to_string())
+                    })
+                    .filter(|g| !g.is_empty())
+                    .map(|g| {
+                        if Path::new(&g).is_absolute() {
+                            PathBuf::from(g)
+                        } else {
+                            parent.join(g)
+                        }
+                    })
+                    .and_then(|g| fs::canonicalize(&g).ok())
+                    .as_ref()
+                    == Some(&resolved)
+            } else {
+                false
+            };
+            if is_main {
+                Some(parent.to_path_buf())
+            } else {
+                unverified_commondir = true;
+                None
+            }
+        });
+    if unverified_commondir {
+        return (None, true);
+    }
+    let candidate = candidate_opt.unwrap_or_else(|| cwd.to_path_buf());
     let real_candidate = fs::canonicalize(&candidate).unwrap_or_else(|_| candidate.clone());
     let owned_ok = {
         #[cfg(unix)]
@@ -269,17 +307,23 @@ fn resolve_git_root(cwd: &Path, follow_worktree_commondir: bool) -> PathBuf {
         }
     };
     if !owned_ok || home.as_ref().is_some_and(|h| h == &real_candidate) {
-        cwd.to_path_buf()
+        (Some(cwd.to_path_buf()), false)
     } else {
-        candidate
+        (Some(candidate), false)
     }
+}
+
+fn resolve_git_root(cwd: &Path, follow_worktree_commondir: bool) -> PathBuf {
+    resolve_git_root_opt(cwd, follow_worktree_commondir)
+        .0
+        .unwrap_or_else(|| cwd.to_path_buf())
 }
 
 fn enabled_plugins_map(
     claude_home: &Path,
     cwd: &Path,
     project_root: &Path,
-) -> std::collections::HashMap<String, bool> {
+) -> (std::collections::HashMap<String, bool>, bool) {
     let mut enabled = std::collections::HashMap::new();
     let managed = env::var("CLAUDE_CODE_MANAGED_SETTINGS_PATH")
         .ok()
@@ -301,16 +345,18 @@ fn enabled_plugins_map(
                 PathBuf::from("/etc/claude-code/managed-settings.json")
             }
         });
-    let main_root = resolve_git_root(cwd, true);
-    let local_sf = main_root.join(".claude").join("settings.local.json");
-    for sf in [
+    let (main_root_opt, main_incomplete) = resolve_git_root_opt(cwd, true);
+    let mut settings_files = vec![
         claude_home.join("settings.json"),
         project_root.join(".claude").join("settings.json"),
         cwd.join(".claude").join("settings.json"),
         cwd.join(".claude").join("settings.local.json"),
-        local_sf,
-        managed,
-    ] {
+    ];
+    if let Some(main_root) = main_root_opt {
+        settings_files.push(main_root.join(".claude").join("settings.local.json"));
+    }
+    settings_files.push(managed);
+    for sf in settings_files {
         if !sf.is_file() {
             continue;
         }
@@ -328,7 +374,7 @@ fn enabled_plugins_map(
             }
         }
     }
-    enabled
+    (enabled, main_incomplete)
 }
 
 fn plugin_roots_with_source(
@@ -340,86 +386,92 @@ fn plugin_roots_with_source(
         return (Vec::new(), true, false);
     }
     let project_root = resolve_git_root(cwd, false);
-    let enabled = enabled_plugins_map(claude_home, cwd, &project_root);
+    let (enabled, main_incomplete) = enabled_plugins_map(claude_home, cwd, &project_root);
     let installed_file = plugins.join("installed_plugins.json");
-    if let Ok(raw) = fs::read_to_string(&installed_file) {
-        if let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) {
-            if let Some(top) = val.as_object() {
-                let plugins_val = top.get("plugins");
-                let valid_plugins = match plugins_val {
-                    None | Some(serde_json::Value::Null) => Some(None),
-                    Some(serde_json::Value::Object(map)) => Some(Some(map)),
-                    _ => None,
-                };
-                if let Some(maybe_map) = valid_plugins {
-                    let mut roots: Vec<(PathBuf, ManifestState)> = Vec::new();
-                    let mut malformed_entry = false;
-                    let mut missing_install = false;
-                    if let Some(map) = maybe_map {
-                        for (plugin_key, entry) in map {
-                            let explicit_enabled = enabled.get(plugin_key).copied();
-                            let items: Vec<&serde_json::Value> = match entry {
-                                serde_json::Value::Array(arr) => arr.iter().collect(),
-                                obj @ serde_json::Value::Object(_) => vec![obj],
-                                _ => {
-                                    malformed_entry = true;
-                                    break;
-                                }
-                            };
-                            if explicit_enabled == Some(false) {
-                                continue;
-                            }
-                            for item in items {
-                                let scope = item.get("scope").and_then(|s| s.as_str());
-                                if matches!(scope, Some("project" | "local")) {
-                                    let Some(proj) =
-                                        item.get("projectPath").and_then(|s| s.as_str())
-                                    else {
-                                        continue;
-                                    };
-                                    let (Ok(proj_real), Ok(cwd_real)) =
-                                        (fs::canonicalize(proj), fs::canonicalize(&project_root))
-                                    else {
-                                        continue;
-                                    };
-                                    if proj_real != cwd_real {
-                                        continue;
+    if installed_file.is_file() {
+        if let Ok(raw) = fs::read_to_string(&installed_file) {
+            if let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) {
+                if let Some(top) = val.as_object() {
+                    let plugins_val = top.get("plugins");
+                    let valid_plugins = match plugins_val {
+                        None | Some(serde_json::Value::Null) => Some(None),
+                        Some(serde_json::Value::Object(map)) => Some(Some(map)),
+                        _ => None,
+                    };
+                    if let Some(maybe_map) = valid_plugins {
+                        let mut roots: Vec<(PathBuf, ManifestState)> = Vec::new();
+                        let mut malformed_entry = false;
+                        let mut missing_install = main_incomplete;
+                        if let Some(map) = maybe_map {
+                            for (plugin_key, entry) in map {
+                                let explicit_enabled = enabled.get(plugin_key).copied();
+                                let items: Vec<&serde_json::Value> = match entry {
+                                    serde_json::Value::Array(arr) => arr.iter().collect(),
+                                    obj @ serde_json::Value::Object(_) => vec![obj],
+                                    _ => {
+                                        malformed_entry = true;
+                                        break;
                                     }
+                                };
+                                if explicit_enabled == Some(false) {
+                                    continue;
                                 }
-                                if let Some(p) = item.get("installPath").and_then(|s| s.as_str()) {
-                                    let pb = PathBuf::from(p);
-                                    if pb.is_dir() {
-                                        let mstate = read_plugin_manifest(&pb);
-                                        let eff_enabled = explicit_enabled.unwrap_or_else(|| {
-                                            if let ManifestState::Valid(ref mval) = mstate {
-                                                mval.get("defaultEnabled")
-                                                    .and_then(|v| v.as_bool())
-                                                    .unwrap_or(true)
-                                            } else {
-                                                true
-                                            }
-                                        });
-                                        if !eff_enabled {
+                                for item in items {
+                                    let scope = item.get("scope").and_then(|s| s.as_str());
+                                    if matches!(scope, Some("project" | "local")) {
+                                        let Some(proj) =
+                                            item.get("projectPath").and_then(|s| s.as_str())
+                                        else {
+                                            continue;
+                                        };
+                                        let (Ok(proj_real), Ok(cwd_real)) = (
+                                            fs::canonicalize(proj),
+                                            fs::canonicalize(&project_root),
+                                        ) else {
+                                            continue;
+                                        };
+                                        if proj_real != cwd_real {
                                             continue;
                                         }
-                                        if let Ok(canon) = fs::canonicalize(&pb) {
-                                            roots.push((canon, mstate));
+                                    }
+                                    if let Some(p) =
+                                        item.get("installPath").and_then(|s| s.as_str())
+                                    {
+                                        let pb = PathBuf::from(p);
+                                        if pb.is_dir() {
+                                            let mstate = read_plugin_manifest(&pb);
+                                            let eff_enabled =
+                                                explicit_enabled.unwrap_or_else(|| {
+                                                    if let ManifestState::Valid(ref mval) = mstate {
+                                                        mval.get("defaultEnabled")
+                                                            .and_then(|v| v.as_bool())
+                                                            .unwrap_or(true)
+                                                    } else {
+                                                        true
+                                                    }
+                                                });
+                                            if !eff_enabled {
+                                                continue;
+                                            }
+                                            if let Ok(canon) = fs::canonicalize(&pb) {
+                                                roots.push((canon, mstate));
+                                            } else {
+                                                missing_install = true;
+                                            }
                                         } else {
                                             missing_install = true;
                                         }
                                     } else {
                                         missing_install = true;
                                     }
-                                } else {
-                                    missing_install = true;
                                 }
                             }
                         }
-                    }
-                    if !malformed_entry {
-                        roots.sort_by(|a, b| a.0.cmp(&b.0));
-                        roots.dedup_by(|a, b| a.0 == b.0);
-                        return (roots, false, missing_install);
+                        if !malformed_entry {
+                            roots.sort_by(|a, b| a.0.cmp(&b.0));
+                            roots.dedup_by(|a, b| a.0 == b.0);
+                            return (roots, false, missing_install);
+                        }
                     }
                 }
             }

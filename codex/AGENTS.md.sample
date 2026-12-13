@@ -136,8 +136,12 @@ write `BUILD_STATE.lock/owner` with PID, host, and timestamp. Remove an
 abandoned lock only after confirming that owner is dead; if owner metadata is
 missing, stop and ask the user to confirm that no invocation is active before
 removing the lock and retrying. On normal release, remove `BUILD_STATE.lock/owner`
-before `rmdir BUILD_STATE.lock`. Inside the lock, re-read the full header,
-resolve pending gates, enforce both stop limits (`Iteration > MaxIterations`
+before `rmdir BUILD_STATE.lock`. Inside the lock, re-read the full header. If
+`Status` is `BLOCKED`, keep its pending gate unchanged until the user answers;
+once the user answers, verify the blocked phase and attempt, append the answer
+to `## Request`, clear that attempt's pending gate, and retry the blocked phase
+with a new `Attempt ID` (preserving `Baseline`, `Iteration`, and `PlanReentries`).
+Otherwise, resolve pending gates, enforce both stop limits (`Iteration > MaxIterations`
 and `PlanReentries >= MaxPlanReentries`, defaulting each to `3` — if either
 limit is reached, remove `BUILD_STATE.lock/owner` and release `BUILD_STATE.lock`
 before asking the user; if the user approves continuing, reacquire the lock,

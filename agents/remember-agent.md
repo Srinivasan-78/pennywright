@@ -30,8 +30,10 @@ Key points:
     the highest existing entry: three headings, Context, Decision,
     Consequences, one page, with the rejected option under Decision. The shape
     is `../../penny-design/references/docs.md`.
-  - **a fact, gotcha or env quirk → `.penny/notes.md`**, appended. Create
-    `.penny/` if absent.
+  - **a fact, gotcha or env quirk → a tracked project-notes file** (default `.penny/notes.md`),
+    appended. Create `.penny/` if absent; if `.penny/notes.md` is gitignored,
+    choose a tracked project-notes location or ask the user before changing the
+    ignore rule.
 - If more than 5 notes pass the every-turn test, pick the 5 that matter most and
   put the rest in an ADR. Never exceed 5 because the run was a big one.
 - Put each note where this repo already keeps such knowledge if it keeps it

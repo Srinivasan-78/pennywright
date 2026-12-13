@@ -608,7 +608,7 @@ const auditFixture = (mutate) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'audit-fixture-'));
   // Copy tracked checkout files (excluding generated artifacts like target/) so
   // any valid repo-relative link in README/docs resolves faithfully.
-  const listed = spawnSync('git', ['ls-files', '-z'], { cwd: ROOT });
+  const listed = spawnSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], { cwd: ROOT });
   if (listed.status === 0 && listed.stdout) {
     for (const rel of listed.stdout.toString('utf8').split('\0').filter(Boolean)) {
       if (rel.startsWith('rust-cli/target/')) continue;

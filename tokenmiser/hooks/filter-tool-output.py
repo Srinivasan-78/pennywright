@@ -352,8 +352,10 @@ def selftest() -> int:
     checks = len(CASES) + 3 * len(RULES) + len(rule_cases) + 3
     import subprocess
     for sh in ("bash", "zsh"):
+        sh_cmd = [sh, "-f"] if sh == "zsh" else [sh]
+        sh_env = {k: v for k, v in os.environ.items() if k != "BASH_ENV"} if sh == "bash" else None
         try:
-            probe = subprocess.run([sh, "-c", "true"], capture_output=True, timeout=5)
+            probe = subprocess.run(sh_cmd + ["-c", "true"], capture_output=True, env=sh_env, timeout=5)
             if probe.returncode != 0:
                 continue
         except (OSError, subprocess.SubprocessError):
@@ -365,54 +367,54 @@ def selftest() -> int:
             pass_wrapped = pass_cmd.replace("git log --oneline", "true").replace("git log;", "true;")
             checks += 6
             r_ok = subprocess.run(
-                [sh, "-s"],
+                sh_cmd + ["-s"],
                 input=f"{pass_wrapped}\n".encode("utf-8"),
-                capture_output=True, timeout=10,
+                capture_output=True, env=sh_env, timeout=10,
             )
             out_ok = r_ok.stdout.decode("utf-8", "replace")
             if r_ok.returncode != 0 or "[tokenmiser] exit=0, output filtered" not in out_ok:
                 failures += 1
                 print(f"FAIL {sh} notrap-pass: rc={r_ok.returncode} out={out_ok!r}")
             r_fail = subprocess.run(
-                [sh, "-s"],
+                sh_cmd + ["-s"],
                 input=f"{fail_wrapped}\n".encode("utf-8"),
-                capture_output=True, timeout=10,
+                capture_output=True, env=sh_env, timeout=10,
             )
             out_fail = r_fail.stdout.decode("utf-8", "replace")
             if r_fail.returncode != 7 or "[tokenmiser] exit=7, output filtered" not in out_fail:
                 failures += 1
                 print(f"FAIL {sh} notrap-fail: rc={r_fail.returncode} out={out_fail!r}")
             r_errexit = subprocess.run(
-                [sh, "-s"],
+                sh_cmd + ["-s"],
                 input=f"set -euo pipefail\n{fail_wrapped}\n".encode("utf-8"),
-                capture_output=True, timeout=10,
+                capture_output=True, env=sh_env, timeout=10,
             )
             out_errexit = r_errexit.stdout.decode("utf-8", "replace")
             if r_errexit.returncode != 7 or "[tokenmiser] exit=7, output filtered" not in out_errexit:
                 failures += 1
                 print(f"FAIL {sh} notrap-errexit: rc={r_errexit.returncode} out={out_errexit!r}")
             r1 = subprocess.run(
-                [sh, "-s"],
+                sh_cmd + ["-s"],
                 input=f"trap 's=$?; echo CLEANUP:$s' EXIT\n{fail_wrapped}\n".encode("utf-8"),
-                capture_output=True, timeout=10,
+                capture_output=True, env=sh_env, timeout=10,
             )
             out1 = r1.stdout.decode("utf-8", "replace")
             if r1.returncode != 7 or "CLEANUP:7" not in out1:
                 failures += 1
                 print(f"FAIL {sh} trap-fail: rc={r1.returncode} out={out1!r} err={r1.stderr.decode('utf-8', 'replace')!r}")
             r2 = subprocess.run(
-                [sh, "-s"],
+                sh_cmd + ["-s"],
                 input=f"trap 'echo CLEANUP' EXIT\n{pass_wrapped}\n".encode("utf-8"),
-                capture_output=True, timeout=10,
+                capture_output=True, env=sh_env, timeout=10,
             )
             out2 = r2.stdout.decode("utf-8", "replace")
             if r2.returncode != 0 or "CLEANUP" not in out2:
                 failures += 1
                 print(f"FAIL {sh} trap-pass: rc={r2.returncode} out={out2!r} err={r2.stderr.decode('utf-8', 'replace')!r}")
             r3 = subprocess.run(
-                [sh, "-s"],
+                sh_cmd + ["-s"],
                 input=f"set -euo pipefail\ntrap 's=$?; echo CLEANUP:$s' EXIT\n{fail_wrapped}\n".encode("utf-8"),
-                capture_output=True, timeout=10,
+                capture_output=True, env=sh_env, timeout=10,
             )
             out3 = r3.stdout.decode("utf-8", "replace")
             if r3.returncode != 7 or "CLEANUP:7" not in out3:
@@ -421,9 +423,9 @@ def selftest() -> int:
             if sh == "zsh":
                 checks += 1
                 r4 = subprocess.run(
-                    [sh, "-s"],
+                    sh_cmd + ["-s"],
                     input=f"TRAPEXIT() {{ s=$?; echo CLEANUP:$s; }}\n{fail_wrapped}\n".encode("utf-8"),
-                    capture_output=True, timeout=10,
+                    capture_output=True, env=sh_env, timeout=10,
                 )
                 out4 = r4.stdout.decode("utf-8", "replace")
                 if r4.returncode != 7 or "CLEANUP:7" not in out4:
@@ -431,9 +433,9 @@ def selftest() -> int:
                     print(f"FAIL {sh} trapexit-fn: rc={r4.returncode} out={out4!r} err={r4.stderr.decode('utf-8', 'replace')!r}")
             checks += 1
             r5 = subprocess.run(
-                [sh, "-s"],
+                sh_cmd + ["-s"],
                 input=f"ZSH_VERSION=1\ngrep() {{ return 2; }}\ntrap 'echo CLEANUP' EXIT\n{pass_wrapped}\n".encode("utf-8"),
-                capture_output=True, timeout=10,
+                capture_output=True, env=sh_env, timeout=10,
             )
             out5 = r5.stdout.decode("utf-8", "replace")
             if r5.returncode != 0 or "CLEANUP" not in out5:

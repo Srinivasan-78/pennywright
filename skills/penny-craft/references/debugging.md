@@ -117,23 +117,27 @@ mitigate.
 logs are unbounded and an incident is the worst moment to blow up your context:
 
 ```bash
-# Redact credentials/tokens before printing timestamps and summary fields for the timeline
+# Redact credentials/tokens before printing bounded timestamps and summary fields from an incident window
 python3 - <<'PY'
-import re, sys
+import collections, re, sys
 pat = re.compile(
     r'([A-Za-z0-9+.-]*://)[^/\s:@]+:[^/\s@]+@|(api[_-]?key|token|secret|password)\s*[=:]\s*\S+',
     re.IGNORECASE,
 )
-hits = 0
+ts_pat = re.compile(r'(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?|\d{2}:\d{2}:\d{2})')
+window_lines = 5000
 with open("app.log", encoding="utf-8", errors="replace") as fh:
-    for line in fh:
-        if any(k in line.lower() for k in ("error", "fatal", "panic")):
-            ts = line.split(None, 1)[0]
-            clean = pat.sub("[REDACTED]", line.rstrip())
-            print(f"{ts}  {clean[:160]}")
-            hits += 1
-            if hits >= 20:
-                break
+    window = collections.deque(fh, maxlen=window_lines)
+matches = [l for l in window if any(k in l.lower() for k in ("error", "fatal", "panic"))]
+for line in matches[:20]:
+    m = ts_pat.search(line[:200])
+    ts = m.group(1) if m else line.split(None, 1)[0][:32]
+    clean = pat.sub("[REDACTED]", line.rstrip())
+    print(f"{ts}  {clean[:160]}")
+if len(window) == window_lines:
+    print(f"[truncated to last {window_lines} lines]", file=sys.stderr)
+if len(matches) > 20:
+    print(f"[truncated matches: showed 20 of {len(matches)}]", file=sys.stderr)
 PY
 ```
 

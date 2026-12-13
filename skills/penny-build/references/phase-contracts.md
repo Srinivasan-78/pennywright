@@ -192,7 +192,10 @@ scenario. State the count of unresolved `BLOCKING` findings.
   run `git diff --no-renames --name-only <Baseline>` (so committed renames
   include both source and destination paths) **and `git status --porcelain -uall`** — a file
   IMPLEMENT created but never staged (even inside an untracked directory) does not appear in the diff, and a
-  brand-new package is exactly where nothing else would catch it. Add their
+  brand-new package is exactly where nothing else would catch it. Also inspect
+  changed Git submodules by enumerating changed files inside each changed
+  submodule and adding their affected packages (or running the whole suite if
+  their affected packages cannot be determined). Add their
   transitive dependents, and add packages that consume each changed root or
   shared configuration file, then add their transitive dependents (if consumers
   cannot be determined, run the whole suite), and union that with `Packages:`.

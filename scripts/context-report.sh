@@ -148,7 +148,26 @@ if [ -n "$PY_BIN" ] && [ -f "$CLAUDE_HOME/plugins/installed_plugins.json" ]; the
         GIT_DIR=$(git rev-parse --git-dir 2>/dev/null || echo "")
         if [ -n "$GIT_DIR" ] && [ -f "$GIT_DIR/commondir" ]; then
           GIT_COMMON=$(git rev-parse --git-common-dir 2>/dev/null || echo "")
-          MAIN_ROOT=$(dirname "$(cd "$GIT_COMMON" 2>/dev/null && pwd)" 2>/dev/null || echo "")
+          COMMON_REAL=$(cd "$GIT_COMMON" 2>/dev/null && pwd -P 2>/dev/null || echo "")
+          CANDIDATE_MAIN=$(dirname "$COMMON_REAL" 2>/dev/null || echo "")
+          MAIN_ROOT=""
+          if [ -n "$CANDIDATE_MAIN" ] && [ -n "$COMMON_REAL" ]; then
+            if [ -d "$CANDIDATE_MAIN/.git" ]; then
+              CAND_GIT=$(cd "$CANDIDATE_MAIN/.git" 2>/dev/null && pwd -P 2>/dev/null || echo "")
+              [ "$CAND_GIT" = "$COMMON_REAL" ] && MAIN_ROOT="$CANDIDATE_MAIN"
+            elif [ -f "$CANDIDATE_MAIN/.git" ]; then
+              CAND_GIT=$(awk '/^gitdir:/{sub(/^gitdir:[[:space:]]*/, ""); print; exit}' "$CANDIDATE_MAIN/.git" 2>/dev/null || echo "")
+              if [ -n "$CAND_GIT" ]; then
+                case "$CAND_GIT" in /*) ;; *) CAND_GIT="$CANDIDATE_MAIN/$CAND_GIT" ;; esac
+                CAND_GIT_REAL=$(cd "$CAND_GIT" 2>/dev/null && pwd -P 2>/dev/null || echo "")
+                [ "$CAND_GIT_REAL" = "$COMMON_REAL" ] && MAIN_ROOT="$CANDIDATE_MAIN"
+              fi
+            fi
+          fi
+          if [ -z "$MAIN_ROOT" ]; then
+            LOCAL_SF=""
+            MANIFEST_INCOMPLETE=1
+          fi
         else
           MAIN_ROOT="$TOP_DIR"
         fi
@@ -179,7 +198,7 @@ except Exception:
     sys.exit(2)
 enabled = {}
 for sf in sys.argv[3:]:
-    if not os.path.isfile(sf):
+    if not sf or not os.path.isfile(sf):
         continue
     try:
         sdata = json.load(open(sf, encoding="utf-8"))
@@ -303,6 +322,13 @@ def emit_path(tag, p):
     emit(tag, pb)
     return True
 
+def under_root(root, p):
+    try:
+        return os.path.commonpath([root, p]) == root
+    except ValueError:
+        emit("I", "1")
+        return False
+
 inline_cmds = 0
 for raw_root in sys.argv[1:]:
     try:
@@ -318,7 +344,7 @@ for raw_root in sys.argv[1:]:
             emit("I", "1")
             continue
         manifest_real = os.path.realpath(manifest)
-        if os.path.commonpath([root, manifest_real]) != root:
+        if not under_root(root, manifest_real):
             emit("I", "1")
             continue
         try:
@@ -333,18 +359,18 @@ for raw_root in sys.argv[1:]:
     for key, tag in (("skills", "S"), ("agents", "A"), ("commands", "C")):
         if data is None or key not in data or data.get(key) is None:
             default_dir = os.path.realpath(os.path.join(root, key))
-            if os.path.commonpath([root, default_dir]) == root and os.path.isdir(default_dir):
+            if under_root(root, default_dir) and os.path.isdir(default_dir):
                 emit_path(tag, default_dir)
             elif key == "skills":
                 root_skill = os.path.realpath(os.path.join(root, "SKILL.md"))
-                if os.path.commonpath([root, root_skill]) == root and os.path.isfile(root_skill):
+                if under_root(root, root_skill) and os.path.isfile(root_skill):
                     emit_path(tag, root_skill)
             continue
 
         declared = data.get(key)
         if key == "skills":
             default_dir = os.path.realpath(os.path.join(root, key))
-            if os.path.commonpath([root, default_dir]) == root and os.path.isdir(default_dir):
+            if under_root(root, default_dir) and os.path.isdir(default_dir):
                 emit_path(tag, default_dir)
         if key == "commands" and isinstance(declared, dict):
             for v in declared.values():
@@ -437,7 +463,7 @@ for bpath in raw:
         f = f[1].upper() + ":" + f[2:]
     if os.path.islink(f) or not os.path.isfile(f):
         continue
-    norm = f.replace("\\", "/")
+    norm = f.replace(os.sep, "/")
     if "/node_modules/" in norm or norm.endswith("/node_modules") or "/plugins/marketplaces/" in norm or norm.endswith("/plugins/marketplaces"):
         continue
     cur = norm

@@ -188,8 +188,9 @@ than assume:
 
 ```bash
 node "$AGENT_KIT/scripts/miser-bench.mjs" baseline list
-# reuse the baseline saved by setup; if none exists, save one under an unused label
-# use distinct labels for separate experiments
+# Set BEFORE_LABEL to an existing earlier snapshot (if none exists, save one before starting the measurement period).
+# After the measurement period, pick an unused AFTER_LABEL:
+node "$AGENT_KIT/scripts/miser-bench.mjs" baseline save "$AFTER_LABEL"
 node "$AGENT_KIT/scripts/miser-bench.mjs" baseline diff "$BEFORE_LABEL" "$AFTER_LABEL"
 ```
 

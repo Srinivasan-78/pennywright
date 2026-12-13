@@ -32,7 +32,11 @@ Key points:
   run `git diff --no-renames --name-only <Baseline>` (so committed renames
   include both source and destination paths) **and** `git status --porcelain -uall`
   for files IMPLEMENT created but never staged (including files inside untracked
-  directories). Add every package containing a changed file, then add those
+  directories). Also inspect any changed Git submodules by enumerating changed
+  files inside each changed submodule (`git -C <submodule> diff --no-renames --name-only <old> <new>`
+  plus `git -C <submodule> status --porcelain -uall` if dirty) and adding their
+  affected packages (or running the whole suite if affected packages cannot be
+  determined). Add every package containing a changed file, then add those
   packages' transitive dependents. Add packages that consume
   each changed root or shared configuration file, then add their transitive
   dependents. If consumers cannot be determined, run the whole suite. PLAN wrote it before the code existed, and a
