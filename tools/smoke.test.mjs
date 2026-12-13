@@ -707,6 +707,37 @@ test('audit catches swapped command limits in mirror drift check', () => {
   assert.match(r.stdout, /cap/);
 });
 
+test('audit requires new reference in visible SKILL.md index row, not HTML comment', () => {
+  const rFail = auditFixture((dir) => {
+    fs.writeFileSync(path.join(dir, 'skills', 'penny-craft', 'references', 'example.md'), '# Example\n');
+    const sk = path.join(dir, 'skills', 'penny-craft', 'SKILL.md');
+    fs.appendFileSync(sk, '\n<!-- references/example.md -->\n');
+  });
+  assert.equal(rFail.status, 1, 'comment-only reference must fail the audit');
+  assert.match(rFail.stdout, /references\/example\.md/);
+
+  const rPass = auditFixture((dir) => {
+    fs.writeFileSync(path.join(dir, 'skills', 'penny-craft', 'references', 'example.md'), '# Example\n');
+    const sk = path.join(dir, 'skills', 'penny-craft', 'SKILL.md');
+    const txt = fs.readFileSync(sk, 'utf8').replace(
+      '| `references/guard.md` |',
+      '| `references/example.md` | Example row. |\n| `references/guard.md` |',
+    );
+    fs.writeFileSync(sk, txt);
+  });
+  assert.equal(rPass.status, 0, `reference in visible table row must pass:\n${rPass.stdout}`);
+});
+
+test('audit catches stale command listings count in README', () => {
+  const r = auditFixture((dir) => {
+    const p = path.join(dir, 'README.md');
+    const txt = fs.readFileSync(p, 'utf8').replace(/\b11 command listings\b/, '10 command listings');
+    fs.writeFileSync(p, txt);
+  });
+  assert.equal(r.status, 1, 'stale command listings count must fail the audit');
+  assert.match(r.stdout, /10 command listings/);
+});
+
 // ----------------------------------------------------------------- teardown
 
 fs.rmSync(tmp, { recursive: true, force: true });

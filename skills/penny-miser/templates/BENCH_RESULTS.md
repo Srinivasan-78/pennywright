@@ -4,8 +4,11 @@ One row per A/B run. One variable per row, or the row means nothing.
 
 Fill `per-turn delta` from
 `node "$AGENT_KIT/scripts/miser-bench.mjs" compare <A> <B>` (or for Codex
-sessions, extract both sessions from `report --codex --json` and compute the
-delta — `compare` reads Claude logs only), and answer
+sessions, extract both sessions from
+`node "$AGENT_KIT/scripts/miser-bench.mjs" report --codex --json`, calculate
+each selected session's per-turn usage as
+`(input + cacheRead + cacheWrite + output) / turns`, and record
+`100 × (B − A) / A`, or `N/A` when A is zero — `compare` reads Claude logs only), and answer
 `task still passed` honestly — a change that saves 30% of the tokens and gets
 the answer wrong is a loss, and this column is the only place that shows up.
 

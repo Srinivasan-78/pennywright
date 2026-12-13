@@ -187,10 +187,10 @@ On a small codebase with quiet tests this may not pay for itself. Find out rathe
 than assume:
 
 ```bash
-node "$AGENT_KIT/scripts/miser-bench.mjs" baseline save pre
-# a week later
-node "$AGENT_KIT/scripts/miser-bench.mjs" baseline save post
-node "$AGENT_KIT/scripts/miser-bench.mjs" baseline diff pre post
+node "$AGENT_KIT/scripts/miser-bench.mjs" baseline list
+# reuse the baseline saved by setup; if none exists, save one under an unused label
+# use distinct labels for separate experiments
+node "$AGENT_KIT/scripts/miser-bench.mjs" baseline diff "$BEFORE_LABEL" "$AFTER_LABEL"
 ```
 
 ---

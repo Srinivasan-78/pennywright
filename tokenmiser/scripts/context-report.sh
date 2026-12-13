@@ -115,6 +115,7 @@ done
 
 PLUGIN_ROOTS=()
 USE_CACHE_FALLBACK=1
+MANIFEST_INCOMPLETE=0
 if [ -n "$PY_BIN" ] && [ -f "$CLAUDE_HOME/plugins/installed_plugins.json" ]; then
   MANAGED_SF="${CLAUDE_CODE_MANAGED_SETTINGS_PATH:-}"
   if [ -n "$MANAGED_SF" ] && [ -d "$MANAGED_SF" ]; then
@@ -238,6 +239,26 @@ PY
     while IFS= read -r root_dir; do
       [ -n "$root_dir" ] && PLUGIN_ROOTS+=("$root_dir")
     done <<< "$REG_OUT"
+    for r in ${PLUGIN_ROOTS[@]+"${PLUGIN_ROOTS[@]}"}; do
+      if [ -e "$r/.claude-plugin/plugin.json" ] || [ -L "$r/.claude-plugin/plugin.json" ]; then
+        if ! "$PY_BIN" - "$r" <<'PY' 2>/dev/null
+import json, os, sys
+root = os.path.realpath(sys.argv[1])
+manifest = os.path.join(root, ".claude-plugin", "plugin.json")
+if os.path.islink(manifest) or not os.path.isfile(manifest):
+    sys.exit(1)
+manifest_real = os.path.realpath(manifest)
+if os.path.commonpath([root, manifest_real]) != root:
+    sys.exit(1)
+data = json.load(open(manifest_real, encoding="utf-8"))
+if not isinstance(data, dict):
+    sys.exit(1)
+PY
+        then
+          MANIFEST_INCOMPLETE=1
+        fi
+      fi
+    done
   fi
 fi
 if [ "$USE_CACHE_FALLBACK" -eq 1 ]; then
@@ -436,7 +457,7 @@ for bpath in raw:
     if key in seen:
         continue
     try:
-        text = open(f, "r", encoding="utf-8").read()
+        text = open(f, "r", encoding="utf-8", newline="").read()
     except (OSError, UnicodeDecodeError):
         continue
     seen.add(key)
@@ -491,7 +512,14 @@ sys.stdout.buffer.write(f"{count}\t{chars // 4}\n".encode("utf-8"))
   printf '%s\t%s\n' "$count" "$(( chars / 4 ))"
 }
 
-read -r SK_N SK_T < <(count_frontmatter "SKILL.md" "$CLAUDE_HOME/skills" "$PWD/.claude/skills" ${PLUGIN_SKILL_DIRS[@]+"${PLUGIN_SKILL_DIRS[@]}"})
+INSTALLED_SKILL_DIRS=("$CLAUDE_HOME/skills" "$PWD/.claude/skills")
+for _sd in "$CLAUDE_HOME/skills" "$PWD/.claude/skills"; do
+  [ -d "$_sd" ] || continue
+  for _se in "$_sd"/*; do
+    [ -L "$_se" ] && [ -f "$_se/SKILL.md" ] && INSTALLED_SKILL_DIRS+=("$_se/SKILL.md")
+  done
+done
+read -r SK_N SK_T < <(count_frontmatter "SKILL.md" "${INSTALLED_SKILL_DIRS[@]}" ${PLUGIN_SKILL_DIRS[@]+"${PLUGIN_SKILL_DIRS[@]}"})
 [ "${SK_N:-0}" -gt 0 ] && add "$SK_T" "$SK_N skills advertised" "~$(( SK_T / SK_N )) tokens each — delete the ones you never fire"
 
 read -r AG_N AG_T < <(count_frontmatter "*.md" "$CLAUDE_HOME/agents" "$PWD/.claude/agents" ${PLUGIN_AGENT_DIRS[@]+"${PLUGIN_AGENT_DIRS[@]}"})
@@ -525,6 +553,7 @@ MCP_N=$(printf '%s' "$MCP_LIST" | grep -c . || true)
 if [ "$JSON" -eq 1 ]; then
   _psrc="registry"; _incomp="false"
   [ "$USE_CACHE_FALLBACK" -eq 1 ] && _psrc="cache-fallback" && _incomp="true"
+  [ "$MANIFEST_INCOMPLETE" -eq 1 ] && _incomp="true"
   printf '{\n  "estimatedAlwaysOnTokens": %s,\n  "mcpServers": %s,\n  "pluginSource": "%s",\n  "incomplete": %s,\n  "rows": [\n' "$TOTAL" "${MCP_N:-0}" "$_psrc" "$_incomp"
   first=1
   for r in ${ROWS[@]+"${ROWS[@]}"}; do
@@ -541,6 +570,7 @@ fi
 if [ "$QUIET" -eq 0 ]; then
   echo "=== always-on context (estimate, chars/4) ==="
   [ "$USE_CACHE_FALLBACK" -eq 1 ] && echo "  note: plugin inventory from cache fallback (may include disabled or stale plugins)"
+  [ "$USE_CACHE_FALLBACK" -eq 0 ] && [ "$MANIFEST_INCOMPLETE" -eq 1 ] && echo "  note: one or more plugin manifests could not be read; inventory may be incomplete"
   printf '%8s  %-52s %s\n' "tokens" "source" "note"
   if [ ${#ROWS[@]} -gt 0 ]; then
     printf '%s\n' "${ROWS[@]}" | sort -t$'\t' -k1 -nr | while IFS=$'\t' read -r t l note; do

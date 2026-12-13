@@ -110,13 +110,16 @@ evaluating terminal status branches (`DONE`, `BLOCKED`). Then branch on
    ownership atomically using a lock directory (`mkdir BUILD_STATE.lock`, which
    is atomic on POSIX and Windows) and record lock ownership in
    `BUILD_STATE.lock/owner` (`pid`, `host`, ISO timestamp): inside the lock,
-   re-read the header, resolve any pending gates, enforce both stop limits
+   re-read the header, resolve any pending gates (this is the single place on
+   resume that resolves pending gates while `BUILD_STATE.lock` is held — Step 3
+   below must not acquire `BUILD_STATE.lock` again), enforce both stop limits
    (`Iteration > MaxIterations` and `PlanReentries >= MaxPlanReentries`, defaulting
    each cap to `3` when absent), select the phase from that refreshed header, and
    confirm `Active` still equals the expected value
-   (`none`, or the dead phase being reclaimed after confirming no live worker
-   owns it), generate a unique `<attempt-id>`, write
-   `Active: <PHASE> (<attempt-id>)`, and then release
+   (`none`, or the dead phase being reclaimed after confirming neither its
+   launcher nor its worker is live), generate a unique `<attempt-id>`, write
+   `Active: <PHASE> (<attempt-id>; launcher <pid>@<host>)` (persisting the
+   launcher identity before releasing the lock), and then release
    `rm -f BUILD_STATE.lock/owner && rmdir BUILD_STATE.lock`. If `mkdir` fails
    because `BUILD_STATE.lock` exists, read `BUILD_STATE.lock/owner` — only
    after confirming that the recorded owner process is dead (and never while
@@ -130,19 +133,20 @@ evaluating terminal status branches (`DONE`, `BLOCKED`). Then branch on
    matches its `<attempt-id>` before committing `Active: none` and
    `Gate: pending <PHASE> iter<N> (<attempt-id>)` together in one header update alongside its
    `## Loop log` line (late completions from a superseded `<attempt-id>` are
-   rejected). If `Active` names a phase (not `none`) and no live worker owns
-   it, that phase was interrupted part-way — **re-run it from scratch** under a
-   new `<attempt-id>` even if it already wrote the next `Status`. Do not continue
+   rejected). If `Active` names a phase (not `none`), treat a live launcher
+   awaiting worker startup as an active owner; reclaim an attempt only after
+   confirming that neither its launcher nor its worker is live (otherwise stop
+   without spawning), and **re-run it from scratch** under a new `<attempt-id>` even if it already wrote the next `Status`. Do not continue
    it: a half-written section looks like a finished one to the next phase, and
    IMPLEMENT resuming its own partial work is how a loop silently skips the
    tests it never ran.
-3. **Check `Gate` before spawning.** If `Status` is `BLOCKED` and no answer
+3. **Check `Gate` before spawning** (resolved in Step 2 under the already-held
+   `BUILD_STATE.lock` — do not acquire `BUILD_STATE.lock` again here). If `Status` is `BLOCKED` and no answer
    has been received, preserve `Status`, `Active`, and `Gate`, report the
    blocker, and stop. Once an answer is received, rerun the blocked phase under
-   the answered-BLOCKED branch before applying its gate. Otherwise, if `Gate`
-   starts with `pending` on resume, acquire `BUILD_STATE.lock` (using the same
-   owner-checked lock protocol), re-read the header inside the lock, and apply
-   its gate from "Loop-back rules" below only if `Gate` still matches the
+   the answered-BLOCKED branch before applying its gate. Otherwise, when Step 2
+   resolves a `Gate` starting with `pending` on resume (under the already-held
+   `BUILD_STATE.lock`), apply its gate from "Loop-back rules" below only if `Gate` still matches the
    expected `pending <PHASE> iter<N> (<attempt-id>)` — committing `Status`, any
    `Iteration` update, and `Gate: applied <PHASE> iter<N> -> <NEXT_STATUS>`
    together in one header update before releasing the lock and spawning the next
@@ -201,10 +205,12 @@ For a fresh run:
 
 ### Step 1..7 — run each phase
 
-For each phase, first acquire ownership by setting `Active: <PHASE> (<attempt-id>)`
-in `BUILD_STATE.md` before launching the subagent (so an interrupted phase is
-never indistinguishable from work that never started), then spawn its subagent
-with the Agent tool. The prompt you give the subagent is always the same shape:
+For each phase, first acquire ownership by setting `Active: <PHASE> (<attempt-id>; launcher <pid>@<host>)`
+in `BUILD_STATE.md` under `BUILD_STATE.lock` before launching the subagent (so a
+live launcher awaiting worker startup is treated as an active owner and an
+interrupted phase is never indistinguishable from work that never started), then
+spawn its subagent with the Agent tool. The prompt you give the subagent is
+always the same shape:
 
 ```
 Working repo:  <abs path of the working repo>

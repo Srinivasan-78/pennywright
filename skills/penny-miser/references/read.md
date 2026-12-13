@@ -50,4 +50,4 @@ For any repo you will work in more than twice, write `docs/repo_map.md` — entr
 
 ## When exploration is genuinely wide
 
-More than ~4 large files to inspect: hand it to a bounded subagent instead so only the summary lands in main context — `references/delegate.md`.
+More than ~4 large files to inspect: hand it to a bounded subagent instead so only the summary lands in main context — `delegate.md`.

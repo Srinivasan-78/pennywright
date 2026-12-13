@@ -230,7 +230,7 @@ function listCodexSessions(onError, sub = 'sessions') {
     seenDirs.add(realDir);
     for (const e of safeReaddir(dir, onError)) {
       const f = path.join(dir, e);
-      if (isDir(f)) walk(f, depth + 1);
+      if (isDir(f, onError)) walk(f, depth + 1);
       else if (e.endsWith('.jsonl')) {
         let realFile;
         try { realFile = fs.realpathSync(f); } catch { realFile = path.resolve(f); }
@@ -611,6 +611,7 @@ function report() {
   // would silently report every project's usage as if it were one.
   if (codex && hasProjectFlag) fail('--project is not supported with --codex: Codex logs are not grouped by project');
   if (codex && mainOnly) fail('--main-only is not supported with --codex: Codex rollouts do not separate subagent turns');
+  if (codex && has('by-agent')) fail('--by-agent is not supported with --codex: Codex rollouts do not separate subagent turns');
   let discoveryErrors = 0;
   const scanned = (codex ? listCodexSessions(() => { discoveryErrors++; }) : listSessions(proj, () => { discoveryErrors++; }, exactProj))
     .filter((s) => !since || s.mtime >= since)          // cheap pre-filter on mtime
@@ -636,7 +637,7 @@ function report() {
     return;
   }
   const sum = sumAcc(rows.map((r) => r.acc));
-  sum.readErrors += discoveryErrors;
+  sum.readErrors = hasReadErrors ? Math.max(1, sum.readErrors + discoveryErrors) : 0;
   const pricedAcc = (a) => (allModelsPriced(a) ? a : { ...a, perModel: {} });
   console.log(HEAD);
   for (const r of rows.slice(0, top)) console.log(fmtRow(label(r), pricedAcc(r.acc)));
@@ -779,7 +780,8 @@ function baseline() {
     const a = sumAcc(aRows), b = sumAcc(added);
     const allPriced = allModelsPriced(b);
     if (hasPartialPrice || !allPriced) b.perModel = {};
-    console.log(HEAD); console.log(fmtRow(la, a)); console.log(fmtRow(`${lb} (added since ${la})`, b));
+    const aLabel = incomplete.size ? `${la} (filtered)` : la;
+    console.log(HEAD); console.log(fmtRow(aLabel, a)); console.log(fmtRow(`${lb} (added since ${la})`, b));
     if (incomplete.size) {
       console.log(`\nexcluded ${incomplete.size} session(s) with readErrors > 0 in "${la}" or "${lb}" (incomplete snapshot; cannot measure added work).`);
     }
@@ -802,10 +804,15 @@ function baseline() {
       return;
     }
     const pct = (x, y) => `${(100 * (y - x)) / Math.max(1, x) >= 0 ? '+' : ''}${((100 * (y - x)) / Math.max(1, x)).toFixed(1)}%`;
-    console.log(`\nper-turn total: ${k(perTurn(a))} -> ${k(perTurn(b))} (${pct(perTurn(a), perTurn(b))})`);
-    console.log(`eff input/turn: ${k(ratios(a).effInputPerTurn)} -> ${k(ratios(b).effInputPerTurn)} (${pct(ratios(a).effInputPerTurn, ratios(b).effInputPerTurn)})`);
-    console.log(`output/turn:    ${k(ratios(a).outputPerTurn)} -> ${k(ratios(b).outputPerTurn)} (${pct(ratios(a).outputPerTurn, ratios(b).outputPerTurn)})`);
-    console.log(`\nRow "${la}" is everything up to that snapshot. Row "${lb} (added since ${la})" is only the`);
+    const cmpSuffix = incomplete.size ? ' (filtered)' : '';
+    console.log(`\nper-turn total${cmpSuffix}: ${k(perTurn(a))} -> ${k(perTurn(b))} (${pct(perTurn(a), perTurn(b))})`);
+    console.log(`eff input/turn${cmpSuffix}: ${k(ratios(a).effInputPerTurn)} -> ${k(ratios(b).effInputPerTurn)} (${pct(ratios(a).effInputPerTurn, ratios(b).effInputPerTurn)})`);
+    console.log(`output/turn${cmpSuffix}:    ${k(ratios(a).outputPerTurn)} -> ${k(ratios(b).outputPerTurn)} (${pct(ratios(a).outputPerTurn, ratios(b).outputPerTurn)})`);
+    if (incomplete.size) {
+      console.log(`\nRow "${aLabel}" excludes ${incomplete.size} incomplete session(s) and is not the full "${la}" snapshot. Row "${lb} (added since ${la})" is only the`);
+    } else {
+      console.log(`\nRow "${la}" is everything up to that snapshot. Row "${lb} (added since ${la})" is only the`);
+    }
     console.log(`work done after it, per session, so a session open in both is not counted twice.`);
     console.log('Baselines still cover every session in the window, so a change of workload moves these');
     console.log('numbers too. Trust `compare` on a repeated task more.');

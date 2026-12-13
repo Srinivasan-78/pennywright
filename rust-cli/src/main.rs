@@ -697,10 +697,30 @@ fn build_report(
     }
 
     let (plugin_roots_list, is_fallback) = plugin_roots_with_source(claude_home, cwd);
+    let manifest_incomplete = plugin_roots_list
+        .iter()
+        .any(|r| matches!(read_plugin_manifest(r), ManifestState::Rejected));
     let mut skill_dirs = vec![
         claude_home.join("skills"),
         cwd.join(".claude").join("skills"),
     ];
+    for base in [
+        claude_home.join("skills"),
+        cwd.join(".claude").join("skills"),
+    ] {
+        if let Ok(entries) = fs::read_dir(&base) {
+            for entry in entries.flatten() {
+                if entry.file_type().is_ok_and(|ft| ft.is_symlink()) {
+                    if let Ok(resolved) = fs::canonicalize(entry.path()) {
+                        let skill_md = resolved.join("SKILL.md");
+                        if skill_md.is_file() {
+                            skill_dirs.push(skill_md);
+                        }
+                    }
+                }
+            }
+        }
+    }
     skill_dirs.extend(plugin_dirs_for(&plugin_roots_list, "skills"));
     let (sk_n, sk_t) = count_frontmatter(&skill_dirs, Some("SKILL.md"), false);
     if sk_n > 0 {
@@ -749,7 +769,7 @@ fn build_report(
         } else {
             "registry".into()
         },
-        incomplete: is_fallback,
+        incomplete: is_fallback || manifest_incomplete,
         rows,
     }
 }
@@ -777,6 +797,13 @@ fn main() {
     }
     if !cli.quiet {
         println!("=== always-on context (estimate, chars/4) ===");
+        if report.incomplete {
+            if report.plugin_source == "cache-fallback" {
+                println!("  note: plugin inventory from cache fallback (may include disabled or stale plugins)");
+            } else {
+                println!("  note: one or more plugin manifests could not be read; inventory may be incomplete");
+            }
+        }
         println!("{:>8}  {:<52} note", "tokens", "source");
         let mut sorted = report.rows.clone();
         sorted.sort_by_key(|a| std::cmp::Reverse(a.tokens));

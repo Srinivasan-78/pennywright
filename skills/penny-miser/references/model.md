@@ -36,4 +36,4 @@ Begin at the cheap tier. Escalate when the cheap model actually fails — two fa
 
 ## Do not micro-optimize
 
-Model choice is second-order to context size. A Haiku call carrying 150k tokens of context beats no budget. Fix per-turn input first (`references/audit.md`), then route.
+Model choice is second-order to context size. A Haiku call carrying 150k tokens of context beats no budget. Fix per-turn input first (`audit.md`), then route.

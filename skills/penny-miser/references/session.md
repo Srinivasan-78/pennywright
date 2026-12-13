@@ -13,7 +13,7 @@ Every request re-sends the whole conversation. Per-turn cost is set by history s
 
 Custom compaction focus: `/compact Focus on the failing test and the files changed`. Or set persistent instructions in CLAUDE.md under a `# Compact instructions` heading.
 
-Re-seed after a compaction instead of letting it drop context you need: a `SessionStart` hook with `source: compact` injects a short brief (open files, next step) once — cheaper than the model re-deriving it over the next few turns. See `references/hooks.md`.
+Re-seed after a compaction instead of letting it drop context you need: a `SessionStart` hook with `source: compact` injects a short brief (open files, next step) once — cheaper than the model re-deriving it over the next few turns. See `hooks.md`.
 
 ## Handoff file
 

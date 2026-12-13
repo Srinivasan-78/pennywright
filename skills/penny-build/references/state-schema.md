@@ -75,32 +75,37 @@ resume:
    the user; revalidate `REMEMBER`/`IMPROVE`/`DONE` via `VERIFY`). Acquire
    `BUILD_STATE.lock` (`mkdir BUILD_STATE.lock`, recording `BUILD_STATE.lock/owner`
    and never removing a live owner's lock); inside the lock, re-read the full
-   header, resolve any pending gates, enforce both caps (`Iteration > MaxIterations`
-   and `PlanReentries >= MaxPlanReentries`, defaulting each cap to `3` when absent), and select the phase from that refreshed header before
-   writing `Active: <PHASE> (<attempt-id>)` and releasing
+   header, resolve any pending gates (this is the single place on resume that
+   resolves pending gates while `BUILD_STATE.lock` is held — Step 3 below must
+   not acquire `BUILD_STATE.lock` again), enforce both caps (`Iteration > MaxIterations`
+   and `PlanReentries >= MaxPlanReentries`, defaulting each cap to `3` when absent),
+   and select the phase from that refreshed header before writing
+   `Active: <PHASE> (<attempt-id>; launcher <pid>@<host>)` (persisting the
+   launcher identity with `Active` before releasing the lock) and releasing
    `rm -f BUILD_STATE.lock/owner && rmdir BUILD_STATE.lock` (if the lock is
-   held or `Active` is not `none` with a live owner, release/abort without
-   spawning a worker). Pass `<attempt-id>` to the worker. A
-   phase verifies `Active` still matches its `<attempt-id>` before committing
+   held or `Active` is not `none` with a live launcher or worker, release/abort
+   without spawning a worker). Pass `<attempt-id>` to the worker. A
+   phase verifies `Active` still matches its phase and `<attempt-id>` before committing
    `Status`, `Active: none`, and `Gate: pending <PHASE> iter<N> (<attempt-id>)`
    together in one header update alongside its `## Loop log` line (including
    spike runs); reject completions from a superseded attempt. If `Active` names a phase (not
-   `none`) with no live worker, that phase died part-way and must be **re-run
-   from scratch** under a new `<attempt-id>` before applying the next gate —
+   `none`), treat a live launcher awaiting worker startup as an active owner;
+   reclaim an attempt only after confirming that neither its launcher nor its
+   worker is live (otherwise stop without spawning), and **re-run it from
+   scratch** under a new `<attempt-id>` before applying the next gate —
    even if it already wrote the next `Status` before stopping. A half-written
    section is indistinguishable from a finished one to the next phase, which is
    how a loop ends up trusting tests that were never run.
-3. Check `Gate`. When the orchestrator applies the gate, it commits `Status`,
+3. Check `Gate` (already resolved under `BUILD_STATE.lock` in Step 2; do not
+   acquire `BUILD_STATE.lock` again here). When the orchestrator applies the gate, it commits `Status`,
    any `Iteration` or `PlanReentries` update, and
    `Gate: applied <PHASE> iter<N> -> <NEXT_STATUS>` together in one header
    update. A pending gate from a blocked attempt is never applied while
    `Status` is `BLOCKED`: if `Status` is `BLOCKED` and no answer has been
    received, keep `Status: BLOCKED` and `Gate: pending`, then stop; apply the
    gate only after the blocked phase reruns with the user's answer. Otherwise,
-   if `Gate` starts with `pending` on resume, acquire `BUILD_STATE.lock`
-   (recording `BUILD_STATE.lock/owner`, never removing a lock held by a live
-   owner), re-read the header inside the lock, and only if `Gate` still matches
-   the expected `pending <PHASE> iter<N> (<attempt-id>)`, re-read the previous
+   when Step 2 resolves a `Gate` starting with `pending` on resume (under the
+   already-held `BUILD_STATE.lock`), re-read the previous
    phase's section, apply its gate and any pending `Iteration`/`PlanReentries`
    update once (enforcing the 3rd `PlanReentries` stop without reading
    `## Loop log`), and commit the `Gate: applied ...` transition before

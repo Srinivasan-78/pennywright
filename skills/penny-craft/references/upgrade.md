@@ -36,8 +36,10 @@ treat the upgrade as unvetted.
 ## Cap the lockfile diff at 200 lines
 
 ```bash
-git diff --stat <lockfile>             # always
-git diff <lockfile> | awk 'NR<=200'    # only if the stat looks wrong
+git diff --cached --stat -- <lockfile>
+git diff --stat -- <lockfile>
+git diff --cached -- <lockfile> | awk 'NR<=200'   # only if the cached stat warrants it
+git diff -- <lockfile> | awk 'NR<=200'            # only if the unstaged stat warrants it
 ```
 
 A lockfile is routinely more than 50k tokens, which is more than most whole

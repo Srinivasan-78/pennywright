@@ -42,4 +42,4 @@ Escape as soon as the direction is wrong. A wrong path that runs for ten turns c
 
 ## Reusable prompt stubs
 
-If you type the same instructions repeatedly, they belong in a skill or `CLAUDE.md`, not in every message — see `references/audit.md` for which of the two is cheaper for how often it fires.
+If you type the same instructions repeatedly, they belong in a skill or `CLAUDE.md`, not in every message — see `audit.md` for which of the two is cheaper for how often it fires.

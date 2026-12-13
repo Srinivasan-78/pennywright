@@ -68,7 +68,7 @@ filtering stays active (the opt-out is in `claude-setup.md`).
 Add rules without editing the script — `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/tokenmiser-filter.json`:
 
 ```json
-{ "rules": [["^my-runner\\b", "({cmd}) 2>&1 | awk 'NR<=120'; s=${{PIPESTATUS[0]:-${{pipestatus[1]}}}}; exit $s"], ["^chatty-lint\\b", "({cmd}) | grep -v '^info'; s=${{PIPESTATUS[0]:-${{pipestatus[1]}}}}; exit $s"]] }
+{ "rules": [["^my-runner\\b", "({cmd}) 2>&1 | awk 'NR<=120'; s=${{PIPESTATUS[0]:-${{pipestatus[1]}}}}; exit $s"], ["^chatty-lint\\b", "({cmd}) | {{ grep -v '^info' || [ $? -eq 1 ]; }}; s=${{PIPESTATUS[0]:-${{pipestatus[1]}}}}; exit $s"]] }
 ```
 `{cmd}` is the original command, `{args}` everything after the first word. User rules run after the built-ins. Or add a `(regex, template)` pair to `RULES` in the script itself. Rules for your repo:
 - Custom test runner: keep the failure summary block only, and escape `${{PIPESTATUS[0]}}` in JSON templates so `template.format()` preserves `${PIPESTATUS[0]}` for the shell.
@@ -86,7 +86,7 @@ The cheapest token is the one no model spends. Run linters, type checks, formatt
 - **PostToolUse** on `Edit`: run the formatter and the type checker, feed back only errors.
 - **SessionStart**: inject a 10-line project brief instead of a 200-line CLAUDE.md. Fires again on resume and after a compaction with `source` set to `resume` / `compact` — use the `compact` matcher to re-inject the few facts the next turns will need (open files, next step) so the model does not re-derive them.
 - **PreCompact**: back up the transcript before the compaction runs.
-- **Stop**: append a handoff file so the next session starts small (`references/session.md`).
+- **Stop**: append a handoff file so the next session starts small (`session.md`).
 - **UserPromptSubmit**: conditionally inject only the context this prompt needs. Its output is added on **every** prompt, so keep it minimal and targeted — an unconditional block here is a per-turn tax.
 
 A hook that emits context runs on every matching event, useful turn or not — weigh its standing cost like any always-on block.

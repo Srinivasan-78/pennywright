@@ -48,9 +48,10 @@ let readCacheBytes = 0;
 const read = (f) => {
   if (readCache.has(f)) return readCache.get(f);
   const src = readUncached(f);
-  if (readCacheBytes + src.length <= MAX_CACHE_BYTES) {
+  const bytes = Buffer.byteLength(src, 'utf8');
+  if (readCacheBytes + bytes <= MAX_CACHE_BYTES) {
     readCache.set(f, src);
-    readCacheBytes += src.length;
+    readCacheBytes += bytes;
   }
   return src;
 };
@@ -235,6 +236,17 @@ for (const c of CMDS) {
   }
 }
 
+// Each agent's pins must match the tier its role belongs to. Adding an agent
+// means adding it here — the audit says so rather than passing silently.
+const TIER_OF = {
+  'plan-agent': 'judgment', 'review-agent': 'judgment', 'council-architect': 'judgment',
+  'council-skeptic': 'judgment', 'council-referee': 'judgment',
+  'test-agent': 'craft', 'implement-agent': 'craft', 'verify-agent': 'craft',
+  'improve-agent': 'craft', 'council-pragmatist': 'craft',
+  'remember-agent': 'hands', 'scout-agent': 'hands',
+  'council-operator': 'hands', 'council-economist': 'hands',
+};
+
 // ------------------------------------------------------------- 4. codex agents
 const codexNames = new Set();
 const POLICY_SRC = read(p('skills', 'penny', 'references', 'model-policy.md'));
@@ -254,8 +266,9 @@ const CODEX_TIERS = (() => {
     const [tier, model, effort] = cells;
     if (tier === 'Tier' && model === 'Model' && effort === 'model_reasoning_effort') { inTable = true; continue; }
     if (!inTable || /^-+$/.test(model)) continue;
-    if (!model || !effort) continue;
-    (out[model] ||= []).push(effort);
+    if (!tier || !model || !effort) continue;
+    const tierKey = tier.toLowerCase().split(/[\s(]/)[0];
+    out[tierKey] = { model, effort };
   }
   return out;
 })();
@@ -280,9 +293,14 @@ for (const t of CTOML) {
 
   const mdl = /^model\s*=\s*"([^"]+)"/m.exec(src)?.[1];
   const eff = /^model_reasoning_effort\s*=\s*"([^"]+)"/m.exec(src)?.[1];
-  if (mdl && eff) {
-    if (!CODEX_TIERS[mdl]) add('tier', `codex/${t}: model "${mdl}" is not one of the documented tiers`);
-    else if (!CODEX_TIERS[mdl].includes(eff)) add('tier', `codex/${t}: "${mdl}" + "${eff}" is not a documented tier pair`);
+  const tier = TIER_OF[t.replace(/\.toml$/, '')];
+  if (!tier) {
+    add('tier', `codex/${t}: not in tools/audit.mjs TIER_OF — add it with its tier`);
+  } else if (mdl && eff) {
+    const want = CODEX_TIERS[tier];
+    if (want && (mdl !== want.model || eff !== want.effort)) {
+      add('tier', `codex/${t}: "${mdl}" + "${eff}" does not match ${tier} tier (${want.model} + ${want.effort})`);
+    }
   }
 
   // TOML puts a bare key after a [table] header INSIDE that table, which would
@@ -439,16 +457,6 @@ for (const t of CTOML) {
     }
   }
 
-  // Each agent's pins must match the tier its role belongs to. Adding an agent
-  // means adding it here — the audit says so rather than passing silently.
-  const TIER_OF = {
-    'plan-agent': 'judgment', 'review-agent': 'judgment', 'council-architect': 'judgment',
-    'council-skeptic': 'judgment', 'council-referee': 'judgment',
-    'test-agent': 'craft', 'implement-agent': 'craft', 'verify-agent': 'craft',
-    'improve-agent': 'craft', 'council-pragmatist': 'craft',
-    'remember-agent': 'hands', 'scout-agent': 'hands',
-    'council-operator': 'hands', 'council-economist': 'hands',
-  };
   for (const a of AGENTS) {
     const f = fm(read(p('agents', a)));
     const tier = TIER_OF[f?.name];
@@ -475,7 +483,7 @@ for (const t of CTOML) {
   // passed while neither was reachable from SKILL.md — which is the only file
   // an agent is guaranteed to read.
   for (const d of SKILLS) {
-    const entry = read(p('skills', d, 'SKILL.md'));
+    const entry = read(p('skills', d, 'SKILL.md')).replace(/<!--[\s\S]*?-->/g, '');
     const entryRefs = new Set([...entry.matchAll(/\b(references\/[A-Za-z0-9_.\-/]+\.md)\b/g)].map((m) => m[1]));
     for (const r of ls(p('skills', d, 'references'))) {
       if (!entryRefs.has(`references/${r}`)) {
@@ -518,7 +526,7 @@ for (const t of CTOML) {
       // Match explicit inventory totals/fields rather than ordinary prose
       // like "Start 2 agents" or "Try 2 commands".
       [AGENTS.length, 'agents', /(?:skills\s+\d+\s*\|\s*agents\s+(\d+)|(\d+)\s+(?:Claude\s+)?subagents?\s+definitions?)\b/g],
-      [CMDS.length, 'commands', /(?:agents\s+\d+\s*\|\s*commands\s+(\d+)|(\d+)\s+slash\s+commands?)\b/g],
+      [CMDS.length, 'commands', /(?:agents\s+\d+\s*\|\s*commands\s+(\d+)|(\d+)\s+(?:slash\s+commands?|command\s+listings?))\b/g],
       [EXAMPLES.length, 'examples', /(\d+)\s+Playwright\s+examples?\b/g],
       [TOPICS.length, 'topics', /(\d+)\s+penny-miser\s+topics?\b/g],
     ]) {

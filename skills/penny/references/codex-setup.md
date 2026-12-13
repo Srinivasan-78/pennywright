@@ -248,15 +248,23 @@ fi
 export AGENT_KIT=~/.agents/pennywright     # in your shell profile
 
 # repo-only
-mkdir -p .agents/pennywright
-if [ -L .agents/pennywright ]; then
-  echo "refusing symlinked destination: .agents/pennywright" >&2; exit 1
+repo_root=$(git rev-parse --show-toplevel 2>/dev/null || pwd -P)
+repo_real=$(cd "$repo_root" && pwd -P)
+kit_dst="$repo_real/.agents/pennywright"
+parent_dir=$(dirname "$kit_dst")
+if [ -e "$parent_dir" ] || [ -L "$parent_dir" ]; then
+  parent_real=$(cd "$parent_dir" 2>/dev/null && pwd -P) || { echo "Invalid parent: $parent_dir" >&2; exit 1; }
+  case "$parent_real" in "$repo_real"|"$repo_real"/*) ;; *) echo "Refusing to write outside repo: $parent_real" >&2; exit 1 ;; esac
 fi
-root_real=$(pwd -P)
-src=$(cd "$AGENT_KIT" && pwd -P); dst=$(cd .agents/pennywright && pwd -P)
-case "$dst" in "$root_real"/*) ;; *) echo "refusing destination outside repo: $dst" >&2; exit 1 ;; esac
+if [ -L "$kit_dst" ]; then
+  echo "refusing symlinked destination: $kit_dst" >&2; exit 1
+fi
+mkdir -p "$kit_dst"
+src=$(cd "$AGENT_KIT" && pwd -P); dst=$(cd "$kit_dst" && pwd -P)
+case "$dst" in "$repo_real"/*) ;; *) echo "refusing destination outside repo: $dst" >&2; exit 1 ;; esac
 if [ "$src" != "$dst" ]; then
-  stage=$(mktemp -d .agents/.pennywright.XXXXXX) &&
+  parent_real=$(cd "$(dirname "$dst")" && pwd -P)
+  stage=$(mktemp -d "$parent_real/.pennywright.XXXXXX") &&
   cp -r "$AGENT_KIT"/{scripts,hooks,reference,skills,codex} "$stage/" &&
   [ -f "$stage/scripts/context-report.sh" ] && {
     backup="$dst.bak.$$"
@@ -270,7 +278,7 @@ fi
 # or pass the resolved absolute path directly to each agent. Note: `report --codex`
 # reads `$CODEX_HOME/sessions` across projects, so under repo-only scope ask
 # for consent before running it (or skip it):
-AGENT_KIT="$(cd .agents/pennywright && pwd -P)"; node "$AGENT_KIT/scripts/miser-bench.mjs" report --codex --since 7d
+repo_root=$(git rev-parse --show-toplevel 2>/dev/null || pwd -P); AGENT_KIT="$(cd "$repo_root/.agents/pennywright" && pwd -P)"; node "$AGENT_KIT/scripts/miser-bench.mjs" report --codex --since 7d
 ```
 
 Do not write `export AGENT_KIT=...` into the shell profile under repo-only

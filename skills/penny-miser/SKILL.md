@@ -59,7 +59,7 @@ Read one. Each is self-contained.
 | Code you write against an LLM API | `api` | `references/api.md` |
 
 `/penny-miser <topic> [args]`. With no topic, run `audit`. `speak off` ends terse
-mode. The full catalog of techniques is `reference/techniques.md` in this package.
+mode. The full catalog is at `"$AGENT_KIT/reference/techniques.md"`. Resolve `$AGENT_KIT` as described below.
 
 ### `$AGENT_KIT`
 
