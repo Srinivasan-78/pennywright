@@ -166,7 +166,7 @@ def has_nested_quantifier(pattern: str) -> bool:
             after = pattern[i + 1: i + 2]
             if after and after in "+*{":
                 inner = pattern[start + 1: i]
-                if re.search(r"(?<!\\)[+*?|]|(?<!\\)\{\d", inner):
+                if re.search(r"(?:^|[^\\])(?:\\\\)*([+*?|]|\{\d)", inner):
                     return True
         i += 1
     return False
@@ -324,12 +324,13 @@ def selftest() -> int:
         ("^((a)+)+$", "nested quantifier behind a group"),
         ("^(a|aa)+$", "quantified alternation"),
         ("^echo (a?a)+$", "optional quantifier inside repeated group"),
+        (r"^echo (\\+)+$", "quantifier after escaped backslash"),
     ]
     for pattern, why in rule_cases:
         if not has_nested_quantifier(pattern):
             failures += 1
             print(f"FAIL {pattern!r} should be rejected ({why})")
-    for pattern in ("^my-runner\\b", "^npm (run )?test$", "^(cat|less) \\S+[.]log$"):
+    for pattern in ("^my-runner\\b", "^npm (run )?test$", "^(cat|less) \\S+[.]log$", r"^echo (\+)+$"):
         if has_nested_quantifier(pattern):
             failures += 1
             print(f"FAIL {pattern!r} is safe and must not be rejected")

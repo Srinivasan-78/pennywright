@@ -64,7 +64,7 @@ cat ~/.claude/.pennywright-version 2>/dev/null               # what the copy is
 # a JS string literal, so the check dies with a SyntaxError on the platform it
 # is most needed on.
 if [ -f "$AGENT_KIT/.claude-plugin/plugin.json" ]; then
-  node -e "console.log(require(require('path').join(process.argv[1],'.claude-plugin','plugin.json')).version)" "$AGENT_KIT"
+  node -e "console.log(require(require('path').resolve(process.argv[1],'.claude-plugin','plugin.json')).version)" "$AGENT_KIT"
 else
   echo "version cannot be confirmed (no .claude-plugin/plugin.json in AGENT_KIT)"
 fi

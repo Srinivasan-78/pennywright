@@ -52,7 +52,7 @@ Find the element first: usually the hero image or headline.
   AVIF or WebP, with `srcset` and `sizes`.
 - Text: do not wait on fonts. Preload the one that matters.
 - Send HTML from the server; a blank page waiting on JavaScript loses every time.
-- Move non-critical CSS and all scripts (`defer`) out of the way.
+- Move non-critical CSS out of the way. Defer scripts only when their dependencies and execution order remain valid.
 
 ### Taps feel slow (INP)
 

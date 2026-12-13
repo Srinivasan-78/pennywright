@@ -77,8 +77,12 @@ The biggest single win when tests, builds, or logs are noisy. It rewrites the
 
 ```bash
 mkdir -p ~/.claude/hooks
-cp "$AGENT_KIT/hooks/filter-tool-output.py" ~/.claude/hooks/
-chmod +x ~/.claude/hooks/filter-tool-output.py
+if [ -e ~/.claude/hooks/filter-tool-output.py ]; then
+  echo "~/.claude/hooks/filter-tool-output.py already exists — ask for approval before overwriting or changing permissions (leave unchanged if declined)." >&2
+else
+  cp "$AGENT_KIT/hooks/filter-tool-output.py" ~/.claude/hooks/
+  chmod +x ~/.claude/hooks/filter-tool-output.py
+fi
 ```
 
 Then wire the `PreToolUse` entry from Step 1. Copying the file is not enough on

@@ -522,6 +522,62 @@ test('rust-cli agrees with context-report.sh on the same fixture', () => {
   // to ~), so this compares the arithmetic, not the formatting.
   assert.equal(rust.estimatedAlwaysOnTokens, shellReport.estimatedAlwaysOnTokens, 'total differs');
   assert.equal(rust.rows.length, shellReport.rows.length, 'row count differs');
+  assert.equal(rust.pluginSource, 'cache-fallback');
+  assert.equal(shellReport.pluginSource, 'cache-fallback');
+  assert.equal(rust.incomplete, true);
+  assert.equal(shellReport.incomplete, true);
+});
+
+test('registry-backed fixture filters disabled and out-of-scope plugins in both shell and rust', () => {
+  const regDir = fs.mkdtempSync(path.join(tmp, 'reg-fixture-'));
+  const ch = path.join(regDir, 'claude');
+  const home = path.join(regDir, 'home');
+  const work = path.join(regDir, 'work');
+  const other = path.join(regDir, 'other');
+  for (const d of [ch, home, work, other]) fs.mkdirSync(d, { recursive: true });
+  const write = (f, s) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, s); };
+  const skill = (n) => `---\nname: ${n}\ndescription: fixture skill ${n}\n---\n\nbody\n`;
+  const enRoot = path.join(ch, 'plugins', 'cache', 'mkt', 'en', '1.0.0');
+  const disRoot = path.join(ch, 'plugins', 'cache', 'mkt', 'dis', '1.0.0');
+  const othRoot = path.join(ch, 'plugins', 'cache', 'mkt', 'oth', '1.0.0');
+  write(path.join(enRoot, '.claude-plugin', 'plugin.json'), '{"name":"en"}');
+  write(path.join(enRoot, 'skills', 's-en', 'SKILL.md'), skill('s-en'));
+  write(path.join(disRoot, '.claude-plugin', 'plugin.json'), '{"name":"dis"}');
+  write(path.join(disRoot, 'skills', 's-dis', 'SKILL.md'), skill('s-dis'));
+  write(path.join(othRoot, '.claude-plugin', 'plugin.json'), '{"name":"oth"}');
+  write(path.join(othRoot, 'skills', 's-oth', 'SKILL.md'), skill('s-oth'));
+  const fwd = (x) => x.replace(/\\/g, '/');
+  write(path.join(ch, 'settings.json'), JSON.stringify({ enabledPlugins: { 'en@mkt': true, 'dis@mkt': false, 'oth@mkt': true } }));
+  write(path.join(ch, 'plugins', 'installed_plugins.json'), JSON.stringify({
+    version: 2,
+    plugins: {
+      'en@mkt': [{ scope: 'user', installPath: fwd(enRoot) }],
+      'dis@mkt': [{ scope: 'user', installPath: fwd(disRoot) }],
+      'oth@mkt': [{ scope: 'project', projectPath: fwd(other), installPath: fwd(othRoot) }],
+    },
+  }));
+  const env = { ...process.env, HOME: fwd(home), USERPROFILE: fwd(home), CLAUDE_CONFIG_DIR: fwd(ch) };
+  const sh = spawnSync('bash', [path.join(ROOT, 'scripts', 'context-report.sh'), '--json'], { encoding: 'utf8', cwd: work, env });
+  assert.equal(sh.status, 0, sh.stderr);
+  const shJson = JSON.parse(sh.stdout);
+  assert.equal(countFrom(shJson.rows, 'skills advertised'), 1, 'shell must count only the enabled user plugin');
+  assert.equal(shJson.pluginSource, 'registry');
+  assert.equal(shJson.incomplete, false);
+
+  const exe = process.platform === 'win32' ? '.exe' : '';
+  const bin = [
+    process.env.PENNYWRIGHT_CONTEXT_BIN,
+    path.join(ROOT, 'rust-cli', 'target', 'release', `pennywright-context${exe}`),
+    path.join(ROOT, 'rust-cli', 'target', 'debug', `pennywright-context${exe}`),
+  ].filter(Boolean).find((c) => fs.existsSync(c));
+  if (bin) {
+    const ru = spawnSync(bin, ['--json'], { encoding: 'utf8', cwd: work, env });
+    assert.equal(ru.status, 0, ru.stderr);
+    const ruJson = JSON.parse(ru.stdout);
+    assert.equal(countFrom(ruJson.rows, 'skills advertised'), 1, 'rust must count only the enabled user plugin');
+    assert.equal(ruJson.pluginSource, 'registry');
+    assert.equal(ruJson.incomplete, false);
+  }
 });
 
 // ------------------------------------------------------- the audit's own gate

@@ -118,8 +118,11 @@ test.describe('Performance @example', () => {
     // a slow /api/ call finishes later and the assertion below fails, while a
     // fast one that happens to beat load makes the test pass for the wrong
     // reason. Waiting for the specific request removes both races.
+    // Register a completion wait for every expected API call before navigation
+    // so `slowest` is computed only after all expected calls finish.
     await Promise.all([
-      page.waitForEvent('requestfinished', (req) => req.url().includes('/api/')),
+      page.waitForEvent('requestfinished', (req) => req.url().includes('/api/first')),
+      page.waitForEvent('requestfinished', (req) => req.url().includes('/api/second')),
       page.goto('https://example.com'),
     ]);
 

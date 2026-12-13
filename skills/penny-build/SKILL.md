@@ -43,8 +43,10 @@ Phases, in order:
 ### Step 0 — set up the run
 
 **If `./BUILD_STATE.md` already exists, or the user said `resume`, read its
-header first. Read `Active` before branching on `Status`: if `Active` names a
-phase (not `none`), re-run that phase and complete its handoff before
+header first. When a replacement request arrives while `Active` names a phase,
+confirm whether the user wants to resume before rerunning `Active` or applying
+a gate; once confirmed to resume (or if no replacement request arrived and
+`Active` names a phase), re-run that phase and complete its handoff before
 evaluating terminal status branches (`DONE`, `BLOCKED`). Then branch on
 `Status`:**
 
@@ -102,13 +104,18 @@ evaluating terminal status branches (`DONE`, `BLOCKED`). Then branch on
    than the next phase will.
 2. **Check `Active` before trusting `Status`.** Before spawning a phase, acquire
    ownership atomically using a lock directory (`mkdir BUILD_STATE.lock`, which
-   is atomic on POSIX and Windows): inside the lock, re-read the header, confirm
-   `Active` still equals the expected value (`none`, or the dead phase being
-   reclaimed after confirming no live worker owns it), generate a unique
-   `<attempt-id>`, write `Active: <PHASE> (<attempt-id>)`, and then release
-   `rmdir BUILD_STATE.lock`. If `mkdir` fails or `Active` changed before the
-   write, report the current `Active` owner and stop without spawning a worker.
-   Pass `<attempt-id>` in the phase brief. The phase verifies `Active` still
+   is atomic on POSIX and Windows) and record lock ownership in
+   `BUILD_STATE.lock/owner` (`pid`, `host`, ISO timestamp): inside the lock,
+   re-read the header, confirm `Active` still equals the expected value
+   (`none`, or the dead phase being reclaimed after confirming no live worker
+   owns it), generate a unique `<attempt-id>`, write
+   `Active: <PHASE> (<attempt-id>)`, and then release
+   `rm -f BUILD_STATE.lock/owner && rmdir BUILD_STATE.lock`. If `mkdir` fails
+   because `BUILD_STATE.lock` exists, read `BUILD_STATE.lock/owner` — only
+   after confirming that the recorded owner process is dead (and never while
+   a live owner exists) remove the abandoned lock and retry; if `Active` changed
+   before the write, report the current `Active` owner and stop without spawning
+   a worker. Pass `<attempt-id>` in the phase brief. The phase verifies `Active` still
    matches its `<attempt-id>` before committing `Active: none` and
    `Gate: pending <PHASE> iter<N>` together in one header update alongside its
    `## Loop log` line (late completions from a superseded `<attempt-id>` are
@@ -122,10 +129,14 @@ evaluating terminal status branches (`DONE`, `BLOCKED`). Then branch on
    has been received, preserve `Status`, `Active`, and `Gate`, report the
    blocker, and stop. Once an answer is received, rerun the blocked phase under
    the answered-BLOCKED branch before applying its gate. Otherwise, if `Gate`
-   starts with `pending` on resume, re-read the previous phase's section, apply
-   its gate from "Loop-back rules" below, and commit `Status`, any `Iteration`
-   update, and `Gate: applied <PHASE> iter<N> -> <NEXT_STATUS>` together in one
-   header update before spawning the next phase. Because the gate result, destination,
+   starts with `pending` on resume, acquire `BUILD_STATE.lock` (using the same
+   owner-checked lock protocol), re-read the header inside the lock, and apply
+   its gate from "Loop-back rules" below only if `Gate` still matches the
+   expected `pending <PHASE> iter<N> (<attempt-id>)` — committing `Status`, any
+   `Iteration` update, and `Gate: applied <PHASE> iter<N> -> <NEXT_STATUS>`
+   together in one header update before releasing the lock and spawning the next
+   phase (if the re-read `Gate` no longer matches, release the lock and do not
+   apply it). Because the gate result, destination,
    and `Iteration` update are tied to `<PHASE> iter<N>` in one transition, an
    interrupted run applies any `Iteration` increment or reset at most once. If
    `Gate` is already `applied` for this attempt, do not change `Iteration` again:

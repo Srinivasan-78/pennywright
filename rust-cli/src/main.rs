@@ -32,6 +32,9 @@ struct ContextReport {
     estimated_always_on_tokens: usize,
     #[serde(rename = "mcpServers")]
     mcp_servers: usize,
+    #[serde(rename = "pluginSource")]
+    plugin_source: String,
+    incomplete: bool,
     rows: Vec<ContextRow>,
 }
 
@@ -179,16 +182,28 @@ fn resolve_git_root(cwd: &Path, follow_worktree_commondir: bool) -> PathBuf {
         .find(|p| p.join(".git").exists())
         .and_then(|root| {
             let dot_git = root.join(".git");
-            if !follow_worktree_commondir || dot_git.is_dir() {
+            if dot_git.is_dir() {
                 return Some(root.to_path_buf());
+            }
+            if !dot_git.is_file() {
+                return None;
             }
             let raw = fs::read_to_string(&dot_git).ok()?;
             let gitdir_raw = raw.lines().find_map(|l| l.strip_prefix("gitdir:"))?.trim();
+            if gitdir_raw.is_empty() {
+                return None;
+            }
             let gitdir = if Path::new(gitdir_raw).is_absolute() {
                 PathBuf::from(gitdir_raw)
             } else {
                 root.join(gitdir_raw)
             };
+            if !gitdir.is_dir() {
+                return None;
+            }
+            if !follow_worktree_commondir {
+                return Some(root.to_path_buf());
+            }
             let commondir_file = gitdir.join("commondir");
             if !commondir_file.is_file() {
                 return Some(root.to_path_buf());
@@ -289,10 +304,10 @@ fn enabled_plugins_map(claude_home: &Path, cwd: &Path) -> std::collections::Hash
     enabled
 }
 
-fn plugin_roots(claude_home: &Path, cwd: &Path) -> Vec<PathBuf> {
+fn plugin_roots_with_source(claude_home: &Path, cwd: &Path) -> (Vec<PathBuf>, bool) {
     let plugins = claude_home.join("plugins");
     if !plugins.exists() {
-        return Vec::new();
+        return (Vec::new(), true);
     }
     let enabled = enabled_plugins_map(claude_home, cwd);
     let project_root = resolve_git_root(cwd, false);
@@ -348,7 +363,7 @@ fn plugin_roots(claude_home: &Path, cwd: &Path) -> Vec<PathBuf> {
                     }
                     roots.sort();
                     roots.dedup();
-                    return roots;
+                    return (roots, false);
                 }
             }
         }
@@ -370,7 +385,11 @@ fn plugin_roots(claude_home: &Path, cwd: &Path) -> Vec<PathBuf> {
     }
     roots.sort();
     roots.dedup();
-    roots
+    (roots, true)
+}
+
+fn plugin_roots(claude_home: &Path, cwd: &Path) -> Vec<PathBuf> {
+    plugin_roots_with_source(claude_home, cwd).0
 }
 
 fn push_default_dir_or_root_skill(
@@ -692,10 +711,17 @@ fn build_report(
         );
     }
 
+    let (_, is_fallback) = plugin_roots_with_source(claude_home, cwd);
     let mcp = count_mcp_servers(&[claude_json_path.into(), cwd.join(".mcp.json")]);
     ContextReport {
         estimated_always_on_tokens: total,
         mcp_servers: mcp.len(),
+        plugin_source: if is_fallback {
+            "cache-fallback".into()
+        } else {
+            "registry".into()
+        },
+        incomplete: is_fallback,
         rows,
     }
 }

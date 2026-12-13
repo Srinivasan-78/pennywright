@@ -215,7 +215,7 @@ const CODEX_HOME = process.env.CODEX_HOME
   ? path.resolve(process.env.CODEX_HOME)
   : path.join(os.homedir(), '.codex');
 
-function listCodexSessions(onError) {
+function listCodexSessions(onError, sub = 'sessions') {
   const out = [];
   const seenDirs = new Set();
   const seenFiles = new Set();
@@ -237,7 +237,7 @@ function listCodexSessions(onError) {
       }
     }
   };
-  walk(path.join(CODEX_HOME, 'sessions'));
+  walk(path.join(CODEX_HOME, sub));
   return out;
 }
 
@@ -262,18 +262,22 @@ function scanCodex(file) {
   //     the whole session's spend between rows.
   const KEYS = ['input', 'cacheRead', 'cacheWrite', 'output', 'thinking'];
   let prev = null, model = 'codex';
-  let sawSessionMeta = false, forkedFrom = null, parentSnapshots = null, inheritedDone = false;
-  const loadParentSnapshots = (parentId) => {
-    if (!parentId) return null;
-    const match = listCodexSessions(null).find((s) => s.id === parentId || s.id.endsWith(parentId));
-    if (!match) return null;
+  let sawSessionMeta = false, forkedFrom = null, forkBoundaryTs = null;
+  let parentSnapshots = null, parentMissing = false, sawCopiedMeta = false, inheritedDone = false;
+  const loadParentSnapshots = (parentId, boundaryTs) => {
+    if (!parentId) return { snaps: null, missing: false };
+    const candidates = [...listCodexSessions(null, 'sessions'), ...listCodexSessions(null, 'archived_sessions')];
+    const match = candidates.find((s) => s.id === parentId || s.id.endsWith(parentId));
+    if (!match) return { snaps: null, missing: true };
     let praw;
-    try { praw = fs.readFileSync(match.file, 'utf8'); } catch { return null; }
+    try { praw = fs.readFileSync(match.file, 'utf8'); } catch { return { snaps: null, missing: true }; }
     const snaps = new Set();
     for (const pl of praw.split('\n')) {
       if (!pl) continue;
       let po;
       try { po = JSON.parse(pl); } catch { continue; }
+      const pts = po?.timestamp ? Date.parse(po.timestamp) : null;
+      if (Number.isFinite(boundaryTs) && Number.isFinite(pts) && pts > boundaryTs) continue;
       if (po?.type !== 'event_msg') continue;
       const pev = po.payload?.event || po.payload;
       const pu = pev?.type === 'token_count' ? pev.info?.total_token_usage : null;
@@ -283,7 +287,7 @@ function scanCodex(file) {
       const pi = Math.max(0, (pu.input_tokens || 0) - pc - pcw);
       snaps.add(`${pi}:${pc}:${pcw}:${Math.max(0, pu.output_tokens || 0)}:${Math.max(0, pu.reasoning_output_tokens || 0)}`);
     }
-    return snaps.size ? snaps : null;
+    return { snaps: snaps.size ? snaps : null, missing: false };
   };
   for (const line of raw.split('\n')) {
     if (!line) continue;
@@ -302,8 +306,14 @@ function scanCodex(file) {
         sawSessionMeta = true;
         if (meta?.forked_from_id) {
           forkedFrom = meta.forked_from_id;
-          parentSnapshots = loadParentSnapshots(forkedFrom);
+          const mts = meta.timestamp ? Date.parse(meta.timestamp) : ts;
+          if (Number.isFinite(mts)) forkBoundaryTs = mts;
+          const res = loadParentSnapshots(forkedFrom, forkBoundaryTs);
+          parentSnapshots = res.snaps;
+          parentMissing = res.missing;
         }
+      } else if (forkedFrom) {
+        sawCopiedMeta = true;
       }
     }
     if (o.type === 'turn_context') model = o.payload?.model || model;
@@ -312,6 +322,11 @@ function scanCodex(file) {
     if (ev?.type !== 'token_count') continue;
     const u = ev.info?.total_token_usage;
     if (!u) continue;
+    if (forkedFrom && parentMissing && sawCopiedMeta) {
+      acc.readErrors = 1;
+      console.error(`warning: parent rollout for fork ${file} is unavailable; excluding uncertain copied usage.`);
+      return acc;
+    }
 
     // input_tokens includes cached and cache-write shares: subtract both so
     // effIn and cost do not double-count them.
@@ -325,7 +340,7 @@ function scanCodex(file) {
       thinking: Math.max(0, u.reasoning_output_tokens || 0),
     };
     // Codex legacy forks copy persisted parent history and TokenCount counters.
-    // Match the leading inherited prefix against the parent rollout's snapshots
+    // Match the leading inherited prefix against pre-fork parent snapshots
     // and retain the last inherited counters as prev before counting child turns.
     if (parentSnapshots && !inheritedDone) {
       const snapKey = `${cur.input}:${cur.cacheRead}:${cur.cacheWrite}:${cur.output}:${cur.thinking}`;
@@ -549,10 +564,11 @@ function report() {
   const mainOnly = has('main-only');
 
   const codex = has('codex');
+  const hasProjectFlag = args.some((a) => a === '--project' || a.startsWith('--project='));
   // Codex rollout logs are not organised by project, so there is nothing to
   // filter on. Say so rather than accepting the flag and ignoring it, which
   // would silently report every project's usage as if it were one.
-  if (codex && proj) fail('--project is not supported with --codex: Codex logs are not grouped by project');
+  if (codex && hasProjectFlag) fail('--project is not supported with --codex: Codex logs are not grouped by project');
   if (codex && mainOnly) fail('--main-only is not supported with --codex: Codex rollouts do not separate subagent turns');
   let discoveryErrors = 0;
   const scanned = (codex ? listCodexSessions(() => { discoveryErrors++; }) : listSessions(proj, () => { discoveryErrors++; }))
@@ -595,16 +611,21 @@ function sessionCmd() {
   const q = args[1] && !args[1].startsWith('--') ? args[1] : 'latest';
   const all = listSessions(null);
   let s;
+  let skippedUnreadable = 0;
   if (q === 'latest') {
     for (const cand of all.sort((a, b) => b.mtime - a.mtime)) {
       const acc = scan(cand.file);
       if (acc.turns > 0) { s = { ...cand, acc }; break; }
+      if (acc.readErrors > 0) skippedUnreadable++;
     }
   } else {
     const match = all.find((x) => x.id.startsWith(q));
     if (match) s = { ...match, acc: scan(match.file) };
   }
   if (!s) fail(`session not found: ${q}`);
+  if (skippedUnreadable > 0) {
+    console.error(`warning: skipped ${skippedUnreadable} newer unreadable session(s); showing latest measurable session.`);
+  }
 
   if (has('json')) { console.log(JSON.stringify({ project: s.project, id: s.id, file: s.file, ...s.acc }, null, 2)); return; }
   console.log(HEAD);

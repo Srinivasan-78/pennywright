@@ -28,7 +28,8 @@ why terse answers alone seldom move the bill.
    file. Cap every command's output.
 2. **Never read** a lockfile, log, build folder or generated file whole. One
    lockfile can be 50k tokens and answers nothing.
-3. **Do not re-read** to confirm an edit, or what is already in context.
+3. **Do not reread** unchanged content already in context. Reread edited content
+   when verification requires it.
 4. **Send bulk elsewhere.** More than about four large files goes to a bounded
    subagent that returns an answer rather than evidence.
 5. **Leave the prefix alone mid-task.** Editing instructions, toggling MCP servers

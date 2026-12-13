@@ -437,7 +437,7 @@ fi
 
 if [ "$QUIET" -eq 0 ]; then
   echo "=== always-on context (estimate, chars/4) ==="
-  [ "$USE_CACHE_FALLBACK" -eq 1 ] && echo "  note: plugin inventory from cache fallback (python unavailable; may include disabled or stale plugins)"
+  [ "$USE_CACHE_FALLBACK" -eq 1 ] && echo "  note: plugin inventory from cache fallback (may include disabled or stale plugins)"
   printf '%8s  %-52s %s\n' "tokens" "source" "note"
   if [ ${#ROWS[@]} -gt 0 ]; then
     printf '%s\n' "${ROWS[@]}" | sort -t$'\t' -k1 -nr | while IFS=$'\t' read -r t l note; do

@@ -60,7 +60,7 @@ command is not found, the hook emits nothing, and the tool output enters
 context unfiltered with no warning. `/penny-doctor` B12a checks for exactly
 this mismatch.
 
-Turn it off for one shell: `TOKENMISER_FILTER_OFF=1`.
+Before starting Claude, run `export TOKENMISER_FILTER_OFF=1` in that shell.
 
 ## Extend it
 

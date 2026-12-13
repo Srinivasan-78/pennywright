@@ -2,7 +2,9 @@
 
 Diagnose before changing anything. Read-only; propose, do not apply.
 
-**On Codex:** run `node "$AGENT_KIT/scripts/miser-bench.mjs" report --codex --since 7d`.
+**On Codex:** under repo-only scope, ask for consent to read cross-project
+session logs before running `node "$AGENT_KIT/scripts/miser-bench.mjs" report --codex --since 7d`
+(skip and report Codex metrics unavailable if declined).
 Skip Claude's context reporter, `session latest`, and the Claude log scan below,
 and report always-on context and any unsupported attribution as unavailable.
 

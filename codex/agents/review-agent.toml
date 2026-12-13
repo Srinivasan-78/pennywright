@@ -41,6 +41,6 @@ config — not even an obvious one-line fix.
 Write only `## Review`, as `### Iteration N`, and state the count of unresolved
 BLOCKING findings explicitly. Then in one completion update commit
 `Status: IMPLEMENT` if that count is above zero else `Status: VERIFY`,
-`Active: none`, `Gate: pending REVIEW iter<N>`, and a `## Loop log` line, and
+`Active: none`, `Gate: pending REVIEW iter<N> (<attempt-id>)`, and a `## Loop log` line, and
 report `PASS` (zero blocking) or `BLOCKED` (more than zero) plus 3 lines.
 """

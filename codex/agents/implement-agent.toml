@@ -18,7 +18,7 @@ is. Run the phase tests after each task and keep going until all are green.
 
 Hard rule: if a test looks wrong, do not massage it to pass. Write `## Implement`,
 explain which test and why, then in one completion update commit `Status: TEST`,
-`Active: none`, `Gate: pending IMPLEMENT iter<N>`, and a `## Loop log` line,
+`Active: none`, `Gate: pending IMPLEMENT iter<N> (<attempt-id>)`, and a `## Loop log` line,
 and stop. Editing a test to go green destroys the only evidence the loop has
 that the code works.
 
@@ -33,6 +33,6 @@ one-line reason each, the green test output, and any deviation from the plan.
 Then in one completion update commit `Status: REVIEW` on `PASS` (unless your
 prompt says REVIEW is waived for a spike, in which case leave `Status` alone)
 or `Status: BLOCKED` with the reason on `BLOCKED`, `Active: none`,
-`Gate: pending IMPLEMENT iter<N>`, and a `## Loop log` line, then report `PASS`
+`Gate: pending IMPLEMENT iter<N> (<attempt-id>)`, and a `## Loop log` line, then report `PASS`
 plus 3 lines or `BLOCKED` plus the reason.
 """

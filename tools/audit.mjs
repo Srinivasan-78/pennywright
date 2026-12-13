@@ -374,7 +374,7 @@ for (const f of DOCS) {
 // `$AGENT_KIT/skills/`. A bare or `../../` path resolves to nothing there.
 for (const t of CTOML) {
   const src = read(p('codex', 'agents', t));
-  for (const m of src.matchAll(/`\$AGENT_KIT\/skills\/(penny(?:-[a-z]+)?)\/((?:references|templates|scripts|examples)\/[A-Za-z0-9_.\-]+\.(?:md|py|ts|mjs|sh|json))`/g)) {
+  for (const m of src.matchAll(/`\$AGENT_KIT\/skills\/(penny(?:-[a-z]+)?)\/((?:references|templates|scripts|examples)\/[A-Za-z0-9_.\-/]+\.(?:md|py|ts|mjs|sh|json))`/g)) {
     if (!fs.existsSync(p('skills', m[1], m[2]))) add('ref', `codex/agents/${t}: missing skills/${m[1]}/${m[2]}`);
   }
   for (const m of src.matchAll(/`(?:\.\.\/\.\.\/)?(penny(?:-[a-z]+)?)\/(?:references|templates|scripts|examples)\//g)) {
@@ -508,7 +508,7 @@ for (const t of CTOML) {
     for (const [n, noun, re] of [
       // Match explicit inventory totals/fields rather than arbitrary subset counts
       // like "Try 2 commands".
-      [AGENTS.length, 'agents', /(?:skills\s+\d+\s*\|\s*agents\s+(\d+)|(\d+)\s+(?:Claude\s+)?(?:subagent|agent)(?:\s+definitions?)?(?!\s+runs?))\b/g],
+      [AGENTS.length, 'agents', /(?:skills\s+\d+\s*\|\s*agents\s+(\d+)|(\d+)\s+(?:Claude\s+)?(?:subagents?|agents?)(?:\s+definitions?)?(?!\s+runs?))\b/g],
       [CMDS.length, 'commands', /(?:agents\s+\d+\s*\|\s*commands\s+(\d+)|(\d+)\s+(?:slash\s+)?commands?)\b/g],
       [EXAMPLES.length, 'examples', /(\d+)\s+(?:Playwright\s+)?examples?\b/g],
       [TOPICS.length, 'topics', /(\d+)\s+topics?\b/g],

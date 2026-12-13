@@ -93,10 +93,15 @@ resume:
    `Status` is `BLOCKED`: if `Status` is `BLOCKED` and no answer has been
    received, keep `Status: BLOCKED` and `Gate: pending`, then stop; apply the
    gate only after the blocked phase reruns with the user's answer. Otherwise,
-   if `Gate` starts with `pending` on resume, re-read the previous phase's
-   section, apply its gate and any pending `Iteration`/`PlanReentries` update
-   once (enforcing the 3rd `PlanReentries` stop without reading `## Loop log`),
-   and commit the `Gate: applied ...` transition before spawning the next phase. If
+   if `Gate` starts with `pending` on resume, acquire `BUILD_STATE.lock`
+   (recording `BUILD_STATE.lock/owner`, never removing a lock held by a live
+   owner), re-read the header inside the lock, and only if `Gate` still matches
+   the expected `pending <PHASE> iter<N> (<attempt-id>)`, re-read the previous
+   phase's section, apply its gate and any pending `Iteration`/`PlanReentries`
+   update once (enforcing the 3rd `PlanReentries` stop without reading
+   `## Loop log`), and commit the `Gate: applied ...` transition before
+   releasing the lock and spawning the next phase (if the re-read `Gate` no
+   longer matches, release the lock without applying it). If
    `Gate` already records `applied` for that phase attempt, do not change
    `Iteration` or `PlanReentries` again.
 4. Before spawning any phase, enforce both stop limits (`Iteration` > 3 and

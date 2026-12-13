@@ -38,8 +38,9 @@ design would be had this been known at the start, and move toward that.
 hold in mind at once: layers, flags, changing values. Reduce the count.
 *Prevents:* code only its author can change.
 
-**Finish the move.** *When replacing an API or a pattern.* Move every caller and
-delete the old one in the same effort. *Prevents:* two ways to do everything.
+**Finish the move.** *When replacing an API or a pattern.* Move known callers,
+and remove the old API only after external callers have migrated or an approved
+compatibility window has ended. *Prevents:* two ways to do everything.
 
 ## Deciding where it goes
 
@@ -51,8 +52,9 @@ scattered to compensate for a bad shape.
 it enters, into a type that cannot be wrong, and stop re-checking. *Prevents:*
 guards everywhere and certainty nowhere.
 
-**Safe to repeat.** *For jobs, handlers and scripts.* Running twice must land in
-the same state as running once. *Prevents:* retries that charge twice.
+**Safe to repeat.** *For jobs, handlers and scripts.* Make retries of the same
+identified operation idempotent. Preserve separate operations with distinct
+identities. *Prevents:* retries that charge twice.
 
 **Give each its own.** *When two actors write one thing.* Split it and merge
 afterwards. Reach for a lock only if you cannot. *Prevents:* corrupted files and

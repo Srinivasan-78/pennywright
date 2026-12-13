@@ -118,7 +118,8 @@ the user's own messages are requests.
 - Queries take parameters. Shell calls take argument arrays.
 - Output is escaped for where it lands: HTML, attribute, URL, SQL.
 - Paths from users are resolved, then checked to be inside the allowed folder.
-- URLs from users: block internal addresses before fetching.
+- For user-supplied URLs, follow the SSRF controls in `references/security.md`,
+  including validated connection addresses and redirect handling.
 - Every handler checks that this user may touch this record.
 - Passwords hashed with a slow algorithm. Tokens random, compared in constant time.
 - Errors shown to users carry no stack, query or path.
