@@ -405,6 +405,17 @@ function buildContextFixture(root) {
   write(path.join(decoy, 'agents', 'nope.md'), agent('nope'));
   write(path.join(decoy, 'commands', 'nope.md'), '---\ndescription: decoy\n---\n\nbody\n');
 
+  // A plugin that declares its components outside the default directories.
+  // Counting only <root>/agents would report zero for this one.
+  const custom = path.join(ch, 'plugins', 'cache', 'mkt', 'custom', '2.0.0');
+  write(path.join(custom, '.claude-plugin', 'plugin.json'), JSON.stringify({
+    name: 'custom',
+    agents: ['./elsewhere/reviewer.md'],
+    commands: ['./elsewhere/cmds'],
+  }));
+  write(path.join(custom, 'elsewhere', 'reviewer.md'), agent('reviewer'));
+  write(path.join(custom, 'elsewhere', 'cmds', 'do.md'), '---\ndescription: fixture command\n---\n\nbody\n');
+
   // The tokenmiser/ mirror nested inside a pennywright install: present on
   // disk, never loaded, and it carries its own .claude-plugin/.
   const nested = path.join(ch, 'plugins', 'cache', 'pennywright', 'pennywright', '1.0.0', 'tokenmiser');
@@ -417,7 +428,7 @@ function buildContextFixture(root) {
   return {
     env: { HOME: fwd(home), USERPROFILE: fwd(home), CLAUDE_CONFIG_DIR: fwd(ch) },
     cwd: workdir,
-    expect: { skills: 4, agents: 3, commands: 3, mcpServers: 2 },
+    expect: { skills: 4, agents: 4, commands: 4, mcpServers: 2 },
   };
 }
 
@@ -438,8 +449,8 @@ test('context-report.sh counts each source exactly once', () => {
   const { rows } = shellReport;
   const e = ctxFixture.expect;
   assert.equal(countFrom(rows, 'skills advertised'), e.skills, 'plugin skill counts, marketplaces and nested tokenmiser do not');
-  assert.equal(countFrom(rows, 'subagent definitions'), e.agents, 'plugin agent counts, decoys do not');
-  assert.equal(countFrom(rows, 'slash commands'), e.commands, 'plugin command counts, decoys do not');
+  assert.equal(countFrom(rows, 'subagent definitions'), e.agents, 'plugin agents count, including a manifest-declared path; decoys do not');
+  assert.equal(countFrom(rows, 'slash commands'), e.commands, 'plugin commands count, including a manifest-declared path');
   assert.equal(shellReport.mcpServers, e.mcpServers);
   // One row per memory file, and CLAUDE.md is not counted twice.
   assert.equal(rows.filter((x) => /CLAUDE\.md$/i.test(x.source.trim())).length, 1);

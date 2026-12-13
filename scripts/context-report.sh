@@ -106,17 +106,51 @@ PRUNE=(
 # left every plugin's agents and commands out of "always-on" -- so this kit
 # undercounted its own 14 agents and 11 commands, which is the opposite of the
 # honesty it asks for everywhere else.
+PY_BIN=$(command -v python3 || command -v python || true)
+
 PLUGIN_ROOTS=()
 while IFS= read -r marker; do
   [ -n "$marker" ] && PLUGIN_ROOTS+=("$(dirname "$marker")")
 done < <(find "$CLAUDE_HOME/plugins" -maxdepth 6 -type d -name '.claude-plugin' "${PRUNE[@]}" 2>/dev/null)
 
-# Only <root>/<sub>, never a recursive search: pennywright also ships
-# codex/agents/, which Claude Code does not load.
+# The default `<root>/<sub>`, plus any path the manifest declares. A plugin may
+# put its components elsewhere — `"agents": ["./custom/reviewer.md"]` in
+# plugin.json — and counting only the default directory reports zero for it,
+# which is the same undercount this block exists to fix.
+#
+# Never a recursive search: pennywright also ships codex/agents/, which Claude
+# Code does not load.
 plugin_dirs() {
   local sub="$1" r
   for r in ${PLUGIN_ROOTS[@]+"${PLUGIN_ROOTS[@]}"}; do
     [ -d "$r/$sub" ] && printf '%s\n' "$r/$sub"
+    [ -n "$PY_BIN" ] && [ -f "$r/.claude-plugin/plugin.json" ] &&
+      "$PY_BIN" - "$r" "$sub" <<'PY' 2>/dev/null
+import json, os, sys
+# Emit bare \n. On Windows Python translates \n to \r\n on write, and the shell
+# keeps that \r in the path, so `find` looks for "reviewer.md\r" and finds
+# nothing -- silently, because the error goes to /dev/null.
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(newline="\n")
+# Normalise both sides before comparing: on Windows normpath returns
+# backslashes while the shell passes forward slashes, so an unnormalised
+# prefix test rejects every declared path.
+root = os.path.normpath(os.path.abspath(sys.argv[1]))
+key = sys.argv[2]
+try:
+    declared = json.load(open(os.path.join(root, ".claude-plugin", "plugin.json"))).get(key)
+except Exception:
+    sys.exit(0)
+# A string or a list of strings, each a file or a directory, relative to root.
+for entry in ([declared] if isinstance(declared, str) else declared or []):
+    if not isinstance(entry, str):
+        continue
+    path = os.path.normpath(os.path.join(root, entry))
+    if os.path.commonpath([root, path]) == root and os.path.exists(path):
+        # Forward slashes: `find` under Git Bash cannot use a backslash path,
+        # and normpath produces one on Windows.
+        print(path.replace(os.sep, "/"))
+PY
   done
   return 0
 }
@@ -146,7 +180,6 @@ CMD_N=$(find "$CLAUDE_HOME/commands" "$PWD/.claude/commands" ${PLUGIN_CMD_DIRS[@
 
 # ------------------------------------------------------------------ mcp servers
 
-PY_BIN=$(command -v python3 || command -v python || true)
 # .claude.json lives in CLAUDE_CONFIG_DIR when that is set, else in $HOME
 MCP_LIST=$(for f in "${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json" "$PWD/.mcp.json"; do
   [ -f "$f" ] || continue

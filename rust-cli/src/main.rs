@@ -89,6 +89,35 @@ fn is_pruned(entry: &DirEntry) -> bool {
 /// `codex/agents/`, which is not loaded.
 ///
 /// Must stay in step with PLUGIN_ROOTS in `scripts/context-report.sh`.
+/// Component paths a plugin's manifest declares for `sub`, as a string or a
+/// list of strings relative to the plugin root. Entries escaping the root are
+/// ignored: the manifest is data from an installed third party.
+fn declared_paths(root: &Path, sub: &str) -> Vec<PathBuf> {
+    let manifest = root.join(".claude-plugin").join("plugin.json");
+    let Ok(raw) = fs::read_to_string(&manifest) else {
+        return Vec::new();
+    };
+    let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) else {
+        return Vec::new();
+    };
+    let entries: Vec<&str> = match val.get(sub) {
+        Some(serde_json::Value::String(s)) => vec![s.as_str()],
+        Some(serde_json::Value::Array(a)) => a.iter().filter_map(|v| v.as_str()).collect(),
+        _ => return Vec::new(),
+    };
+    // Canonicalise before the containment check: `starts_with` compares path
+    // components, so a declared "../../etc" still "starts with" the root until
+    // the `..` is resolved away.
+    let Ok(root_real) = fs::canonicalize(root) else {
+        return Vec::new();
+    };
+    entries
+        .into_iter()
+        .filter_map(|e| fs::canonicalize(root.join(e)).ok())
+        .filter(|p| p.starts_with(&root_real))
+        .collect()
+}
+
 fn plugin_dirs(claude_home: &Path, sub: &str) -> Vec<PathBuf> {
     let plugins = claude_home.join("plugins");
     if !plugins.exists() {
@@ -109,6 +138,12 @@ fn plugin_dirs(claude_home: &Path, sub: &str) -> Vec<PathBuf> {
             if dir.is_dir() {
                 out.push(dir);
             }
+            // Plus anything the manifest declares. A plugin may place its
+            // components outside the default directory --
+            // `"agents": ["./custom/reviewer.md"]` -- and counting only the
+            // default reports zero for it, the same undercount this function
+            // exists to fix.
+            out.extend(declared_paths(root, sub));
         }
     }
     out.sort();
