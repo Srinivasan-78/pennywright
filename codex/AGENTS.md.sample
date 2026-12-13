@@ -28,7 +28,8 @@ then act. Do not write a paragraph justifying it.
 | CRAFT | Existing code to review, simplify or debug | Use the `penny-craft` skill |
 | DECIDE | A choice with real trade-offs, two or more defensible options | Convene the council |
 | FIND | A question of fact about the code | Delegate to `scout_agent` |
-| TUNE | About the agent, not the product: tokens, cost, context, setup, "why is this expensive" | Use the `penny-miser` skill |
+| TUNE | About the agent, not the product: tokens, cost, context, "why is this expensive" | Use the `penny-miser` skill |
+| SETUP | Installing or configuring the kit itself | Follow `$AGENT_KIT/skills/penny/references/kit.md`. `penny-miser` has no setup topic and would run an audit instead |
 | DO | Small, clear, mechanical — a rename, a one-line fix, a config change | Just do it, no ceremony |
 | EXPLAIN | "How does X work", "why is this like this" | Answer directly |
 

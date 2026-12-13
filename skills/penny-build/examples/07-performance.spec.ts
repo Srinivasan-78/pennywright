@@ -113,7 +113,15 @@ test.describe('Performance @example', () => {
       });
     });
 
-    await page.goto('https://example.com');
+    // Wait for the request itself, not just for load. `goto` resolves on the
+    // page's load event, which says nothing about XHRs the page fires after it:
+    // a slow /api/ call finishes later and the assertion below fails, while a
+    // fast one that happens to beat load makes the test pass for the wrong
+    // reason. Waiting for the specific request removes both races.
+    await Promise.all([
+      page.waitForResponse((res) => res.url().includes('/api/')),
+      page.goto('https://example.com'),
+    ]);
 
     // No `if (length > 0)` guard: a wrapped assertion passes loudest when the
     // listener never fired, which is the one failure worth catching. On a page

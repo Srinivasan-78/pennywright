@@ -29,7 +29,7 @@ These make the kit look installed while doing nothing. Check them first.
 | A5 | Half-pinned agents | a **Sonnet** agent file with `model:` and no `effort:` (Claude), or any Codex file with `model` and no `model_reasoning_effort` | The unset half resolves from a lower-priority source — usually the parent's expensive value. |
 | A6 | Duplicate skills | the same skill `name` in two of `~/.claude/skills`, `.claude/skills`, `~/.agents/skills` | Both are advertised every session; you pay twice for one skill. |
 | A7 | Two installs at once | a plugin install (found by its `.claude-plugin/` marker, not a path pattern) **and** a manual copy at `~/.claude/skills/penny` | Every skill, agent and command is advertised twice — about 2,270 wasted tokens a session — and the two can be different versions, so you cannot tell which instructions an agent followed. |
-| A8 | Version drift | a manual copy whose `~/.claude/.pennywright-version` does not match this package's `.claude-plugin/plugin.json` `version`, or is missing | The install is advertising instructions from an older release while the docs you are reading describe this one. |
+| A8 | Version drift | a manual copy whose `~/.claude/.pennywright-version` does not match this package's `.claude-plugin/plugin.json` `version`. A **missing** marker is a warn, not a fail — copies predating the marker have none | The install is advertising instructions from an older release while the docs you are reading describe this one. |
 
 ```bash
 env | grep -E '^(CLAUDE_CODE_EFFORT_LEVEL|CLAUDE_CODE_SUBAGENT_MODEL_FORCE|CLAUDE_CODE_SUBAGENT_MODEL|CLAUDE_CODE_SUBAGENT_EFFORT|AGENT_KIT|MISER)=' || echo "(none set)"

@@ -1,6 +1,6 @@
 # Token-reduction technique catalog
 
-Every technique found in research, sorted by lever. Column `skill` = which `penny-miser` topic applies it.
+Every technique found in research, sorted by lever. Column `skill` = which `penny-miser` topic applies it, or a `/command` where the work is not a topic — `penny-miser` has no `setup` topic, so setup techniques name `/penny-setup` instead.
 
 ## 1. Input-side: what enters context every turn
 
@@ -8,16 +8,16 @@ Every technique found in research, sorted by lever. Column `skill` = which `penn
 |---|-----------|-----------|-----------------|-------|
 | 1 | Prompt caching (prefix cache) | Stable prefix reused; cache read = 0.1x input, write = 1.25x | up to 90% off repeated prefix; "single biggest cost lever in the API" | api, session |
 | 2 | Cache TTL choice | 5-min default vs 1-hour TTL; first message after gap = full reprocess | avoids full-context cache miss | session |
-| 3 | CLAUDE.md diet | Loaded every session, every turn carries it | 100-line CLAUDE.md x 30 turns ~= 75k tokens; keep <200 lines | audit, setup |
+| 3 | CLAUDE.md diet | Loaded every session, every turn carries it | 100-line CLAUDE.md x 30 turns ~= 75k tokens; keep <200 lines | audit, /penny-setup |
 | 4 | Move instructions to skills | Skill = ~100 token description until invoked (progressive disclosure) | 150k-token workflow -> ~2k at startup | audit |
 | 5 | MCP schema bloat | Tool JSON schemas can be 40-50% of window; one big server 10-17k tokens, extremes 55k+ | disable unused servers; deferred tool search | tools |
 | 6 | Prefer CLI over MCP | gh/aws/gcloud add zero per-tool listing cost | removes per-session tool tax | tools |
 | 7 | MCP schema compression / minification | Strip descriptions, enums, nested docs; dedupe via $ref | 40% per tool; mcp-compressor proxy 70-97% | tools |
 | 8 | Progressive tool disclosure | describe_tools first, load full schema on demand | large cut, costs extra round trip | tools |
 | 9 | Aggregation tools | get_sales_summary_by_region not get_all_sales_records | processing before context | tools, api |
-| 10 | Tool-output filtering hooks | PreToolUse rewrites cmd to grep only failures | 10k-line log -> hundreds of tokens | hooks, setup |
+| 10 | Tool-output filtering hooks | PreToolUse rewrites cmd to grep only failures | 10k-line log -> hundreds of tokens | hooks, /penny-setup |
 | 11 | Retrieval over full reads | grep/rg + line ranges instead of whole files | grep-only retrieval still 108-117k on hard tasks; full reads worse | read |
-| 12 | Code intelligence / symbol nav | LSP go-to-definition replaces grep + N file reads | fewer speculative reads | read, setup |
+| 12 | Code intelligence / symbol nav | LSP go-to-definition replaces grep + N file reads | fewer speculative reads | read, /penny-setup |
 | 13 | Structured index / knowledge graph | Pre-built symbol graph answers structural queries | 3.4k vs 412k tokens on 5 structural queries (vendor claim) | read |
 | 14 | Repo map file | docs/repo_map.md: entrypoints, key modules, files to avoid | fewer wrong-file reads | read |
 | 15 | RAG chunks not documents | Retrieve only needed chunks | 60-80% vs full docs | api |
@@ -42,7 +42,7 @@ Every technique found in research, sorted by lever. Column `skill` = which `penn
 | 21 | Terse response style | Drop articles/filler/hedging, keep technical substance | 69 -> 19 tokens on sample answer | speak |
 | 22 | Explicit length caps | max_tokens + "answer in <= N bullets" | 50-80% output cut on structured tasks | prompt, api |
 | 23 | Structured output / JSON schema | Forces fields, kills prose | shorter, predictable | api |
-| 24 | Thinking budget control | Thinking billed as output; /effort (adaptive-reasoning models ignore MAX_THINKING_TOKENS) | 50-75% thinking-token cut reported | model, setup |
+| 24 | Thinking budget control | Thinking billed as output; /effort (adaptive-reasoning models ignore MAX_THINKING_TOKENS) | 50-75% thinking-token cut reported | model, /penny-setup |
 | 25 | No restated diffs / no narration | Do not echo code just written | removes duplicate payloads | speak |
 | 26 | Bounded subagent return contract | "return max 15 bullets, file:line only" | verbose work stays out of main context | delegate |
 
@@ -59,7 +59,7 @@ Every technique found in research, sorted by lever. Column `skill` = which `penn
 | 33 | Batch API | Offline batching | 50% discount | api |
 | 34 | Semantic / response cache | Match paraphrased repeat queries | eliminates 30-70% redundant calls | api |
 | 35 | Scheduled task hygiene | Each /loop tick resends full context | fewer, longer intervals | session |
-| 36 | Cross-session messages / goal check-ins | Idle turns resend full context | crossSessionInbound=hold, GOAL_CHECKIN_MINUTES=0 | setup |
+| 36 | Cross-session messages / goal check-ins | Idle turns resend full context | crossSessionInbound=hold, GOAL_CHECKIN_MINUTES=0 | /penny-setup |
 
 ## 4. Measurement
 

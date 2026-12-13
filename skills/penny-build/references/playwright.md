@@ -121,7 +121,36 @@ themes and motion.
 between tests, an animation, a selector matching two things, a request not awaited.
 Retries hide flakiness; they do not fix it.
 
-## 5. Examples
+## 5. Verify the install
+
+Before blaming a test, prove the toolchain works. Each step fails for a
+different reason, so run them in order and stop at the first failure.
+
+```bash
+npx playwright test --version          # the runner resolves
+npx playwright install --dry-run       # which browsers are missing, if any
+npx playwright install chromium        # only if the line above says it is absent
+```
+
+Then a smoke spec that depends on nothing of yours:
+
+```ts
+import { test, expect } from '@playwright/test';
+
+test('toolchain works', async ({ page }) => {
+  await page.setContent('<h1>ok</h1>');
+  await expect(page.getByRole('heading')).toHaveText('ok');
+});
+```
+
+`setContent` is the point: it needs no server, no network and no fixtures, so if
+this fails the problem is the install, and if it passes every later failure is
+yours. The common causes, in the order they occur: browsers never downloaded
+(`install` not run after `npm install`), a mismatch between `@playwright/test`
+and the installed browser build after an upgrade, and a sandboxed CI image
+missing system libraries — `npx playwright install --with-deps` on Linux.
+
+## 6. Examples
 
 In `examples/`. They target `example.com` to show patterns, so change the URLs and
 selectors before expecting them to pass.

@@ -461,12 +461,16 @@ for (const t of CTOML) {
   for (const n of agentNames) {
     if (!haystack.includes(n)) add('orphan', `agent "${n}" is never referenced by any skill or command`);
   }
-  // Every reference must be reachable: a file nothing names is never read.
+  // Every reference must be reachable **from the pillar's entrypoint**. Any
+  // sibling used to satisfy this, so two new references naming each other both
+  // passed while neither was reachable from SKILL.md — which is the only file
+  // an agent is guaranteed to read.
   for (const d of SKILLS) {
-    const files = walk(p('skills', d)).filter((f) => f.endsWith('.md'));
+    const entry = read(p('skills', d, 'SKILL.md'));
     for (const r of ls(p('skills', d, 'references'))) {
-      const named = files.some((f) => path.basename(f) !== r && read(f).includes(`references/${r}`));
-      if (!named) add('orphan', `skills/${d}/references/${r} is never referenced inside its skill`);
+      if (!entry.includes(`references/${r}`)) {
+        add('orphan', `skills/${d}/references/${r} is not named in ${d}/SKILL.md — nothing routes to it`);
+      }
     }
   }
   const readme = read(p('README.md'));

@@ -474,6 +474,53 @@ test('rust-cli agrees with context-report.sh on the same fixture', () => {
   assert.equal(rust.rows.length, shellReport.rows.length, 'row count differs');
 });
 
+// ------------------------------------------------------- the audit's own gate
+//
+// The five-pillar rule is the repo's central constraint and nothing exercised
+// it: delete either guard in tools/audit.mjs and every test still passed. These
+// run the real audit against a copy of the repo with one thing wrong, so the
+// guards are asserted rather than assumed.
+
+const auditFixture = (mutate) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'audit-fixture-'));
+  // Everything the audit reads or the README links to. A missing file here
+  // shows up as a broken link, not as the thing under test.
+  for (const entry of ['skills', 'agents', 'commands', 'codex', 'tools', 'scripts',
+    'hooks', 'reference', 'README.md', 'AGENTS.md', 'CONTRIBUTING.md',
+    'SECURITY.md', 'LICENSE', '.claude-plugin']) {
+    fs.cpSync(path.join(ROOT, entry), path.join(dir, entry), { recursive: true });
+  }
+  mutate(dir);
+  const r = spawnSync(process.execPath, [path.join(dir, 'tools', 'audit.mjs')],
+    { encoding: 'utf8', cwd: dir });
+  fs.rmSync(dir, { recursive: true, force: true });
+  return r;
+};
+
+test('audit is clean on an unmodified copy of the repo', () => {
+  const r = auditFixture(() => {});
+  assert.equal(r.status, 0, `expected clean, got:\n${r.stdout}`);
+});
+
+test('audit rejects a sixth pillar', () => {
+  const r = auditFixture((dir) => {
+    const d = path.join(dir, 'skills', 'penny-extra');
+    fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(path.join(d, 'SKILL.md'),
+      '---\nname: penny-extra\ndescription: a sixth pillar that should not be allowed to exist here at all.\n---\n\nbody\n');
+  });
+  assert.equal(r.status, 1, 'a sixth pillar must fail the audit');
+  assert.match(r.stdout, /not a pillar/);
+});
+
+test('audit reports a missing pillar', () => {
+  const r = auditFixture((dir) => {
+    fs.rmSync(path.join(dir, 'skills', 'penny-craft'), { recursive: true, force: true });
+  });
+  assert.equal(r.status, 1, 'a missing pillar must fail the audit');
+  assert.match(r.stdout, /penny-craft: pillar is missing/);
+});
+
 // ----------------------------------------------------------------- teardown
 
 fs.rmSync(tmp, { recursive: true, force: true });

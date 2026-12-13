@@ -148,6 +148,23 @@ mkdir -p ~/.agents/skills
 cp -r "$AGENT_KIT"/skills/penny-{design,craft,miser} ~/.agents/skills/
 ```
 
+**`penny-miser` does not work from that copy alone.** Its references call
+`$AGENT_KIT/scripts/miser-bench.mjs` and `$AGENT_KIT/scripts/context-report.sh`,
+which the copy above does not include — so the skill loads and every command in
+it fails. Either keep `AGENT_KIT` exported and pointing at a durable checkout,
+or copy the scripts too and point the variable at their new home:
+
+```bash
+mkdir -p ~/.agents/pennywright
+cp -r "$AGENT_KIT"/{scripts,hooks,reference} ~/.agents/pennywright/
+export AGENT_KIT=~/.agents/pennywright     # in your shell profile
+```
+
+Do not leave `AGENT_KIT` pointing into a plugin cache directory: that path
+contains a version number and is replaced on the next `/plugin update`, so the
+skills break at an upgrade rather than at install time, which is much harder to
+connect to its cause. `/penny-doctor` check A4 catches it once it happens.
+
 Codex follows symlinked skill directories, so a symlink works as well as a copy
 and keeps one source of truth when the user has this repo as a checkout:
 

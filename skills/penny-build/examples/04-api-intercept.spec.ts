@@ -166,7 +166,10 @@ test.describe('API Interception @example', () => {
     // the route matched, and whether or not the listener was ever attached. An
     // assertion that cannot fail is worse than none, because it reports green.
     const [failed] = await Promise.all([
-      page.waitForEvent('requestfailed'),
+      // Filter the event: any unrelated background request that fails would
+      // otherwise satisfy this wait, and the URL assertion below would then
+      // fail even though /broken/image.png failed exactly as intended.
+      page.waitForEvent('requestfailed', (req) => req.url().includes('/broken/image.png')),
       page.evaluate(() => {
         const img = new Image();
         img.src = '/broken/image.png';
