@@ -111,11 +111,14 @@ evaluating terminal status branches (`DONE`, `BLOCKED`). Then branch on
    it: a half-written section looks like a finished one to the next phase, and
    IMPLEMENT resuming its own partial work is how a loop silently skips the
    tests it never ran.
-3. **Check `Gate` before spawning.** If `Gate` starts with `pending` on resume,
-   re-read the previous phase's section, apply its gate from "Loop-back rules"
-   below, and commit `Status`, any `Iteration` update, and
-   `Gate: applied <PHASE> iter<N> -> <NEXT_STATUS>` together in one header
-   update before spawning the next phase. Because the gate result, destination,
+3. **Check `Gate` before spawning.** If `Status` is `BLOCKED` and no answer
+   has been received, preserve `Status`, `Active`, and `Gate`, report the
+   blocker, and stop. Once an answer is received, rerun the blocked phase under
+   the answered-BLOCKED branch before applying its gate. Otherwise, if `Gate`
+   starts with `pending` on resume, re-read the previous phase's section, apply
+   its gate from "Loop-back rules" below, and commit `Status`, any `Iteration`
+   update, and `Gate: applied <PHASE> iter<N> -> <NEXT_STATUS>` together in one
+   header update before spawning the next phase. Because the gate result, destination,
    and `Iteration` update are tied to `<PHASE> iter<N>` in one transition, an
    interrupted run applies any `Iteration` increment or reset at most once. If
    `Gate` is already `applied` for this attempt, do not change `Iteration` again:

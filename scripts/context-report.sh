@@ -129,6 +129,10 @@ for entry in data.values():
         if not isinstance(item, dict):
             continue
         p = item.get("installPath")
+        scope = item.get("scope")
+        proj = item.get("projectPath")
+        if scope in ("project", "local") and (not isinstance(proj, str) or os.path.realpath(proj) != os.path.realpath(os.getcwd())):
+            continue
         if isinstance(p, str) and "\n" not in p and "\r" not in p and os.path.isdir(os.path.join(p, ".claude-plugin")):
             norm = os.path.realpath(p).replace(os.sep, "/")
             if "\n" not in norm and "\r" not in norm and norm not in seen:
@@ -178,13 +182,22 @@ except Exception:
     sys.exit(0)
 if not isinstance(data, dict):
     sys.exit(0)
-# Manifest keys replace the default directory scan; scan <root>/<sub> only when absent.
+# Manifest keys replace the default directory scan for agents/commands,
+# but add to the default `skills/` directory for skills.
 if key not in data or data.get(key) is None:
     default_dir = os.path.realpath(os.path.join(root, key))
     if "\n" not in default_dir and "\r" not in default_dir and os.path.commonpath([root, default_dir]) == root and os.path.isdir(default_dir):
         sys.stdout.buffer.write(default_dir.replace(os.sep, "/").encode("utf-8") + b"\0")
+    elif key == "skills":
+        root_skill = os.path.realpath(os.path.join(root, "SKILL.md"))
+        if "\n" not in root_skill and "\r" not in root_skill and os.path.commonpath([root, root_skill]) == root and os.path.isfile(root_skill):
+            sys.stdout.buffer.write(root_skill.replace(os.sep, "/").encode("utf-8") + b"\0")
     sys.exit(0)
 declared = data.get(key)
+if key == "skills":
+    default_dir = os.path.realpath(os.path.join(root, key))
+    if "\n" not in default_dir and "\r" not in default_dir and os.path.commonpath([root, default_dir]) == root and os.path.isdir(default_dir):
+        sys.stdout.buffer.write(default_dir.replace(os.sep, "/").encode("utf-8") + b"\0")
 # Object-form `commands` are counted by manifest key in plugin_inline_commands so
 # distinct keys sharing one `source` file are each counted once per plugin.
 if key == "commands" and isinstance(declared, dict):
@@ -208,16 +221,23 @@ for entry in entries:
     except (OSError, ValueError):
         continue
 PY
-    elif [ -d "$r/$sub" ] && [ -n "$PY_BIN" ]; then
+    elif [ -n "$PY_BIN" ] && { [ -d "$r/$sub" ] || { [ "$sub" = "skills" ] && [ -f "$r/SKILL.md" ]; }; }; then
       "$PY_BIN" - "$r" "$sub" <<'PY' 2>/dev/null
 import os, sys
 root = os.path.realpath(sys.argv[1])
-default_dir = os.path.realpath(os.path.join(root, sys.argv[2]))
+key = sys.argv[2]
+default_dir = os.path.realpath(os.path.join(root, key))
 if "\n" not in default_dir and "\r" not in default_dir and os.path.commonpath([root, default_dir]) == root and os.path.isdir(default_dir):
     sys.stdout.buffer.write(default_dir.replace(os.sep, "/").encode("utf-8") + b"\0")
+elif key == "skills":
+    root_skill = os.path.realpath(os.path.join(root, "SKILL.md"))
+    if "\n" not in root_skill and "\r" not in root_skill and os.path.commonpath([root, root_skill]) == root and os.path.isfile(root_skill):
+        sys.stdout.buffer.write(root_skill.replace(os.sep, "/").encode("utf-8") + b"\0")
 PY
     elif [ -d "$r/$sub" ] && [ ! -L "$r/$sub" ]; then
       printf '%s\0' "$r/$sub"
+    elif [ "$sub" = "skills" ] && [ -f "$r/SKILL.md" ] && [ ! -L "$r/SKILL.md" ]; then
+      printf '%s\0' "$r/SKILL.md"
     fi
   done
   return 0
@@ -259,7 +279,8 @@ PY
   done
   echo "$count"
 }
-PLUGIN_AGENT_DIRS=(); PLUGIN_CMD_DIRS=()
+PLUGIN_SKILL_DIRS=(); PLUGIN_AGENT_DIRS=(); PLUGIN_CMD_DIRS=()
+while IFS= read -r -d '' d; do [ -n "$d" ] && PLUGIN_SKILL_DIRS+=("$d"); done < <(plugin_dirs skills)
 while IFS= read -r -d '' d; do [ -n "$d" ] && PLUGIN_AGENT_DIRS+=("$d"); done < <(plugin_dirs agents)
 while IFS= read -r -d '' d; do [ -n "$d" ] && PLUGIN_CMD_DIRS+=("$d"); done < <(plugin_dirs commands)
 
@@ -268,6 +289,10 @@ count_frontmatter() { # pattern dir... -> "count<TAB>tokens"
   local count=0 chars=0 f real fm_chars seen=$'\n'
   while IFS= read -r -d '' f; do
     [ -f "$f" ] && [ ! -L "$f" ] && [ -r "$f" ] || continue
+    case "$f" in
+      */node_modules|*/node_modules/*|*/plugins/marketplaces|*/plugins/marketplaces/*) continue ;;
+      */plugins/*pennywright*/tokenmiser|*/plugins/*pennywright*/tokenmiser/*) continue ;;
+    esac
     real=$(fileid "$f")
     case "$seen" in *$'\n'"$real"$'\n'*) continue ;; esac
     fm_chars=$(set -o pipefail; awk '{sub(/\r$/, "")} /^---[[:space:]]*$/{n++; next} n==1' "$f" 2>/dev/null | wc -c) || continue
@@ -278,7 +303,7 @@ count_frontmatter() { # pattern dir... -> "count<TAB>tokens"
   printf '%s\t%s\n' "$count" "$(( chars / 4 ))"
 }
 
-read -r SK_N SK_T < <(count_frontmatter "SKILL.md" "$CLAUDE_HOME/skills" "$CLAUDE_HOME/plugins" "$PWD/.claude/skills")
+read -r SK_N SK_T < <(count_frontmatter "SKILL.md" "$CLAUDE_HOME/skills" "$PWD/.claude/skills" ${PLUGIN_SKILL_DIRS[@]+"${PLUGIN_SKILL_DIRS[@]}"})
 [ "${SK_N:-0}" -gt 0 ] && add "$SK_T" "$SK_N skills advertised" "~$(( SK_T / SK_N )) tokens each — delete the ones you never fire"
 
 read -r AG_N AG_T < <(count_frontmatter "*.md" "$CLAUDE_HOME/agents" "$PWD/.claude/agents" ${PLUGIN_AGENT_DIRS[@]+"${PLUGIN_AGENT_DIRS[@]}"})

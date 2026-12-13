@@ -37,8 +37,9 @@ Key points:
   cannot determine them, omit `Packages:` and run the whole suite.
   A changed shared file outside a workspace package, at any path — a shared
   tsconfig, jest preset, lint config or CI script — has no dependents to walk,
-  so list every package that loads it, or fall back to the whole suite and say
-  why. A list naming only the edited package is worse than no
+  so list every package that loads it and all of those packages' transitive
+  dependents, or fall back to the whole suite and say why if either set cannot
+  be determined. A list naming only the edited package is worse than no
   line, because it silences the full-suite fallback. Give each package's name
   and the command that runs its suite. You are the only phase that reads the
   repo structure, so without that line TEST and VERIFY run the whole tree:
@@ -55,7 +56,8 @@ Key points:
   Added after the fact they are a rewrite.
 - Write only `## Plan`. On `PASS`, commit `Status: TEST` unless TEST is waived
   for a spike; on `BLOCKED`, commit `Status: BLOCKED` and record the blocking
-  question. In either case, commit `Active: none`, `Gate: pending PLAN iter<N>`,
+  question. In either case, verify `Active` still matches your `Attempt ID`,
+  then commit `Active: none`, `Gate: pending PLAN iter<N> (<attempt-id>)`,
   and a `## Loop log` line together, then report `PASS` + 3 lines, or `BLOCKED`
   + the blocking question.
 - Do not write tests or implementation code, do not edit anything except

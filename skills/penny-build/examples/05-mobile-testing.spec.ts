@@ -110,10 +110,12 @@ test.describe('Mobile Testing @example', () => {
     // carousel has empty text on every slide, so text comparison would fail even
     // when the swipe worked.
     await expect.poll(async () => {
-      const index = await slides.evaluateAll((els) =>
-        els.findIndex((el) => el.classList.contains('active')),
+      const indices = await slides.evaluateAll((els) =>
+        els.flatMap((el, index) =>
+          el.classList.contains('active') ? [index] : [],
+        ),
       );
-      return index >= 0 && index !== initialIndex;
+      return indices.length === 1 && indices[0] !== initialIndex;
     }).toBe(true);
   });
 

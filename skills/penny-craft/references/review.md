@@ -10,11 +10,12 @@ Read-only. Report findings; do not fix them unless asked.
 not hide committed branch changes), plus working-tree changes separately when
 needed and untracked files from `git status --porcelain`. If `git merge-base`
 returns nothing, fetch more history and retry; if the histories are unrelated,
-report that instead of claiming a branch diff. When `HEAD` or `<base>` is
-unavailable (such as
-a new repository with no commits yet), inspect staged changes with
-`git diff --cached`, unstaged changes with `git diff`, and untracked files from
-`git status --porcelain`. Review the code, never the author's summary of it: the
+report that instead of claiming a branch diff. When `HEAD` exists but `<base>` is missing or unavailable, fetch or identify
+`<base>` and retry; if it remains unavailable, report that the committed
+branch diff was not reviewed. In both cases (and when `HEAD` itself is
+unavailable, skipping only the committed branch diff), inspect staged changes
+with `git diff --cached`, unstaged changes with `git diff`, and untracked files
+from `git status --porcelain`. Review the code, never the author's summary of it: the
 summary describes what they meant to do.
 
 **State the intent in one sentence.** Then check for drift both ways: changes the

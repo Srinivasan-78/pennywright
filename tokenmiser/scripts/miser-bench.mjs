@@ -509,6 +509,7 @@ function report() {
   // filter on. Say so rather than accepting the flag and ignoring it, which
   // would silently report every project's usage as if it were one.
   if (codex && proj) fail('--project is not supported with --codex: Codex logs are not grouped by project');
+  if (codex && mainOnly) fail('--main-only is not supported with --codex: Codex rollouts do not separate subagent turns');
   let discoveryErrors = 0;
   const scanned = (codex ? listCodexSessions(() => { discoveryErrors++; }) : listSessions(proj, () => { discoveryErrors++; }))
     .filter((s) => !since || s.mtime >= since)          // cheap pre-filter on mtime
@@ -644,10 +645,15 @@ function baseline() {
       try { return JSON.parse(fs.readFileSync(file(l), 'utf8')); } catch { fail(`no baseline "${l}" (see: baseline list)`); }
     };
     const A = load(la), B = load(lb);
+    if (typeof A.at === 'number' && typeof B.at === 'number' && B.at < A.at) {
+      fail(`baseline "${lb}" is older than "${la}" — pass the earlier snapshot first: baseline diff ${lb} ${la}`);
+    }
     const key = (r) => `${r.project}/${r.id}`;
     const incomplete = new Set([...A.rows, ...B.rows].filter((r) => (r.readErrors || 0) > 0).map(key));
     const aRows = A.rows.filter((r) => !incomplete.has(key(r)));
     const bRows = B.rows.filter((r) => !incomplete.has(key(r)));
+    const bKeys = new Set(B.rows.map(key));
+    const missingInB = aRows.filter((r) => !bKeys.has(key(r))).length;
     const aRow = new Map(aRows.map((r) => [key(r), r]));
     const deltas = bRows.map((r) => subAcc(r, aRow.get(key(r))));
     const shrank = deltas.filter((r) => r.shrank).length;
@@ -655,10 +661,16 @@ function baseline() {
     const added = deltas.filter((r) => r.turns > 0);
     const hasPartialPrice = added.some((r) => (r.input + r.cacheRead + r.cacheWrite + r.output) > 0 && Object.keys(r.perModel).length === 0);
     const a = sumAcc(aRows), b = sumAcc(added);
-    if (hasPartialPrice) b.perModel = {};
+    const allPriced = Object.entries(b.perModel || {}).every(
+      ([m, u]) => (u.input + u.cacheRead + u.cacheWrite + u.output) === 0 || rateFor(m)
+    );
+    if (hasPartialPrice || !allPriced) b.perModel = {};
     console.log(HEAD); console.log(fmtRow(la, a)); console.log(fmtRow(`${lb} (added since ${la})`, b));
     if (incomplete.size) {
       console.log(`\nexcluded ${incomplete.size} session(s) with readErrors > 0 in "${la}" or "${lb}" (incomplete snapshot; cannot measure added work).`);
+    }
+    if (missingInB) {
+      console.log(`\n${missingInB} session(s) in "${la}" are missing from "${lb}" — interval is incomplete.`);
     }
     if (shrank) {
       console.log(`\n${shrank} session(s) report fewer tokens in "${lb}" than in "${la}" — a rotated,`);
@@ -671,7 +683,10 @@ function baseline() {
       console.log('incomparable or replaced log. Excluded from added-turn totals.');
     }
     if (!b.turns) {
-      console.log(`\nno turns were added between "${la}" and "${lb}" -- nothing to compare.`);
+      const gap = incomplete.size || missingInB || zeroTurnChanged;
+      console.log(gap
+        ? `\nno added turns could be measured between "${la}" and "${lb}" (incomplete interval).`
+        : `\nno turns were added between "${la}" and "${lb}" -- nothing to compare.`);
       return;
     }
     const pct = (x, y) => `${(100 * (y - x)) / Math.max(1, x) >= 0 ? '+' : ''}${((100 * (y - x)) / Math.max(1, x)).toFixed(1)}%`;

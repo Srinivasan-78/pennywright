@@ -73,6 +73,8 @@ orchestrator "is now Opus".
 The biggest single win when tests, builds, or logs are noisy. It rewrites the
 *command* before it runs, so the trimmed output is never context, never billed.
 
+**Machine-wide scope only:**
+
 ```bash
 mkdir -p ~/.claude/hooks
 cp "$AGENT_KIT/hooks/filter-tool-output.py" ~/.claude/hooks/
@@ -83,7 +85,7 @@ Then wire the `PreToolUse` entry from Step 1. Copying the file is not enough on
 its own — a hook on disk that `settings.json` does not reference does nothing,
 and nothing warns you.
 
-**On repo-only scope, keep the file in the repo too:**
+**On repo-only scope, keep the file in the repo instead:**
 
 ```bash
 mkdir -p .claude/hooks

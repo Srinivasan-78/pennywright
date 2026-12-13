@@ -39,15 +39,17 @@ Started: <ISO date>
   2026-09-07 REVIEW→IMPLEMENT iter2: 2 blocking (null deref, missing authz)  [31.2k tok, 1 run]
   ```
 
-  Read the numbers from
-  `node "$AGENT_KIT/scripts/miser-bench.mjs" session latest --by-agent` after
-  the phase returns, and take the row for that phase's agent only when the
-  selected session matches this run and has a single attempt for that phase.
-  (`session latest` totals across the whole latest readable Claude session, so
-  on repeated attempts or an unmatched session, omit the bracket rather than
-  recording cumulative session spend as one attempt's cost or guessing — an
-  invented cost is worse than none.) Over a few runs this is what tells you
-  which phase actually dominates, instead of which one feels slow.
+  When a known session ID for this project run is bound (or via
+  `node "$AGENT_KIT/scripts/miser-bench.mjs" report --project . --since 24h --json`),
+  read that session's `--by-agent` numbers using
+  `node "$AGENT_KIT/scripts/miser-bench.mjs" session <id> --by-agent` after the
+  phase returns, and take the row for that phase's agent only when that
+  session has a single attempt for that phase. Do not run `session latest`
+  unbound across projects: it scans other projects' logs and can print an
+  unrelated session's breakdown into the transcript; if the session ID cannot be
+  bound to this run (or on repeated attempts), omit the bracket rather than
+  guessing. Over a few runs this is what tells you which phase actually
+  dominates, instead of which one feels slow.
 
 ## Resuming
 

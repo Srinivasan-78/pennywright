@@ -78,15 +78,26 @@ STATUS = (
 # so those rules are already safe.
 
 def _wrap(pipeline: str) -> str:
-    # Keep {cmd} outside any conditional context (if / || / &&) so `errexit`
-    # inside shell functions is preserved; use an EXIT trap so `set -eo pipefail`
-    # still prints the status marker when a failing producer aborts early.
+    # Keep {cmd} outside conditional contexts so `errexit` inside shell
+    # functions is preserved; chain any existing EXIT trap (in a subshell with
+    # $__tm_s restored as $?) and capture PIPESTATUS[0] before EXIT clears it.
     return (
-        "trap 's=$?; echo \"[tokenmiser] exit=$s, output filtered\"' EXIT; "
+        "__tm_s=''; "
+        "if [ -n \"${{ZSH_VERSION:-}}\" ]; then "
+        "__tm_prev=$(trap); "
+        "__tm_prev=$(trap | sed -n 's/^trap -- \\(.*\\) EXIT$/\\1/p'); "
+        "else "
+        "__tm_prev=$(trap -p EXIT); "
+        "__tm_prev=${{__tm_prev#trap -- }}; __tm_prev=${{__tm_prev% EXIT}}; "
+        "fi; "
+        "trap '__tm_es=$?; "
+        "if [ -z \"$__tm_s\" ]; then __tm_s=${{PIPESTATUS[0]:-${{pipestatus[1]:-$__tm_es}}}}; fi; "
+        "if [ -z \"$__tm_s\" ]; then __tm_s=$__tm_es; fi; "
+        "echo \"[tokenmiser] exit=$__tm_s, output filtered\"; "
+        "if [ -n \"$__tm_prev\" ]; then ( (exit $__tm_s); eval \"eval $__tm_prev\" ); fi; "
+        "exit $__tm_s' EXIT; "
         f"{pipeline}; "
-        "s=${{PIPESTATUS[0]:-${{pipestatus[1]}}}}; "
-        "trap - EXIT; "
-        'echo "[tokenmiser] exit=$s, output filtered"; exit $s'
+        "__tm_s=${{PIPESTATUS[0]:-${{pipestatus[1]}}}}"
     )
 
 
@@ -319,6 +330,38 @@ def selftest() -> int:
             print(f"FAIL {pattern!r} is safe and must not be rejected")
 
     checks = len(CASES) + 3 * len(RULES) + len(rule_cases) + 3
+    import subprocess
+    for sh in ("bash", "zsh"):
+        try:
+            probe = subprocess.run([sh, "-c", "true"], capture_output=True, timeout=5)
+            if probe.returncode != 0:
+                continue
+        except (OSError, subprocess.SubprocessError):
+            continue
+        fail_cmd = rewrite("git log")
+        pass_cmd = rewrite("git log")
+        if fail_cmd and pass_cmd:
+            fail_wrapped = fail_cmd.replace("git log --oneline", "(exit 7)")
+            pass_wrapped = pass_cmd.replace("git log --oneline", "true")
+            checks += 2
+            r1 = subprocess.run(
+                [sh, "-s"],
+                input=f"trap 's=$?; echo CLEANUP:$s; exit 0' EXIT\n{fail_wrapped}\n".encode("utf-8"),
+                capture_output=True, timeout=10,
+            )
+            out1 = r1.stdout.decode("utf-8", "replace")
+            if r1.returncode != 7 or "CLEANUP:7" not in out1 or "[tokenmiser] exit=7" not in out1:
+                failures += 1
+                print(f"FAIL {sh} trap-fail: rc={r1.returncode} out={out1!r} err={r1.stderr.decode('utf-8', 'replace')!r}")
+            r2 = subprocess.run(
+                [sh, "-s"],
+                input=f"trap 'echo CLEANUP' EXIT\n{pass_wrapped}\n".encode("utf-8"),
+                capture_output=True, timeout=10,
+            )
+            out2 = r2.stdout.decode("utf-8", "replace")
+            if r2.returncode != 0 or "CLEANUP" not in out2 or "[tokenmiser] exit=0" not in out2:
+                failures += 1
+                print(f"FAIL {sh} trap-pass: rc={r2.returncode} out={out2!r} err={r2.stderr.decode('utf-8', 'replace')!r}")
     print(f"\n{checks - failures}/{checks} passed")
     return 1 if failures else 0
 

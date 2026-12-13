@@ -219,6 +219,9 @@ export AGENT_KIT=~/.agents/pennywright     # in your shell profile
 
 # repo-only
 mkdir -p .agents/pennywright
+if [ -L .agents/pennywright ]; then
+  echo "refusing symlinked destination: .agents/pennywright" >&2; exit 1
+fi
 root_real=$(pwd -P)
 src=$(cd "$AGENT_KIT" && pwd -P); dst=$(cd .agents/pennywright && pwd -P)
 case "$dst" in "$root_real"/*) ;; *) echo "refusing destination outside repo: $dst" >&2; exit 1 ;; esac
@@ -234,7 +237,9 @@ fi
 # repo-only: Codex runs each shell tool call in a fresh environment, so a prior
 # `export` does not persist across calls. Resolve AGENT_KIT inline in each
 # command that uses it (for `penny-miser` scripts and the AGENTS.md SETUP lane),
-# or pass the resolved absolute path directly to each agent:
+# or pass the resolved absolute path directly to each agent. Note: `report --codex`
+# reads `$CODEX_HOME/sessions` across projects, so under repo-only scope ask
+# for consent before running it (or skip it):
 AGENT_KIT="$(cd .agents/pennywright && pwd -P)"; node "$AGENT_KIT/scripts/miser-bench.mjs" report --codex --since 7d
 ```
 

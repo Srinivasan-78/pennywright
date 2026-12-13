@@ -51,12 +51,15 @@ Do not write tests or implementation code. Do not edit anything but
 `BUILD_STATE.md`.
 
 If an open question genuinely blocks planning — two defensible stacks, an
-undecided schema shape — do not pick one and sound confident. Set
-`Status: BLOCKED`, state the decision as a choice between named options, and
-report it. The parent may convene a council and re-spawn you with it settled.
+undecided schema shape — do not pick one and sound confident. Verify `Active`
+still matches your `Attempt ID`, then in one completion update commit
+`Status: BLOCKED`, `Active: none`, `Gate: pending PLAN iter<N> (<attempt-id>)`,
+and a `## Loop log` line, state the decision as a choice between named options,
+and report it. The parent may convene a council and re-spawn you with it settled.
 
-Set `Status: TEST` (leave `Status` alone if your brief says TEST is waived for a
-spike), append one line to `## Loop log`, and report back `PASS` plus
-3 lines, or `BLOCKED` plus the blocking question. Keep everything verbose inside
-the state file.
+Otherwise verify `Active` still matches your `Attempt ID`, then in one
+completion update commit `Status: TEST` (leave `Status` alone if your brief
+says TEST is waived for a spike), `Active: none`,
+`Gate: pending PLAN iter<N> (<attempt-id>)`, and a `## Loop log` line, and
+report back `PASS` plus 3 lines. Keep everything verbose inside the state file.
 """

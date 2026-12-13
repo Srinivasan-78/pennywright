@@ -51,9 +51,10 @@ existing durable-notes location (such as `docs/project-notes.md`) when present
 
   A changed **shared file outside a workspace package, at any path** — a shared tsconfig,
   jest preset, lint config or CI script — is not a workspace package, so it has
-  no dependents to walk, yet every package that loads it is affected. List
-  those packages explicitly, or drop the `Packages:` line entirely and let the
-  whole suite run — and say which you did. A `Packages:` line that lists only the edited package is worse than no
+  no dependents to walk, yet every package that loads it and all of those
+  packages' transitive dependents are affected. List those packages and their
+  transitive dependents explicitly, or drop the `Packages:` line entirely and
+  let the whole suite run — and say which you did. A `Packages:` line that lists only the edited package is worse than no
   line at all, because it silences the full-suite fallback.
 
   This is PLAN's job because PLAN is the only phase that reads the repo

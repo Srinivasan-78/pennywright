@@ -118,9 +118,17 @@ command you run and every command you print — the selftest above is written
 fails for the wrong reason. Try them in this order and report which answered:
 
 ```bash
-for i in python3 python "py -3"; do
-  $i --version >/dev/null 2>&1 && echo "interpreter: $i" && break
+PY=()
+for c in python3 python; do
+  if "$c" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 7) else 1)' >/dev/null 2>&1; then
+    PY=("$c"); break
+  fi
 done
+if [ ${#PY[@]} -eq 0 ] && py -3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 7) else 1)' >/dev/null 2>&1; then
+  PY=(py -3)
+fi
+if [ ${#PY[@]} -eq 0 ]; then echo "python >= 3.7 not found" >&2; exit 1; fi
+echo "interpreter: ${PY[*]}"
 ```
 
 `python3` does not exist on a standard Windows install; `python` does, and

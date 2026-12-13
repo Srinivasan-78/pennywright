@@ -68,31 +68,25 @@ fn file_id(p: &Path) -> FileId {
 ///
 /// Must stay in step with the PRUNE list in `scripts/context-report.sh` -- the
 /// two tools are compared against one fixture in CI.
-fn is_pruned(entry: &DirEntry) -> bool {
-    let name = entry.file_name().to_string_lossy();
-    if name == "node_modules" {
+fn path_is_pruned(path: &Path) -> bool {
+    let comps: Vec<_> = path.components().map(|c| c.as_os_str()).collect();
+    if comps.iter().any(|c| *c == "node_modules") {
         return true;
     }
-    let path = entry.path();
-    if name == "marketplaces"
-        && path
-            .parent()
-            .and_then(Path::file_name)
-            .is_some_and(|n| n == "plugins")
-    {
+    if comps.windows(2).any(|w| w[0] == "plugins" && w[1] == "marketplaces") {
         return true;
     }
-    // Scoped to an installed plugin tree, not to any path containing both
-    // names. Without the `plugins` check this also excluded a user's own
-    // project-local skill at /work/pennywright/.claude/skills/tokenmiser,
-    // which is a real skill they pay for every session.
-    if name == "tokenmiser"
-        && path.components().any(|c| c.as_os_str() == "plugins")
-        && path.components().any(|c| c.as_os_str() == "pennywright")
+    if comps.iter().any(|c| *c == "plugins")
+        && comps.iter().any(|c| *c == "pennywright")
+        && comps.iter().any(|c| *c == "tokenmiser")
     {
         return true;
     }
     false
+}
+
+fn is_pruned(entry: &DirEntry) -> bool {
+    path_is_pruned(entry.path())
 }
 
 /// `<plugin root>/<sub>` for every installed plugin, where the root is the
@@ -164,7 +158,7 @@ fn declared_paths_from(root: &Path, val: &serde_json::Value, sub: &str) -> Vec<P
         .collect()
 }
 
-fn plugin_roots(claude_home: &Path) -> Vec<PathBuf> {
+fn plugin_roots(claude_home: &Path, cwd: &Path) -> Vec<PathBuf> {
     let plugins = claude_home.join("plugins");
     if !plugins.exists() {
         return Vec::new();
@@ -189,6 +183,18 @@ fn plugin_roots(claude_home: &Path) -> Vec<PathBuf> {
                                 _ => Vec::new(),
                             };
                             for item in items {
+                                let scope = item.get("scope").and_then(|s| s.as_str());
+                                if matches!(scope, Some("project" | "local")) {
+                                    let Some(proj) = item.get("projectPath").and_then(|s| s.as_str()) else {
+                                        continue;
+                                    };
+                                    let (Ok(proj_real), Ok(cwd_real)) = (fs::canonicalize(proj), fs::canonicalize(cwd)) else {
+                                        continue;
+                                    };
+                                    if proj_real != cwd_real {
+                                        continue;
+                                    }
+                                }
                                 if let Some(p) = item.get("installPath").and_then(|s| s.as_str()) {
                                     let pb = PathBuf::from(p);
                                     if pb.join(".claude-plugin").is_dir() {
@@ -227,32 +233,43 @@ fn plugin_roots(claude_home: &Path) -> Vec<PathBuf> {
     roots
 }
 
-fn plugin_dirs(claude_home: &Path, sub: &str) -> Vec<PathBuf> {
+fn push_default_dir_or_root_skill(out: &mut Vec<PathBuf>, root: &Path, sub: &str, has_manifest_key: bool) {
+    let Ok(root_real) = fs::canonicalize(root) else {
+        return;
+    };
+    if let Ok(dir_real) = fs::canonicalize(root.join(sub)) {
+        if dir_real.is_dir() && dir_real.starts_with(&root_real) {
+            out.push(dir_real);
+            return;
+        }
+    }
+    if sub == "skills" && !has_manifest_key {
+        if let Ok(skill_real) = fs::canonicalize(root.join("SKILL.md")) {
+            if skill_real.is_file() && skill_real.starts_with(&root_real) {
+                out.push(skill_real);
+            }
+        }
+    }
+}
+
+fn plugin_dirs(claude_home: &Path, cwd: &Path, sub: &str) -> Vec<PathBuf> {
     let mut out = Vec::new();
-    for root in plugin_roots(claude_home) {
+    for root in plugin_roots(claude_home, cwd) {
         match read_plugin_manifest(&root) {
             ManifestState::Rejected => continue,
             ManifestState::Absent => {
-                if let Ok(root_real) = fs::canonicalize(&root) {
-                    if let Ok(dir_real) = fs::canonicalize(root.join(sub)) {
-                        if dir_real.is_dir() && dir_real.starts_with(&root_real) {
-                            out.push(dir_real);
-                        }
-                    }
-                }
+                push_default_dir_or_root_skill(&mut out, &root, sub, false);
             }
             ManifestState::Valid(val) => {
-                if val.get(sub).is_none_or(|v| v.is_null()) {
-                    if let Ok(root_real) = fs::canonicalize(&root) {
-                        if let Ok(dir_real) = fs::canonicalize(root.join(sub)) {
-                            if dir_real.is_dir() && dir_real.starts_with(&root_real) {
-                                out.push(dir_real);
-                            }
-                        }
-                    }
+                let has_key = !val.get(sub).is_none_or(|v| v.is_null());
+                if !has_key {
+                    push_default_dir_or_root_skill(&mut out, &root, sub, false);
                 } else {
-                    // Manifest keys replace the default directory scan per Claude Code's
-                    // plugin manifest specification.
+                    // For skills, manifest paths add to the default `skills/` directory;
+                    // for agents and commands, manifest keys replace the default scan.
+                    if sub == "skills" {
+                        push_default_dir_or_root_skill(&mut out, &root, sub, true);
+                    }
                     out.extend(declared_paths_from(&root, &val, sub));
                 }
             }
@@ -263,9 +280,9 @@ fn plugin_dirs(claude_home: &Path, sub: &str) -> Vec<PathBuf> {
     out
 }
 
-fn inline_commands(claude_home: &Path) -> usize {
+fn inline_commands(claude_home: &Path, cwd: &Path) -> usize {
     let mut count = 0usize;
-    for root in plugin_roots(claude_home) {
+    for root in plugin_roots(claude_home, cwd) {
         let ManifestState::Valid(val) = read_plugin_manifest(&root) else {
             continue;
         };
@@ -313,6 +330,9 @@ fn count_frontmatter(dirs: &[PathBuf], file_name: Option<&str>) -> (usize, usize
                 None => name.ends_with(".md"),
             };
             if !matched {
+                continue;
+            }
+            if path_is_pruned(entry.path()) {
                 continue;
             }
             if !seen.insert(file_id(entry.path())) {
@@ -465,14 +485,12 @@ fn build_report(
         }
     }
 
-    let (sk_n, sk_t) = count_frontmatter(
-        &[
-            claude_home.join("skills"),
-            claude_home.join("plugins"),
-            cwd.join(".claude").join("skills"),
-        ],
-        Some("SKILL.md"),
-    );
+    let mut skill_dirs = vec![
+        claude_home.join("skills"),
+        cwd.join(".claude").join("skills"),
+    ];
+    skill_dirs.extend(plugin_dirs(claude_home, cwd, "skills"));
+    let (sk_n, sk_t) = count_frontmatter(&skill_dirs, Some("SKILL.md"));
     if sk_n > 0 {
         add(
             sk_t,
@@ -485,7 +503,7 @@ fn build_report(
         claude_home.join("agents"),
         cwd.join(".claude").join("agents"),
     ];
-    agent_dirs.extend(plugin_dirs(claude_home, "agents"));
+    agent_dirs.extend(plugin_dirs(claude_home, cwd, "agents"));
     let (ag_n, ag_t) = count_frontmatter(&agent_dirs, None);
     if ag_n > 0 {
         add(
@@ -499,9 +517,9 @@ fn build_report(
         claude_home.join("commands"),
         cwd.join(".claude").join("commands"),
     ];
-    cmd_dirs.extend(plugin_dirs(claude_home, "commands"));
+    cmd_dirs.extend(plugin_dirs(claude_home, cwd, "commands"));
     let (file_cmd_n, _) = count_frontmatter(&cmd_dirs, None);
-    let cmd_n = file_cmd_n + inline_commands(claude_home);
+    let cmd_n = file_cmd_n + inline_commands(claude_home, cwd);
     if cmd_n > 0 {
         add(
             cmd_n * 15,
