@@ -54,10 +54,11 @@ the string came from.
 |------|-----------------|
 | SQL | parameters, not interpolation. An ORM used with raw fragments is still a sink |
 | shell / `exec` | an argument array, never a string; no user data in the command itself |
-| file paths | see pass 6 |
+| file paths | see pass 5 |
 | HTML / templates | escaping on by default; find every `dangerouslySetInnerHTML`, `v-html`, `\|safe`, `innerHTML` |
 | redirects | an allowlist, not a prefix check |
-| `eval`, `new Function`, deserializers | see pass 7 |
+| `eval`, `new Function` | never pass untrusted input to dynamic code evaluation |
+| deserializers | see pass 6 |
 | log lines | newlines stripped, or an attacker writes your audit log |
 
 ### 3. Secrets

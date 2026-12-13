@@ -25,7 +25,8 @@ command -v codex  >/dev/null && echo "codex: yes"
 ls -d ~/.claude ~/.codex ~/.agents 2>/dev/null
 ```
 
-Run §1.1 for Claude Code and §1.2 for Codex, skipping whichever is absent. If both
+Run the setup sections for the requested runtimes (§1.1 for Claude Code, §1.2
+for Codex); if none was specified, run them for each detected runtime. If both
 are absent, say so and stop.
 
 Ask once: **machine-wide** (`~/.claude`, `~/.codex`) or **this repo only**
@@ -46,6 +47,13 @@ the chosen scope in the report's `skipped:` line.
 
 A setup that cannot show a before and after cannot be defended.
 
+`$AGENT_KIT` is this package's root. If unset, resolve it before running the
+reports using the first that exists and export it for the session:
+
+1. `$MISER`, the older name for the same thing
+2. `~/.claude/pennywright`
+3. two levels above this skill's own directory
+
 ```bash
 bash "$AGENT_KIT/scripts/context-report.sh"
 node "$AGENT_KIT/scripts/miser-bench.mjs" report --since 7d
@@ -65,13 +73,6 @@ Two things to get right here, both of which quietly destroy the measurement:
   period you most wanted to measure. If `baseline list` already shows `pre`,
   ask before replacing it, or save under a dated label instead.
 
-`$AGENT_KIT` is this package's root. If unset, use the first that exists and
-export it for the session:
-
-1. `$MISER`, the older name for the same thing
-2. `~/.claude/pennywright`
-3. two levels above this skill's own directory
-
 Keep two numbers: **always-on tokens** and **eff input/turn**. With no session
 logs yet, run the context report only and say there is no baseline.
 
@@ -87,7 +88,9 @@ shared skills.
 
 ### 1.3 Report
 
-Re-run the context report after the changes land — the "after" number in the
+Re-run the context report after the changes land (Claude Code only; on a
+Codex-only setup, report `always-on: unavailable` because `context-report.sh`
+counts Claude skills and agents rather than Codex's) — the "after" number in the
 report below is a measurement, not a projection, and you do not have it until
 you take it:
 
@@ -163,7 +166,9 @@ Not sure? Use `/penny`. Choosing is its job.
 4. After a week, `baseline save post` and `baseline diff pre post`. Prove it or
    undo it. If setup found no session logs it saved no `pre`, and the diff will
    fail with `no baseline "pre"` — check `baseline list` first, and if there is
-   none, save one now and compare in another week instead.
+   none, save one now and compare in another week instead. On Codex-only
+   installs, baseline comparison is unavailable (`baseline` reads Claude
+   sessions only).
 
 ### What it costs
 
@@ -177,6 +182,7 @@ specific enough to route on.
 
 Skill bodies and references load only when read, so they are free until used.
 Agents cost nothing beyond their listing until spawned, and then they cost real
-money: a council is about eleven runs. On a small codebase with quiet tests the
+money: a council is 11 agent runs (5 + 5 + 1) when round 2 runs, or 6 runs
+(5 + 1) when a unanimous round 1 skips round 2. On a small codebase with quiet tests the
 kit may not pay for itself. `scripts/miser-bench.mjs` is how you find out, and
 `baseline diff` is how you prove it.

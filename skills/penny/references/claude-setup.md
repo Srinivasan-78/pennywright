@@ -94,8 +94,10 @@ else
 fi
 ```
 
-and point `.claude/settings.json` at `.claude/hooks/filter-tool-output.py`,
-leaving `~/.claude/settings.json` untouched.
+and point `.claude/settings.json` at the quoted absolute path to the project
+hook (`"$PWD/.claude/hooks/filter-tool-output.py"`, resolved at setup time so
+it still works when Claude runs commands from a subdirectory), leaving
+`~/.claude/settings.json` untouched.
 
 Copying into `~/.claude/hooks/` under repo-only scope is not harmless, even
 though an unreferenced script does nothing on its own: if that file already

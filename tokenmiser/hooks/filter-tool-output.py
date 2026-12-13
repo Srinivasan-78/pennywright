@@ -139,7 +139,7 @@ def has_nested_quantifier(pattern: str) -> bool:
         elif c == ")" and stack:
             start = stack.pop()
             after = pattern[i + 1: i + 2]
-            if after in "+*{":
+            if after and after in "+*{":
                 inner = pattern[start + 1: i]
                 if re.search(r"(?<!\\)[+*|]|(?<!\\)\{\d", inner):
                     return True

@@ -29,8 +29,10 @@ Key points:
   `shared` breaks `app` without editing a line of `app`, and a root lint gate
   does not run `app`'s tests. Walk the dependency graph **transitively**, not
   one level: if `app` depends on `adapter` and `adapter` on the changed
-  `shared`, stopping at `adapter` still leaves `app` untested. Use the
-  workspace's own affected command, which already does the transitive closure.
+  `shared`, stopping at `adapter` still leaves `app` untested. Identify the
+  planned packages, then compute their transitive dependents (for example with
+  `pnpm why` or `cargo tree -i`). If you cannot determine them, omit `Packages:`
+  and run the whole suite.
   A changed shared file outside a workspace package, at any path — a shared
   tsconfig, jest preset, lint config or CI script — has no dependents to walk,
   so list every package that loads it, or fall back to the whole suite and say

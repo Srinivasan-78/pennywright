@@ -141,8 +141,12 @@ try:
     declared = json.load(open(os.path.join(root, ".claude-plugin", "plugin.json"))).get(key)
 except Exception:
     sys.exit(0)
-# A string or a list of strings, each a file or a directory, relative to root.
-for entry in ([declared] if isinstance(declared, str) else declared or []):
+# A string, a list of strings, or a dict of command objects (with optional `source`).
+if isinstance(declared, dict):
+    entries = [v.get("source") for v in declared.values() if isinstance(v, dict) and isinstance(v.get("source"), str)]
+else:
+    entries = [declared] if isinstance(declared, str) else declared or []
+for entry in entries:
     if not isinstance(entry, str):
         continue
     path = os.path.realpath(os.path.join(root, entry))
@@ -154,6 +158,24 @@ PY
   done
   return 0
 }
+plugin_inline_commands() {
+  local r count=0 n
+  [ -n "$PY_BIN" ] || { echo 0; return 0; }
+  for r in ${PLUGIN_ROOTS[@]+"${PLUGIN_ROOTS[@]}"}; do
+    [ -f "$r/.claude-plugin/plugin.json" ] || continue
+    n=$("$PY_BIN" - "$r" <<'PY' 2>/dev/null || echo 0
+import json, os, sys
+try:
+    declared = json.load(open(os.path.join(sys.argv[1], ".claude-plugin", "plugin.json"))).get("commands")
+except Exception:
+    print(0); sys.exit(0)
+print(sum(1 for v in declared.values() if isinstance(v, dict) and not isinstance(v.get("source"), str)) if isinstance(declared, dict) else 0)
+PY
+)
+    count=$(( count + ${n:-0} ))
+  done
+  echo "$count"
+}
 PLUGIN_AGENT_DIRS=(); PLUGIN_CMD_DIRS=()
 while IFS= read -r d; do [ -n "$d" ] && PLUGIN_AGENT_DIRS+=("$d"); done < <(plugin_dirs agents)
 while IFS= read -r d; do [ -n "$d" ] && PLUGIN_CMD_DIRS+=("$d"); done < <(plugin_dirs commands)
@@ -162,7 +184,7 @@ count_frontmatter() { # pattern dir... -> "count<TAB>tokens"
   local pat="$1"; shift
   local count=0 chars=0 f real seen=$'\n'
   while IFS= read -r f; do
-    [ -f "$f" ] || continue
+    [ -f "$f" ] && [ ! -L "$f" ] || continue
     real=$(fileid "$f")
     case "$seen" in *$'\n'"$real"$'\n'*) continue ;; esac
     seen+="$real"$'\n'
@@ -179,6 +201,7 @@ read -r AG_N AG_T < <(count_frontmatter "*.md" "$CLAUDE_HOME/agents" "$PWD/.clau
 [ "${AG_N:-0}" -gt 0 ] && add "$AG_T" "$AG_N subagent definitions" "name + description listed every session"
 
 read -r CMD_N _ < <(count_frontmatter "*.md" "$CLAUDE_HOME/commands" "$PWD/.claude/commands" ${PLUGIN_CMD_DIRS[@]+"${PLUGIN_CMD_DIRS[@]}"})
+CMD_N=$(( ${CMD_N:-0} + $(plugin_inline_commands) ))
 [ "${CMD_N:-0}" -gt 0 ] && add $(( CMD_N * 15 )) "$CMD_N slash commands" "rough estimate, ~15 tokens of listing each"
 
 # ------------------------------------------------------------------ mcp servers

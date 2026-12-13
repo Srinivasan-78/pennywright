@@ -147,10 +147,13 @@ test('toolchain works', async ({ page }) => {
 });
 ```
 
-Run it with its own config, not the project's:
+Run it with a project-local bare config, not the project's (and not
+`--config=/dev/null`, which sets the test directory to `/dev` and misses
+`smoke.spec.ts` in the project root):
 
 ```bash
-npx playwright test smoke.spec.ts --config=/dev/null   # or a bare config file
+printf 'import { defineConfig } from "@playwright/test";\nexport default defineConfig({});\n' > playwright.smoke.config.mjs
+npx playwright test smoke.spec.ts --config=playwright.smoke.config.mjs
 ```
 
 Your `playwright.config.ts` has a `webServer` block, so the project config

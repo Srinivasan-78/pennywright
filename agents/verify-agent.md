@@ -22,9 +22,11 @@ Key points:
   gate that spans the workspace, not the whole tree: untouched packages are not
   evidence about this change. Keep the root gates — they are precisely what a
   per-package run misses.
-- Reconcile that list against the real change set before trusting it: both
-  `git diff --name-only <Baseline>` **and** `git status --porcelain` for files
-  IMPLEMENT created but never staged. A new file in an unlisted package is
+- Reconcile that list against the real change set before trusting it: if
+  `Baseline` is `empty repo`, enumerate staged and untracked files; otherwise
+  run `git diff --no-renames --name-only <Baseline>` (so committed renames
+  include both source and destination paths) **and** `git status --porcelain`
+  for files IMPLEMENT created but never staged. A new file in an unlisted package is
   invisible to the diff, so its suite would be skipped — and a brand-new
   package is exactly the case where nothing else would catch it. Then add the
   transitive dependents of everything in that set. For each changed root or

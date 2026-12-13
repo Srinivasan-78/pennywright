@@ -181,7 +181,7 @@ bash "$AGENT_KIT/scripts/context-report.sh"
 | cache read share | > 90%; under ~80% is a problem | Something mutates the prompt prefix mid-session — an edited CLAUDE.md, a toggled MCP server, a mid-session model switch. Model routing is irrelevant until this is fixed. `/penny-miser session`. |
 | eff input / turn | trending down after setup | The dominant term. `/penny-miser audit` ranks the sinks. |
 | thinking share of output | < ~35% on routine work | Effort too high for what you mostly do. `/penny-miser model`. |
-| always-on tokens | < ~3k | The kit itself is ~2.3k of that (estimated: 539 for 5 skill descriptions, 1,566 for 14 agents, 165 for 11 commands), so a target under that is unreachable while it is installed. Above ~3k the excess is yours: MCP schemas, CLAUDE.md, skills you never fire. `/penny-miser audit`. |
+| always-on tokens | < ~3k (excluding MCP schemas) | The kit itself is ~2.3k of that (estimated: 539 for 5 skill descriptions, 1,566 for 14 agents, 165 for 11 commands), so a target under that is unreachable while it is installed. `context-report.sh` excludes MCP schemas from this total, so check their cost separately with `/context`. Above ~3k the excess is yours: CLAUDE.md, skills you never fire. `/penny-miser audit`. |
 
 No session logs yet → report `skip` for section D and say there is nothing to
 measure, rather than reporting zeros as if they were healthy.

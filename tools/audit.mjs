@@ -312,7 +312,7 @@ for (const f of DOCS) {
       }
     }
     // Sibling-skill paths resolve against the file that names them.
-    for (const m of src.matchAll(/`((?:\.\.\/)+[A-Za-z0-9_.\-/]+\.md)`/g)) {
+    for (const m of src.matchAll(/`((?:\.\.\/)+(?!\.\.\/)[A-Za-z0-9_.\-/]+\.md)`/g)) {
       if (!fs.existsSync(path.join(dir, m[1]))) add('ref', `${rel(f)}: missing ${m[1]}`);
     }
   }
@@ -664,11 +664,24 @@ try {
 } catch { /* reported above */ }
 
 for (const f of ['scripts/context-report.sh', 'scripts/miser-bench.mjs', 'hooks/filter-tool-output.py', 'scripts/rates.json']) {
-  if (!fs.existsSync(p(f))) add('substrate', `${f} missing — a skill invokes it`);
-  else if (!fs.statSync(p(f)).size) add('substrate', `${f} is empty`);
+  if (!fs.existsSync(p(f))) { add('substrate', `${f} missing — a skill invokes it`); continue; }
+  const fSize = fs.statSync(p(f)).size;
+  if (!fSize) { add('substrate', `${f} is empty`); continue; }
   const tm = p('tokenmiser', f);
-  if (fs.existsSync(p('tokenmiser')) && (!fs.existsSync(tm) || !fs.readFileSync(p(f)).equals(fs.readFileSync(tm)))) {
-    add('substrate', `${f} drifted from tokenmiser/${f}`);
+  if (!fs.existsSync(p('tokenmiser'))) continue;
+  if (!fs.existsSync(tm)) { add('substrate', `${f} missing from tokenmiser/${f}`); continue; }
+  const tmSize = fs.statSync(tm).size;
+  if (fSize > MAX_FILE_BYTES || tmSize > MAX_FILE_BYTES) {
+    if (fSize > MAX_FILE_BYTES) oversizeFiles.push(`${f} (${(fSize / 1024 / 1024).toFixed(1)} MB)`);
+    if (tmSize > MAX_FILE_BYTES) oversizeFiles.push(`tokenmiser/${f} (${(tmSize / 1024 / 1024).toFixed(1)} MB)`);
+    continue;
+  }
+  try {
+    if (!fs.readFileSync(p(f)).equals(fs.readFileSync(tm))) {
+      add('substrate', `${f} drifted from tokenmiser/${f}`);
+    }
+  } catch (e) {
+    add('substrate', `${f} comparison failed: ${e.message}`);
   }
 }
 if (!fs.existsSync(p('skills/penny-craft/references/guard.md'))) {

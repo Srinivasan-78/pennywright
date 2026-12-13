@@ -37,10 +37,12 @@ enough to plan accurately.
   break without a single line of its own changing — and a root lint gate does
   not run `app`'s tests. Walk the dependency graph **transitively** from each
   changed package — if `app` depends on `adapter` and `adapter` on the changed
-  `shared`, stopping one level out leaves `app` untested. Prefer the
-  workspace's own affected command (`nx show projects --affected`,
-  `turbo run test --filter=...[HEAD]`, `cargo tree -i`, `pnpm why`), which
-  already computes the closure.
+  `shared`, stopping one level out leaves `app` untested. Identify the planned
+  packages from the plan, then compute their transitive dependents (for example
+  with `nx show projects --affected=<pkg>`, `turbo run test --filter=...<pkg>`,
+  `cargo tree -i`, or `pnpm why`; avoid `--filter=...[HEAD]` in PLAN, since no
+  diff exists yet). If you cannot determine them, omit `Packages:` and run the
+  whole suite.
 
   A changed **shared file outside a workspace package, at any path** — a shared tsconfig,
   jest preset, lint config or CI script — is not a workspace package, so it has
@@ -82,7 +84,8 @@ in which case leave `Status` for the orchestrator to set.
   behavior-preservation for refactors).
 - Wire up the runner if missing (greenfield).
 - **Scope the run to `## Plan`'s `Packages:` line** when there is one. Run those
-  packages' suites, plus anything the root requires of every package (a shared
+  packages' suites and every suite containing a test written or changed in this
+  TEST phase, plus anything the root requires of every package (a shared
   lint or typecheck gate that spans the workspace). Not the whole tree: running
   it is minutes per phase on a real monorepo, repeated on every loop-back, and
   it buries the failure you are looking for in output from packages the diff
@@ -168,8 +171,10 @@ scenario. State the count of unresolved `BLOCKING` findings.
 - **Reconcile the package list against the real diff first.** `Packages:` was
   written by PLAN before any code existed, and a blocking review sends the run
   back to IMPLEMENT, not to PLAN — so a review fix that touched a package PLAN
-  never listed is invisible to the list. Derive the touched packages from
-  `git diff --name-only <Baseline>` **and `git status --porcelain`** — a file
+  never listed is invisible to the list. Derive the touched files as follows:
+  if `Baseline` is `empty repo`, enumerate staged and untracked files; otherwise
+  run `git diff --no-renames --name-only <Baseline>` (so committed renames
+  include both source and destination paths) **and `git status --porcelain`** — a file
   IMPLEMENT created but never staged does not appear in the diff, and a
   brand-new package is exactly where nothing else would catch it. Add their
   transitive dependents and every package that consumes each changed root or

@@ -43,7 +43,10 @@ Phases, in order:
 ### Step 0 — set up the run
 
 **If `./BUILD_STATE.md` already exists, or the user said `resume`, read its
-header first and branch on `Status`:**
+header first. Read `Active` before branching on `Status`: if `Active` names a
+phase (not `none`), re-run that phase and complete its handoff before
+evaluating terminal status branches (`DONE`, `BLOCKED`). Then branch on
+`Status`:**
 
 - **`Status: BLOCKED` and the user has answered what blocked it** → the run is
   not over, it is waiting. Append their answer to `## Request`, set `Status` to
@@ -78,18 +81,22 @@ header first and branch on `Status`:**
    not in your context. Reading it whole to find out where you are costs more
    than the next phase will.
 2. **Check `Active` before trusting `Status`.** Set `Active: <PHASE>` before
-   spawning a phase and clear it to `Active: none` only after its hand-off and
-   `## Loop log` line finish. If `Active` names a phase (not `none`), that
-   phase was interrupted part-way — **re-run it from scratch** even if it
-   already wrote the next `Status`. Do not continue it: a half-written section
-   looks like a finished one to the next phase, and IMPLEMENT resuming its own
-   partial work is how a loop silently skips the tests it never ran.
-3. **Check `Gate` before spawning.** Set `Gate: pending` when a phase finishes
-   its hand-off, and `Gate: applied` after applying the gate and any loop-back
-   `Iteration` update. If `Gate: pending` on resume, re-read the previous
-   phase's section, apply its gate from "Loop-back rules" below and any pending
-   `Iteration` increment or reset **once**, and set `Gate: applied` before
-   spawning the next phase. If `Gate: applied`, do not change `Iteration` again:
+   spawning a phase. The phase preserves `Active: <PHASE>` until it commits
+   `Active: none` and `Gate: pending <PHASE> iter<N>` together in one header
+   update alongside its `## Loop log` line. If `Active` names a phase (not
+   `none`), that phase was interrupted part-way — **re-run it from scratch**
+   even if it already wrote the next `Status`. Do not continue it: a
+   half-written section looks like a finished one to the next phase, and
+   IMPLEMENT resuming its own partial work is how a loop silently skips the
+   tests it never ran.
+3. **Check `Gate` before spawning.** If `Gate` starts with `pending` on resume,
+   re-read the previous phase's section, apply its gate from "Loop-back rules"
+   below, and commit `Status`, any `Iteration` update, and
+   `Gate: applied <PHASE> iter<N> -> <NEXT_STATUS>` together in one header
+   update before spawning the next phase. Because the gate result, destination,
+   and `Iteration` update are tied to `<PHASE> iter<N>` in one transition, an
+   interrupted run applies any `Iteration` increment or reset at most once. If
+   `Gate` is already `applied` for this attempt, do not change `Iteration` again:
    doing it twice would number one loop-back twice and make the `## Loop log`
    disagree with the `### Iteration N` headings the phases wrote.
 

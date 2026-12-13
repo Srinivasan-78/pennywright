@@ -229,7 +229,11 @@ function listCodexSessions() {
 function scanCodex(file) {
   const acc = emptyAcc();
   let raw = '';
-  try { raw = fs.readFileSync(file, 'utf8'); } catch { return acc; }
+  try { raw = fs.readFileSync(file, 'utf8'); } catch {
+    acc.readErrors = 1;
+    console.error(`warning: failed to read Codex rollout ${file}`);
+    return acc;
+  }
   // Accumulate the DELTA between consecutive cumulative snapshots, credited to
   // the model in effect when that snapshot was read. Two reasons, both of which
   // produce wrong numbers if you take the last snapshot whole:
@@ -243,6 +247,7 @@ function scanCodex(file) {
   //     the whole session's spend between rows.
   const KEYS = ['input', 'cacheRead', 'cacheWrite', 'output', 'thinking'];
   let prev = null, model = 'codex';
+  let isFork = false, forkTs = null;
   for (const line of raw.split('\n')) {
     if (!line) continue;
     let o;
@@ -252,7 +257,15 @@ function scanCodex(file) {
       acc.first = acc.first === null ? ts : Math.min(acc.first, ts);
       acc.last = acc.last === null ? ts : Math.max(acc.last, ts);
     }
-    if (o.type === 'session_meta') model = o.payload?.payload?.model || o.payload?.model || model;
+    if (o.type === 'session_meta') {
+      const meta = o.payload?.payload || o.payload;
+      model = meta?.model || model;
+      if (meta?.forked_from_id) {
+        isFork = true;
+        const mts = meta.timestamp ? Date.parse(meta.timestamp) : ts;
+        if (Number.isFinite(mts)) forkTs = mts;
+      }
+    }
     if (o.type === 'turn_context') model = o.payload?.model || model;
     if (o.type !== 'event_msg') continue;
     const ev = o.payload?.event || o.payload;
@@ -270,6 +283,13 @@ function scanCodex(file) {
       output: Math.max(0, u.output_tokens || 0),
       thinking: Math.max(0, u.reasoning_output_tokens || 0),
     };
+    // Codex fork rollouts copy persisted parent history and TokenCount
+    // counters. Treat pre-fork snapshots (or the initial baseline snapshot when
+    // timestamps are absent) as inherited so only usage added in the fork counts.
+    if (isFork && ((forkTs !== null && Number.isFinite(ts) && ts < forkTs) || (prev === null && (forkTs === null || !Number.isFinite(ts))))) {
+      prev = cur;
+      continue;
+    }
     const delta = {};
     let advanced = false;
     for (const k of KEYS) {
@@ -466,20 +486,23 @@ function report() {
   // filter on. Say so rather than accepting the flag and ignoring it, which
   // would silently report every project's usage as if it were one.
   if (codex && proj) fail('--project is not supported with --codex: Codex logs are not grouped by project');
-  const rows = (codex ? listCodexSessions() : listSessions(proj))
+  const scanned = (codex ? listCodexSessions() : listSessions(proj))
     .filter((s) => !since || s.mtime >= since)          // cheap pre-filter on mtime
-    .map((s) => ({ ...s, acc: codex ? scanCodex(s.file) : scan(s.file, { mainOnly }) }))
+    .map((s) => ({ ...s, acc: codex ? scanCodex(s.file) : scan(s.file, { mainOnly }) }));
+  const hasReadErrors = scanned.some((r) => r.acc.readErrors > 0);
+  const rows = scanned
     .filter((s) => s.acc.turns > 0 && (!since || (s.acc.last ?? s.mtime) >= since))
     .sort((a, b) => total(b.acc) - total(a.acc));
 
   if (!rows.length) {
     const where = codex ? path.join(CODEX_HOME, 'sessions') : ROOT;
     console.log(`no sessions matched${proj && !codex ? ` project "${proj}"` : ''}${since ? ` since ${flag('since')}` : ''} in ${where}.`);
+    if (hasReadErrors) console.error('warning: one or more main or subagent log reads failed; totals may be incomplete.');
     return;
   }
   if (has('json')) {
     console.log(JSON.stringify(rows.map((r) => ({ project: r.project, id: r.id, ...r.acc })), null, 2));
-    if (rows.some((r) => r.acc.readErrors > 0)) console.error('warning: one or more main or subagent log reads failed; totals may be incomplete.');
+    if (hasReadErrors) console.error('warning: one or more main or subagent log reads failed; totals may be incomplete.');
     return;
   }
   const sum = sumAcc(rows.map((r) => r.acc));
@@ -491,7 +514,7 @@ function report() {
   printRatios(sum);
   if (has('by-agent')) printByAgent(sum);
   if (cost(sum) === null) console.log(`\n(no prices in ${path.basename(RATES_FILE)} — tokens only. Fill it in for $ columns.)`);
-  if (rows.some((r) => r.acc.readErrors > 0)) console.error('warning: one or more main or subagent log reads failed; totals may be incomplete.');
+  if (hasReadErrors) console.error('warning: one or more main or subagent log reads failed; totals may be incomplete.');
 }
 
 function sessionCmd() {

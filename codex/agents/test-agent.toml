@@ -15,9 +15,9 @@ regression tests for a bugfix (reproduce the bug) and characterization tests for
 a refactor (assert current behavior before anything changes). Wire up the test
 runner if it is missing.
 
-If `## Plan` carries a `Packages:` line, run only those workspace packages'
-suites plus any root gate that spans the whole workspace. No line means PLAN
-found no workspace, so run everything. Running a whole monorepo is minutes per
+If `## Plan` carries a `Packages:` line, run those workspace packages' suites
+and every suite containing a test written or changed in this TEST phase, plus any
+root gate that spans the whole workspace. No line means PLAN found no workspace, so run everything. Running a whole monorepo is minutes per
 phase, paid again on every loop-back, and it buries the failure you are looking
 for in output from packages the diff never touched.
 

@@ -11,7 +11,7 @@ phase's section.
 
 Status: PLAN | TEST | IMPLEMENT | REVIEW | VERIFY | REMEMBER | IMPROVE | DONE | BLOCKED
 Active: PLAN | TEST | IMPLEMENT | REVIEW | VERIFY | REMEMBER | IMPROVE | none
-Gate: pending | applied
+Gate: pending <PHASE> iter<N> | applied <PHASE> iter<N> -> <NEXT_STATUS>
 Iteration: <int>
 Scenario: greenfield | feature | bugfix | refactor | spike
 Baseline: <git sha or "empty repo" — recorded at Step 0 so REVIEW/VERIFY can diff>
@@ -56,19 +56,22 @@ resume:
    iteration 3 reading it whole costs more than the phase you are about to run.
    The verbose evidence is in this file exactly so it stays out of the
    orchestrator's context; reading it to find your place defeats the design.
-2. Check `Active`. Set `Active` to the phase name before spawning it, and clear
-   it to `none` only after the phase completes its hand-off and `## Loop log`
-   line. If `Active` names a phase (not `none`), that phase died part-way and
-   must be **re-run from scratch** before applying the next gate — even if it
-   already wrote the next `Status` before stopping. A half-written section is
-   indistinguishable from a finished one to the next phase, which is how a loop
-   ends up trusting tests that were never run.
-3. Check `Gate`. Set `Gate: pending` when a phase finishes its hand-off and
-   `Gate: applied` after the orchestrator applies the gate and any loop-back
-   `Iteration` increment or reset. If `Gate: pending` on resume, re-read the
-   previous phase's section, apply its gate and any pending `Iteration` update
-   exactly once, and set `Gate: applied` before spawning `Status`. If
-   `Gate: applied`, do not change `Iteration` again.
+2. Check `Active`. Set `Active` to the phase name before spawning it. A phase
+   preserves `Active: <PHASE>` until it commits `Active: none` and
+   `Gate: pending <PHASE> iter<N>` together in one header update alongside its
+   `## Loop log` line. If `Active` names a phase (not `none`), that phase died
+   part-way and must be **re-run from scratch** before applying the next gate —
+   even if it already wrote the next `Status` before stopping. A half-written
+   section is indistinguishable from a finished one to the next phase, which is
+   how a loop ends up trusting tests that were never run.
+3. Check `Gate`. When the orchestrator applies the gate, it commits `Status`,
+   any `Iteration` increment or reset, and
+   `Gate: applied <PHASE> iter<N> -> <NEXT_STATUS>` together in one header
+   update. If `Gate` starts with `pending` on resume, re-read the previous
+   phase's section, apply its gate and any pending `Iteration` update once, and
+   commit the `Gate: applied ...` transition before spawning the next phase. If
+   `Gate` already records `applied` for that phase attempt, do not change
+   `Iteration` again.
 4. `Baseline` is never re-recorded on resume. REVIEW and VERIFY diff against
    it, so replacing it with the current HEAD hides every change the run has
    already made.

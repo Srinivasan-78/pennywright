@@ -85,7 +85,7 @@ already lost.
 ### The ledger (`debt` mode)
 
 ```bash
-rg -n "shortcut:" --glob '!node_modules' --glob '!dist'
+rg -n --hidden "shortcut:" --glob '!.git' --glob '!node_modules' --glob '!dist'
 ```
 
 | Where | Skipped | Revisit when | Status |

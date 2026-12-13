@@ -7,5 +7,7 @@ Invoke the `penny-miser` skill on this:
 
 $ARGUMENTS
 
-Follow its SKILL.md. With no topic, run `audit`. Read only the matching reference.
+Follow its SKILL.md. With no topic, run `audit`. Read the matching reference
+and any reference needed for its recommended fix (for example `compress.md`
+when an audit flags an oversized `CLAUDE.md`).
 Audits are read-only: propose changes, and apply them after a yes.
