@@ -7,6 +7,7 @@ on:
   pull_request:
     paths:
       - 'docs/**'
+      - 'AGENTS.md'
       - 'README.md'
       - 'CONTRIBUTING.md'
       - '.github/workflows/links.yml'
@@ -14,6 +15,7 @@ on:
     branches: [main]
     paths:
       - 'docs/**'
+      - 'AGENTS.md'
       - 'README.md'
   workflow_dispatch:
 

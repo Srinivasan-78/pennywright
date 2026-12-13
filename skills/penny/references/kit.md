@@ -87,6 +87,14 @@ shared skills.
 
 ### 1.3 Report
 
+Re-run the context report after the changes land — the "after" number in the
+report below is a measurement, not a projection, and you do not have it until
+you take it:
+
+```bash
+bash "$AGENT_KIT/scripts/context-report.sh" --quiet
+```
+
 End with exactly this shape, and no prose around it:
 
 ```
@@ -153,13 +161,17 @@ Not sure? Use `/penny`. Choosing is its job.
 2. Send work through `/penny`.
 3. `/penny-miser audit` when a session feels expensive.
 4. After a week, `baseline save post` and `baseline diff pre post`. Prove it or
-   undo it.
+   undo it. If setup found no session logs it saved no `pre`, and the diff will
+   fail with `no baseline "pre"` — check `baseline list` first, and if there is
+   none, save one now and compare in another week instead.
 
 ### What it costs
 
-About **2,300 tokens every session, before you type anything.** Measured, not
-estimated: 539 for the 5 skill descriptions, 1,566 for the 14 agent
-descriptions, 165 for the 11 command listings. The agents are the bulk of it,
+About **2,300 tokens every session, before you type anything.** Counted from
+the real files rather than guessed, but still an estimate — frontmatter bytes
+divided by four, plus a flat 15 tokens per command: 539 for the 5 skill
+descriptions, 1,566 for the 14 agent descriptions, 165 for the 11 command
+listings. The agents are the bulk of it,
 and they are the part you cannot avoid paying for — a description has to be
 specific enough to route on.
 

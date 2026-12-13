@@ -460,6 +460,10 @@ function report() {
   const mainOnly = has('main-only');
 
   const codex = has('codex');
+  // Codex rollout logs are not organised by project, so there is nothing to
+  // filter on. Say so rather than accepting the flag and ignoring it, which
+  // would silently report every project's usage as if it were one.
+  if (codex && proj) fail('--project is not supported with --codex: Codex logs are not grouped by project');
   const rows = (codex ? listCodexSessions() : listSessions(proj))
     .filter((s) => !since || s.mtime >= since)          // cheap pre-filter on mtime
     .map((s) => ({ ...s, acc: codex ? scanCodex(s.file) : scan(s.file, { mainOnly }) }))

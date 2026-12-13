@@ -38,7 +38,13 @@ enough to plan accurately.
   `shared`, stopping one level out leaves `app` untested. Prefer the
   workspace's own affected command (`nx show projects --affected`,
   `turbo run test --filter=...[HEAD]`, `cargo tree -i`, `pnpm why`), which
-  already computes the closure. A `Packages:` line that lists only the edited package is worse than no
+  already computes the closure.
+
+  A changed **root config** is the case the graph misses: a shared tsconfig,
+  jest preset, lint config or CI script is not a workspace package, so it has
+  no dependents to walk, yet every package that extends it is affected. List
+  those packages explicitly, or drop the `Packages:` line entirely and let the
+  whole suite run — and say which you did. A `Packages:` line that lists only the edited package is worse than no
   line at all, because it silences the full-suite fallback.
 
   This is PLAN's job because PLAN is the only phase that reads the repo

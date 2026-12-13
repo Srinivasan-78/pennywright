@@ -236,6 +236,9 @@ tbody tr:last-child td { border-bottom: 0; }
 .diagram .d-text { fill: var(--fg); font-family: var(--font); font-size: 13px; }
 .diagram .d-sub { fill: var(--fg-muted); font-family: var(--font); font-size: 11px; }
 .diagram .d-line { stroke: var(--fg-faint); fill: none; }
+/* Arrowheads are filled, not stroked. They must not inherit .d-line's
+   fill: none, or they vanish entirely in both themes. */
+.diagram .d-arrow { fill: var(--fg-faint); stroke: none; }
 .diagram .d-label { fill: var(--fg-faint); font-family: var(--mono); font-size: 10.5px; }
 
 /* ------------------------------------------------------- forms (mobile) */

@@ -96,7 +96,8 @@ worth stopping for.
 upgrade react 17 -> 18  (one major, as required)
 changelog:  read 17.0.2..18.3.1 — 3 breaking: render API, strict-mode
             double-invoke, removed default export shim
-lockfile:   +412 / -380 lines (stat only); 6 transitive majors moved
+lockfile:   +412 / -380 lines (stat only) — large, so transitive deps moved;
+            did not enumerate which, that needs more than a stat
 codemod:    react-codemod@5.4.4 installed pinned, guarded, then run from
             node_modules/.bin — 38 files, diff reviewed
 checks:     full suite green, typecheck green, build green

@@ -9,6 +9,17 @@ is where things live and what a subagent file is allowed to override.
 Propose every write as a diff first. Merge into existing files; never overwrite
 a `config.toml`.
 
+**Settle the scope before Step 1, not at Step 4.** Every step below writes
+somewhere, and the home locations are read by every project on the machine, so
+a scope chosen late has already been violated by the time you ask. Use the
+right-hand column of the table below throughout for a repo-only install, and
+say in the report which column you used.
+
+Repo-only is not fully achievable here, and saying so is part of the job:
+`~/.agents/skills/` is Codex's own shared location. The project-local
+`.agents/skills/` works, but a user who expected Codex's documented behaviour
+should be told which they got.
+
 ---
 
 ## Where things go
@@ -87,8 +98,10 @@ sessions, not by default.
 Copy the definitions:
 
 ```bash
-mkdir -p ~/.codex/agents
-cp "$AGENT_KIT"/codex/agents/*.toml ~/.codex/agents/
+# machine-wide
+mkdir -p ~/.codex/agents && cp "$AGENT_KIT"/codex/agents/*.toml ~/.codex/agents/
+# repo-only — use this instead if that is the scope you agreed
+mkdir -p .codex/agents  && cp "$AGENT_KIT"/codex/agents/*.toml .codex/agents/
 ```
 
 Each file is one agent. Required: `name`, `description`,
@@ -169,10 +182,20 @@ it fails. Either keep `AGENT_KIT` exported and pointing at a durable checkout,
 or copy the scripts too and point the variable at their new home:
 
 ```bash
+# machine-wide: a durable home for the package, exported for every session
 mkdir -p ~/.agents/pennywright
 cp -r "$AGENT_KIT"/{scripts,hooks,reference,skills} ~/.agents/pennywright/
 export AGENT_KIT=~/.agents/pennywright     # in your shell profile
+
+# repo-only: keep the package and the variable inside the project
+mkdir -p .agents/pennywright
+cp -r "$AGENT_KIT"/{scripts,hooks,reference,skills} .agents/pennywright/
+export AGENT_KIT="$PWD/.agents/pennywright"   # this shell only, or .envrc
 ```
+
+Do not write the export into the shell profile under repo-only scope: that is a
+machine-wide change by another route, and it points every other project's
+`$AGENT_KIT` at this repo.
 
 Copy `skills/` alongside them, or keep `AGENT_KIT` on a full checkout. The
 Codex `AGENTS.md` SETUP lane points at

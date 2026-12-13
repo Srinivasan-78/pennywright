@@ -87,18 +87,20 @@ alone:
 5. **Remove** the old.
 
 Each step deploys by itself, but they are not all reversible. **Steps 1 to 3
-revert freely. Step 4 closes the rollback window, and step 5 is final.** Once
-reads move to the new shape and writes stop maintaining the old one, rolling
-back to a version that reads the old shape serves stale data — the old column
-still exists, so nothing errors and nothing tells you. After step 5 the same
-rollback fails outright, on a column that is gone.
+revert freely. The rollback window closes the moment writes stop maintaining
+the old shape, and step 5 is final.** From that point, rolling back to a
+version that reads the old shape serves stale data — the old field still
+exists, so nothing errors and nothing tells you. After step 5 the same rollback
+fails outright, on a field that is gone.
 
-So decide before step 4 whether you are still willing to roll back, and treat
-everything from there as fix-forward.
+So decide before you stop dual-writing whether you are still willing to roll
+back, and treat everything after as fix-forward.
 
-With no outside callers, skip this and
-change every caller in one pass: a compatibility layer nobody needs is the
-leftover that never leaves.
+Skip all of this only when there are **no outside callers and no existing
+data** — both, not either. Records already written in the old shape are a
+caller too, just an asynchronous one: change the reader without converting them
+and every old record becomes unreadable. With neither, change every caller in
+one pass: a compatibility layer nobody needs is the leftover that never leaves.
 
 For a database schema or a data backfill, read `references/migrations.md` before
 writing anything. The shape above is the same, but the failure modes are

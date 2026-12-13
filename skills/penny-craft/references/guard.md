@@ -37,15 +37,27 @@ someone's decision: report it.
   has copied it into your terminal scrollback, your session log and this
   conversation, which is the leak it was meant to prevent:
   ```bash
-  # per file, so you get a real path and line number; -o keeps the value off screen
-  git diff --cached --name-only -z |
-    xargs -0 -I{} grep -noEHi 'api[_-]?key|secret|token|passw|PRIVATE KEY' {}
+  # file:line only — `cut` drops the matched content, so nothing is echoed
+  git diff --cached --name-only -z | xargs -0 -r grep -nHEIi \
+    -e 'api[_-]?key|secret|token|passw|PRIVATE KEY' \
+    -e '[a-z][a-z0-9+.-]*://[^/[:space:]:@]+:[^/[:space:]@]+@' \
+    | cut -d: -f1,2
   ```
-  Piping the whole `git diff --cached` into one `grep` gives line numbers in
-  the *combined diff*, not in any file, so `7:password` tells you nothing you
-  can open. Then open the reported `file:line` yourself if you need to see it. If one of these
-  does fire inside a tool whose output is logged, treat the secret as exposed
-  and rotate it, exactly as below.
+  Two things that bite here. Piping the whole `git diff --cached` into one
+  `grep` gives line numbers in the *combined diff*, not in any file, so
+  `7:password` names nothing you can open — hence the per-file form. And a
+  keyword list alone misses the most common real leak,
+  `DATABASE_URL=postgres://alice:hunter2@db/app`, because no keyword appears in
+  it; the second pattern catches credentials inside any `scheme://user:pass@`
+  URL. `cut` is what keeps the value itself off screen for both.
+
+  Then open the reported `file:line` yourself if you need to see it. If one of
+  these ever fires inside a tool whose output is logged, treat the secret as
+  exposed and rotate it, exactly as below.
+
+  This is a pre-commit smoke check, not a scanner. For anything you publish,
+  run a real one — `gitleaks detect --staged` — which carries hundreds of
+  provider-specific patterns and entropy checks this cannot.
 - Found one committed? Replacing the key is the fix. Removing it from history is
   not, since anyone may already have it. Tell the user.
 

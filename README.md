@@ -59,6 +59,9 @@ Lane: BUILD — clear change, acceptance criteria recoverable. Running /penny-bu
 To see what the kit costs you before you type anything:
 
 ```bash
+# Setup exports AGENT_KIT for the agent's session, not for your shell.
+# Resolve it once in a fresh terminal:
+: "${AGENT_KIT:=${MISER:-$HOME/.claude/pennywright}}"
 bash "$AGENT_KIT/scripts/context-report.sh" --quiet
 ```
 

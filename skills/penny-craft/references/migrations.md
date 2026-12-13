@@ -16,8 +16,11 @@ you stop there.
 
 1. **Expand.** Add the new shape beside the old. Nothing reads it yet. Additive
    only: a nullable column, a new table, a new field the old code ignores.
-2. **Migrate.** Deploy dual-writing code, then **wait for every old-only writer
-   to drain** before the backfill's final comparison. During a rolling deploy an
+2. **Migrate.** Deploy dual-writing code — **both columns in one transaction,
+   never two statements.** Split across transactions, a writer can commit the
+   old column and crash before the new one, leaving a row that passed the
+   comparison permanently inconsistent and invisible to it. Then **wait for
+   every old-only writer to drain** before the backfill's final comparison. During a rolling deploy an
    instance still running the old code can update an already-compared row,
    touching only the old column — and the read switch then serves a stale new
    value. Confirm no old-version instance is serving and no transaction it

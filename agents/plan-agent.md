@@ -29,7 +29,11 @@ Key points:
   does not run `app`'s tests. Walk the dependency graph **transitively**, not
   one level: if `app` depends on `adapter` and `adapter` on the changed
   `shared`, stopping at `adapter` still leaves `app` untested. Use the
-  workspace's own affected command, which already does the transitive closure. A list naming only the edited package is worse than no
+  workspace's own affected command, which already does the transitive closure.
+  A changed file at the repo root that is not itself a package — a shared
+  tsconfig, jest preset, lint config or CI script — has no dependents to walk,
+  so list every package that loads it, or fall back to the whole suite and say
+  why. A list naming only the edited package is worse than no
   line, because it silences the full-suite fallback. Give each package's name
   and the command that runs its suite. You are the only phase that reads the
   repo structure, so without that line TEST and VERIFY run the whole tree:

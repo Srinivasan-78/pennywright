@@ -88,6 +88,14 @@ header first and branch on `Status`:**
    apply its gate from "Loop-back rules" below: if REVIEW left unresolved
    BLOCKING findings, go back to IMPLEMENT rather than forward to VERIFY. The
    gate is cheap; a skipped gate is the whole point of the loop lost.
+   Re-applying a gate never changes `Iteration`. The loop-back rules increment
+   it when REVIEW sends work back for the first time; doing it again on resume
+   would number one loop-back twice and make the `## Loop log` disagree with
+   the `### Iteration N` headings the phases wrote.
+
+   If the gate was already applied and the next phase is **waived** for a spike,
+   there is nothing to re-run: advance `Status` past it to the next phase the
+   brief does include, rather than stalling on a phase that will never run.
 4. **Continue from `Status`.** Spawn that phase's agent with the usual brief.
    Say in one line what you resumed, whether you re-ran an interrupted phase,
    and whether re-applying the gate changed the target, so the user can stop you

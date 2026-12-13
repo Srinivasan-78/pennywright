@@ -108,7 +108,10 @@
   </div>
 
   <p>Check it yourself:</p>
-<pre><code>bash "$AGENT_KIT/scripts/context-report.sh" --quiet</code></pre>
+<pre><code># Setup exports AGENT_KIT for the agent's session, not for your shell.
+# Resolve it once in a fresh terminal:
+: "${AGENT_KIT:=${MISER:-$HOME/.claude/pennywright}}"
+bash "$AGENT_KIT/scripts/context-report.sh" --quiet</code></pre>
 <pre class="out"><code>    2270  ESTIMATED ALWAYS-ON TOKENS (excludes the system prompt and built-in tools)</code></pre>
 
   <div class="note">

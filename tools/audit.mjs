@@ -584,6 +584,10 @@ for (const t of CTOML) {
     for (const m of s.matchAll(/\bNR<=(\d+)/g)) out.add(`cmd:${m[1]}`);
     for (const m of s.matchAll(/\b(\d+)[-\s]+lines?\b/g)) out.add(`lines:${m[1]}`);
     for (const m of s.matchAll(/\b(\d+)\s+findings?\b/g)) out.add(`findings:${m[1]}`);
+    // Word budgets drift as silently as line caps: raising one side's "400
+    // words" to 4000 changes what the agent writes and nothing else notices.
+    for (const m of s.matchAll(/\b(\d+)\s+words?\b/g)) out.add(`words:${m[1]}`);
+    for (const m of s.matchAll(/\b(\d+)\s+turns?\b/g)) out.add(`turns:${m[1]}`);
     for (const m of s.matchAll(/\bat most (\d+)\b/g)) out.add(`atmost:${m[1]}`);
     return out;
   };

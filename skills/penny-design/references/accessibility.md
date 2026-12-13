@@ -79,9 +79,16 @@ Every control needs a name that says what it does:
 
 ## Announcing change
 
-Anything that changes without moving focus needs a live region:
-`role="status"` for results and saves, `role="alert"` for errors. The container
-must exist before its text does.
+A change that a user needs to know about and that does not move focus needs a
+live region: `role="status"` for results and saves, `role="alert"` for errors.
+The container must exist before its text does.
+
+Not every change. A live region announces on **every** update, so a countdown,
+a progress percentage or a character counter wired to one produces continuous
+speech that drowns out everything else and cannot be interrupted. For those,
+leave the element silent and announce once at the boundary that matters —
+"upload complete", "2 minutes remaining" — or expose the value with
+`aria-live="off"` and let the user query it.
 
 ## Structure
 
