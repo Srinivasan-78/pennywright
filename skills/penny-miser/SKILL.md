@@ -59,7 +59,9 @@ Read one. Each is self-contained.
 | Code you write against an LLM API | `api` | `references/api.md` |
 
 `/penny-miser <topic> [args]`. With no topic, run `audit`. `speak off` ends terse
-mode. The full catalog is at `"$AGENT_KIT/reference/techniques.md"`. Resolve `$AGENT_KIT` as described below.
+mode. For `audit` and `bench`, reuse the scope the user already chose; if none
+was chosen, use repo-only scope, and ask before reading logs from other
+projects or saving a machine-wide baseline. The full catalog is at `"$AGENT_KIT/reference/techniques.md"`. Resolve `$AGENT_KIT` as described below.
 
 ### `$AGENT_KIT`
 

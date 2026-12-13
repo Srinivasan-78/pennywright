@@ -146,7 +146,9 @@ if [ ${#PY[@]} -eq 0 ] && py -3 -c 'import sys; sys.exit(0 if sys.version_info >
   PY=(py -3)
 fi
 if [ ${#PY[@]} -eq 0 ]; then echo "python 3 not found" >&2; exit 1; fi
-HOOK=~/.claude/hooks/filter-tool-output.py   # or .claude/hooks/filter-tool-output.py for repo-only
+repo_root=$(git rev-parse --show-toplevel 2>/dev/null || pwd -P)
+repo_real=$(cd "$repo_root" && pwd -P)
+HOOK=~/.claude/hooks/filter-tool-output.py   # or "$repo_real/.claude/hooks/filter-tool-output.py" for repo-only
 "${PY[@]}" "$HOOK" --selftest || exit 1
 echo '{"tool_input":{"command":"npm test"}}' | "${PY[@]}" "$HOOK"
 ```

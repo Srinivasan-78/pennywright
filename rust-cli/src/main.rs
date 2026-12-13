@@ -262,11 +262,7 @@ fn resolve_git_root(cwd: &Path, follow_worktree_commondir: bool) -> PathBuf {
     }
 }
 
-fn enabled_plugins_map(
-    claude_home: &Path,
-    cwd: &Path,
-    project_root: &Path,
-) -> std::collections::HashMap<String, bool> {
+fn enabled_plugins_map(claude_home: &Path, cwd: &Path) -> std::collections::HashMap<String, bool> {
     let mut enabled = std::collections::HashMap::new();
     let managed = env::var("CLAUDE_CODE_MANAGED_SETTINGS_PATH")
         .ok()
@@ -292,7 +288,7 @@ fn enabled_plugins_map(
     let local_sf = main_root.join(".claude").join("settings.local.json");
     for sf in [
         claude_home.join("settings.json"),
-        project_root.join(".claude").join("settings.json"),
+        cwd.join(".claude").join("settings.json"),
         cwd.join(".claude").join("settings.local.json"),
         local_sf,
         managed,
@@ -314,13 +310,13 @@ fn enabled_plugins_map(
     enabled
 }
 
-fn plugin_roots_with_source(claude_home: &Path, cwd: &Path) -> (Vec<PathBuf>, bool) {
+fn plugin_roots_with_source(claude_home: &Path, cwd: &Path) -> (Vec<PathBuf>, bool, bool) {
     let plugins = claude_home.join("plugins");
     if !plugins.exists() {
-        return (Vec::new(), true);
+        return (Vec::new(), true, false);
     }
     let project_root = resolve_git_root(cwd, false);
-    let enabled = enabled_plugins_map(claude_home, cwd, &project_root);
+    let enabled = enabled_plugins_map(claude_home, cwd);
     let installed_file = plugins.join("installed_plugins.json");
     if let Ok(raw) = fs::read_to_string(&installed_file) {
         if let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) {
@@ -334,6 +330,7 @@ fn plugin_roots_with_source(claude_home: &Path, cwd: &Path) -> (Vec<PathBuf>, bo
                 if let Some(maybe_map) = valid_plugins {
                     let mut roots = Vec::new();
                     let mut malformed_entry = false;
+                    let mut missing_install = false;
                     if let Some(map) = maybe_map {
                         for (plugin_key, entry) in map {
                             let explicit_enabled = enabled.get(plugin_key).copied();
@@ -384,8 +381,14 @@ fn plugin_roots_with_source(claude_home: &Path, cwd: &Path) -> (Vec<PathBuf>, bo
                                         }
                                         if let Ok(canon) = fs::canonicalize(&pb) {
                                             roots.push(canon);
+                                        } else {
+                                            missing_install = true;
                                         }
+                                    } else {
+                                        missing_install = true;
                                     }
+                                } else {
+                                    missing_install = true;
                                 }
                             }
                         }
@@ -393,7 +396,7 @@ fn plugin_roots_with_source(claude_home: &Path, cwd: &Path) -> (Vec<PathBuf>, bo
                     if !malformed_entry {
                         roots.sort();
                         roots.dedup();
-                        return (roots, false);
+                        return (roots, false, missing_install);
                     }
                 }
             }
@@ -423,7 +426,7 @@ fn plugin_roots_with_source(claude_home: &Path, cwd: &Path) -> (Vec<PathBuf>, bo
     }
     roots.sort();
     roots.dedup();
-    (roots, true)
+    (roots, true, false)
 }
 
 fn push_default_dir_or_root_skill(
@@ -518,19 +521,35 @@ fn inline_commands_for(manifests: &[(PathBuf, ManifestState)]) -> usize {
     count
 }
 
-fn count_frontmatter(dirs: &[PathBuf], file_name: Option<&str>, by_path: bool) -> (usize, usize) {
+fn count_frontmatter(
+    dirs: &[PathBuf],
+    file_name: Option<&str>,
+    by_path: bool,
+) -> (usize, usize, bool) {
     let mut count = 0usize;
     let mut chars = 0usize;
+    let mut had_error = false;
     let mut seen = HashSet::new();
     for dir in dirs {
         if !dir.exists() {
             continue;
         }
-        for entry in WalkDir::new(dir)
+        for res in WalkDir::new(dir)
             .into_iter()
             .filter_entry(|e| !is_pruned(e))
-            .flatten()
         {
+            let entry = match res {
+                Ok(e) => e,
+                Err(e) => {
+                    if !e
+                        .io_error()
+                        .is_some_and(|io| io.kind() == std::io::ErrorKind::NotFound)
+                    {
+                        had_error = true;
+                    }
+                    continue;
+                }
+            };
             if !entry.file_type().is_file() {
                 continue;
             }
@@ -570,7 +589,7 @@ fn count_frontmatter(dirs: &[PathBuf], file_name: Option<&str>, by_path: bool) -
             }
         }
     }
-    (count, chars / 4)
+    (count, chars / 4, had_error)
 }
 
 fn count_mcp_servers(paths: &[PathBuf]) -> Vec<(String, String)> {
@@ -702,7 +721,8 @@ fn build_report(
         }
     }
 
-    let (plugin_roots_list, is_fallback) = plugin_roots_with_source(claude_home, cwd);
+    let (plugin_roots_list, is_fallback, missing_install) =
+        plugin_roots_with_source(claude_home, cwd);
     let plugin_manifests: Vec<(PathBuf, ManifestState)> = plugin_roots_list
         .iter()
         .map(|r| (r.clone(), read_plugin_manifest(r)))
@@ -735,7 +755,7 @@ fn build_report(
         }
     }
     skill_dirs.extend(plugin_dirs_for(&plugin_manifests, "skills"));
-    let (sk_n, sk_t) = count_frontmatter(&skill_dirs, Some("SKILL.md"), false);
+    let (sk_n, sk_t, sk_err) = count_frontmatter(&skill_dirs, Some("SKILL.md"), false);
     if sk_n > 0 {
         add(
             sk_t,
@@ -749,7 +769,7 @@ fn build_report(
         cwd.join(".claude").join("agents"),
     ];
     agent_dirs.extend(plugin_dirs_for(&plugin_manifests, "agents"));
-    let (ag_n, ag_t) = count_frontmatter(&agent_dirs, None, false);
+    let (ag_n, ag_t, ag_err) = count_frontmatter(&agent_dirs, None, false);
     if ag_n > 0 {
         add(
             ag_t,
@@ -763,7 +783,7 @@ fn build_report(
         cwd.join(".claude").join("commands"),
     ];
     cmd_dirs.extend(plugin_dirs_for(&plugin_manifests, "commands"));
-    let (file_cmd_n, _) = count_frontmatter(&cmd_dirs, None, true);
+    let (file_cmd_n, _, cmd_err) = count_frontmatter(&cmd_dirs, None, true);
     let cmd_n = file_cmd_n + inline_commands_for(&plugin_manifests);
     if cmd_n > 0 {
         add(
@@ -782,7 +802,12 @@ fn build_report(
         } else {
             "registry".into()
         },
-        incomplete: is_fallback || manifest_incomplete,
+        incomplete: is_fallback
+            || manifest_incomplete
+            || missing_install
+            || sk_err
+            || ag_err
+            || cmd_err,
         rows,
     }
 }
@@ -814,7 +839,7 @@ fn main() {
             if report.plugin_source == "cache-fallback" {
                 println!("  note: plugin inventory from cache fallback (may include disabled or stale plugins)");
             } else {
-                println!("  note: one or more plugin manifests could not be read; inventory may be incomplete");
+                println!("  note: one or more plugin manifests, install paths, or component directories could not be read; inventory may be incomplete");
             }
         }
         println!("{:>8}  {:<52} note", "tokens", "source");

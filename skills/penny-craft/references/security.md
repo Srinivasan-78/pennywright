@@ -53,7 +53,7 @@ the string came from.
 | Sink | What to require |
 |------|-----------------|
 | SQL | parameters, not interpolation. An ORM used with raw fragments is still a sink |
-| shell / `exec` | an argument array, never a string; no user data in the command itself |
+| shell / `exec` | an argument array, never a string; validate untrusted operands and place them after `--` when the target program supports it (otherwise apply that program's option-parsing rules) |
 | file paths | see pass 5 |
 | HTML / templates | escaping on by default; find every `dangerouslySetInnerHTML`, `v-html`, `\|safe`, `innerHTML` |
 | redirects | an allowlist, not a prefix check |

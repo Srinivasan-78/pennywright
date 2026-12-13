@@ -166,7 +166,7 @@ if [ -n "$PY_BIN" ] && [ -f "$CLAUDE_HOME/plugins/installed_plugins.json" ]; the
       fi
       ;;
   esac
-  if REG_OUT=$("$PY_BIN" - "$CLAUDE_HOME/plugins/installed_plugins.json" "$PROJECT_ROOT" "$CLAUDE_HOME/settings.json" "$PROJECT_ROOT/.claude/settings.json" "$PWD/.claude/settings.local.json" "$LOCAL_SF" "$MANAGED_SF" <<'PY' 2>/dev/null
+  if REG_OUT=$("$PY_BIN" - "$CLAUDE_HOME/plugins/installed_plugins.json" "$PROJECT_ROOT" "$CLAUDE_HOME/settings.json" "$PWD/.claude/settings.json" "$PWD/.claude/settings.local.json" "$LOCAL_SF" "$MANAGED_SF" <<'PY' 2>/dev/null
 import json, os, sys
 project_root = sys.argv[2]
 try:
@@ -211,57 +211,47 @@ for plugin_key, entry in data.items():
                     continue
             except (OSError, ValueError):
                 continue
-        if isinstance(p, str) and "\n" not in p and "\r" not in p:
+        eff_enabled = enabled.get(plugin_key)
+        if eff_enabled is False:
+            continue
+        if not isinstance(p, str) or "\n" in p or "\r" in p:
+            print("__MISSING__")
+            continue
+        try:
+            if not os.path.isdir(p):
+                print("__MISSING__")
+                continue
+            norm = os.path.realpath(p).replace(os.sep, "/")
+        except (OSError, ValueError):
+            print("__MISSING__")
+            continue
+        if eff_enabled is None:
             try:
-                if not os.path.isdir(p):
-                    continue
-                norm = os.path.realpath(p).replace(os.sep, "/")
-            except (OSError, ValueError):
-                continue
-            eff_enabled = enabled.get(plugin_key)
-            if eff_enabled is None:
-                try:
-                    norm_real = os.path.realpath(norm)
-                    mpath = os.path.join(norm_real, ".claude-plugin", "plugin.json")
-                    if not os.path.islink(mpath) and os.path.isfile(mpath):
-                        mpath_real = os.path.realpath(mpath)
-                        if os.path.commonpath([norm_real, mpath_real]) == norm_real:
-                            mdata = json.load(open(mpath_real, encoding="utf-8"))
-                            if isinstance(mdata, dict) and isinstance(mdata.get("defaultEnabled"), bool):
-                                eff_enabled = mdata["defaultEnabled"]
-                except Exception:
-                    pass
-            if eff_enabled is False:
-                continue
-            if "\n" not in norm and "\r" not in norm and norm not in seen:
-                seen.add(norm)
-                print(norm)
+                norm_real = os.path.realpath(norm)
+                mpath = os.path.join(norm_real, ".claude-plugin", "plugin.json")
+                if not os.path.islink(mpath) and os.path.isfile(mpath):
+                    mpath_real = os.path.realpath(mpath)
+                    if os.path.commonpath([norm_real, mpath_real]) == norm_real:
+                        mdata = json.load(open(mpath_real, encoding="utf-8"))
+                        if isinstance(mdata, dict) and isinstance(mdata.get("defaultEnabled"), bool):
+                            eff_enabled = mdata["defaultEnabled"]
+            except Exception:
+                pass
+        if eff_enabled is False:
+            continue
+        if "\n" not in norm and "\r" not in norm and norm not in seen:
+            seen.add(norm)
+            print(norm)
 PY
 ); then
     USE_CACHE_FALLBACK=0
     while IFS= read -r root_dir; do
-      [ -n "$root_dir" ] && PLUGIN_ROOTS+=("$root_dir")
-    done <<< "$REG_OUT"
-    for r in ${PLUGIN_ROOTS[@]+"${PLUGIN_ROOTS[@]}"}; do
-      if [ -e "$r/.claude-plugin/plugin.json" ] || [ -L "$r/.claude-plugin/plugin.json" ]; then
-        if ! "$PY_BIN" - "$r" <<'PY' 2>/dev/null
-import json, os, sys
-root = os.path.realpath(sys.argv[1])
-manifest = os.path.join(root, ".claude-plugin", "plugin.json")
-if os.path.islink(manifest) or not os.path.isfile(manifest):
-    sys.exit(1)
-manifest_real = os.path.realpath(manifest)
-if os.path.commonpath([root, manifest_real]) != root:
-    sys.exit(1)
-data = json.load(open(manifest_real, encoding="utf-8"))
-if not isinstance(data, dict):
-    sys.exit(1)
-PY
-        then
-          MANIFEST_INCOMPLETE=1
-        fi
+      if [ "$root_dir" = "__MISSING__" ]; then
+        MANIFEST_INCOMPLETE=1
+      elif [ -n "$root_dir" ]; then
+        PLUGIN_ROOTS+=("$root_dir")
       fi
-    done
+    done <<< "$REG_OUT"
   fi
 fi
 if [ "$USE_CACHE_FALLBACK" -eq 1 ]; then
@@ -282,152 +272,143 @@ fi
 #
 # Never a recursive search: pennywright also ships codex/agents/, which Claude
 # Code does not load.
-plugin_dirs() {
-  local sub="$1" r
-  for r in ${PLUGIN_ROOTS[@]+"${PLUGIN_ROOTS[@]}"}; do
-    if [ -n "$PY_BIN" ] && { [ -e "$r/.claude-plugin/plugin.json" ] || [ -L "$r/.claude-plugin/plugin.json" ]; }; then
-      "$PY_BIN" - "$r" "$sub" <<'PY' 2>/dev/null
+PLUGIN_SKILL_DIRS=(); PLUGIN_AGENT_DIRS=(); PLUGIN_CMD_DIRS=(); INLINE_CMD_COUNT=0
+if [ ${#PLUGIN_ROOTS[@]} -gt 0 ]; then
+  if [ -n "$PY_BIN" ]; then
+    while IFS= read -r -d '' _rec; do
+      _tag="${_rec%%$'\t'*}"
+      _val="${_rec#*$'\t'}"
+      case "$_tag" in
+        I) MANIFEST_INCOMPLETE=1 ;;
+        S) [ -n "$_val" ] && PLUGIN_SKILL_DIRS+=("$_val") ;;
+        A) [ -n "$_val" ] && PLUGIN_AGENT_DIRS+=("$_val") ;;
+        C) [ -n "$_val" ] && PLUGIN_CMD_DIRS+=("$_val") ;;
+        N) INLINE_CMD_COUNT="${_val:-0}" ;;
+      esac
+    done < <("$PY_BIN" - "${PLUGIN_ROOTS[@]}" <<'PY' 2>/dev/null
 import json, os, sys
-# Resolve symlinks on both sides before comparing: normpath/abspath alone leaves
-# a symlinked directory inside root looking contained even when it points
-# outside the plugin, and on Windows normpath returns backslashes.
-root = os.path.realpath(sys.argv[1])
-key = sys.argv[2]
-manifest = os.path.join(root, ".claude-plugin", "plugin.json")
-if os.path.islink(manifest) or not os.path.isfile(manifest):
-    sys.exit(0)
-manifest_real = os.path.realpath(manifest)
-if os.path.commonpath([root, manifest_real]) != root:
-    sys.exit(0)
-try:
-    data = json.load(open(manifest_real, encoding="utf-8"))
-except Exception:
-    sys.exit(0)
-if not isinstance(data, dict):
-    sys.exit(0)
-# Manifest keys replace the default directory scan for agents/commands,
-# but add to the default `skills/` directory for skills.
-if key not in data or data.get(key) is None:
-    default_dir = os.path.realpath(os.path.join(root, key))
-    if "\n" not in default_dir and "\r" not in default_dir and os.path.commonpath([root, default_dir]) == root and os.path.isdir(default_dir):
-        sys.stdout.buffer.write(default_dir.replace(os.sep, "/").encode("utf-8") + b"\0")
-    elif key == "skills":
-        root_skill = os.path.realpath(os.path.join(root, "SKILL.md"))
-        if "\n" not in root_skill and "\r" not in root_skill and os.path.commonpath([root, root_skill]) == root and os.path.isfile(root_skill):
-            sys.stdout.buffer.write(root_skill.replace(os.sep, "/").encode("utf-8") + b"\0")
-    sys.exit(0)
-declared = data.get(key)
-if key == "skills":
-    default_dir = os.path.realpath(os.path.join(root, key))
-    if "\n" not in default_dir and "\r" not in default_dir and os.path.commonpath([root, default_dir]) == root and os.path.isdir(default_dir):
-        sys.stdout.buffer.write(default_dir.replace(os.sep, "/").encode("utf-8") + b"\0")
-# Object-form `commands` are counted by manifest key in plugin_inline_commands so
-# distinct keys sharing one `source` file are each counted once per plugin.
-if key == "commands" and isinstance(declared, dict):
-    sys.exit(0)
-# A string, a list of strings, or a dict of command objects (with optional `source`).
-if isinstance(declared, dict):
-    entries = [v.get("source") for v in declared.values() if isinstance(v, dict) and isinstance(v.get("source"), str)]
-elif isinstance(declared, str):
-    entries = [declared]
-elif isinstance(declared, list):
-    entries = declared
-else:
-    sys.exit(0)
-for entry in entries:
-    if not isinstance(entry, str) or "\n" in entry or "\r" in entry:
-        continue
+
+def emit(tag, val):
+    sys.stdout.buffer.write(f"{tag}\t{val}".encode("utf-8") + b"\0")
+
+inline_cmds = 0
+for raw_root in sys.argv[1:]:
     try:
-        path = os.path.realpath(os.path.join(root, entry))
-        if "\n" in path or "\r" in path:
-            continue
-        if os.path.commonpath([root, path]) == root and os.path.exists(path):
-            # Forward slashes: `find` under Git Bash cannot use a backslash path,
-            # and realpath produces one on Windows. NUL-delimited so paths stay atomic.
-            sys.stdout.buffer.write(path.replace(os.sep, "/").encode("utf-8") + b"\0")
+        root = os.path.realpath(raw_root)
     except (OSError, ValueError):
+        emit("I", "1")
         continue
-PY
-    elif [ -n "$PY_BIN" ] && { [ -d "$r/$sub" ] || { [ "$sub" = "skills" ] && [ -f "$r/SKILL.md" ]; }; }; then
-      "$PY_BIN" - "$r" "$sub" <<'PY' 2>/dev/null
-import os, sys
-root = os.path.realpath(sys.argv[1])
-key = sys.argv[2]
-default_dir = os.path.realpath(os.path.join(root, key))
-if "\n" not in default_dir and "\r" not in default_dir and os.path.commonpath([root, default_dir]) == root and os.path.isdir(default_dir):
-    sys.stdout.buffer.write(default_dir.replace(os.sep, "/").encode("utf-8") + b"\0")
-elif key == "skills":
-    root_skill = os.path.realpath(os.path.join(root, "SKILL.md"))
-    if "\n" not in root_skill and "\r" not in root_skill and os.path.commonpath([root, root_skill]) == root and os.path.isfile(root_skill):
-        sys.stdout.buffer.write(root_skill.replace(os.sep, "/").encode("utf-8") + b"\0")
-PY
-    elif [ -d "$r/$sub" ] && [ ! -L "$r/$sub" ]; then
-      printf '%s\0' "$r/$sub"
-    elif [ "$sub" = "skills" ] && [ -f "$r/SKILL.md" ] && [ ! -L "$r/SKILL.md" ]; then
-      printf '%s\0' "$r/SKILL.md"
-    fi
-  done
-  return 0
-}
-plugin_inline_commands() {
-  local r count=0 n
-  [ -n "$PY_BIN" ] || { echo 0; return 0; }
-  for r in ${PLUGIN_ROOTS[@]+"${PLUGIN_ROOTS[@]}"}; do
-    [ -f "$r/.claude-plugin/plugin.json" ] || continue
-    n=$("$PY_BIN" - "$r" <<'PY' 2>/dev/null || echo 0
-import json, os, sys
-root = os.path.realpath(sys.argv[1])
-manifest = os.path.join(root, ".claude-plugin", "plugin.json")
-if os.path.islink(manifest) or not os.path.isfile(manifest) or os.path.commonpath([root, os.path.realpath(manifest)]) != root:
-    print(0); sys.exit(0)
-try:
-    declared = json.load(open(manifest, encoding="utf-8")).get("commands")
-except Exception:
-    print(0); sys.exit(0)
-n = 0
-if isinstance(declared, dict):
-    for v in declared.values():
-        if not isinstance(v, dict):
+    manifest = os.path.join(root, ".claude-plugin", "plugin.json")
+    has_manifest = os.path.exists(manifest) or os.path.islink(manifest)
+    data = None
+    if has_manifest:
+        if os.path.islink(manifest) or not os.path.isfile(manifest):
+            emit("I", "1")
             continue
-        has_src = "source" in v
-        has_content = "content" in v
-        if has_src == has_content:
+        manifest_real = os.path.realpath(manifest)
+        if os.path.commonpath([root, manifest_real]) != root:
+            emit("I", "1")
             continue
-        if has_src:
-            src = v.get("source")
-            if isinstance(src, str) and "\n" not in src and "\r" not in src:
-                try:
-                    p = os.path.realpath(os.path.join(root, src))
-                    if "\n" not in p and "\r" not in p and os.path.commonpath([root, p]) == root and os.path.isfile(p) and p.endswith(".md"):
-                        n += 1
-                except (OSError, ValueError):
+        try:
+            data = json.load(open(manifest_real, encoding="utf-8"))
+        except Exception:
+            emit("I", "1")
+            continue
+        if not isinstance(data, dict):
+            emit("I", "1")
+            continue
+
+    for key, tag in (("skills", "S"), ("agents", "A"), ("commands", "C")):
+        if data is None or key not in data or data.get(key) is None:
+            default_dir = os.path.realpath(os.path.join(root, key))
+            if "\n" not in default_dir and "\r" not in default_dir and os.path.commonpath([root, default_dir]) == root and os.path.isdir(default_dir):
+                emit(tag, default_dir.replace(os.sep, "/"))
+            elif key == "skills":
+                root_skill = os.path.realpath(os.path.join(root, "SKILL.md"))
+                if "\n" not in root_skill and "\r" not in root_skill and os.path.commonpath([root, root_skill]) == root and os.path.isfile(root_skill):
+                    emit(tag, root_skill.replace(os.sep, "/"))
+            continue
+
+        declared = data.get(key)
+        if key == "skills":
+            default_dir = os.path.realpath(os.path.join(root, key))
+            if "\n" not in default_dir and "\r" not in default_dir and os.path.commonpath([root, default_dir]) == root and os.path.isdir(default_dir):
+                emit(tag, default_dir.replace(os.sep, "/"))
+        if key == "commands" and isinstance(declared, dict):
+            for v in declared.values():
+                if not isinstance(v, dict):
                     continue
-        elif isinstance(v.get("content"), str):
-            n += 1
-print(n)
+                has_src = "source" in v
+                has_content = "content" in v
+                if has_src == has_content:
+                    continue
+                if has_src:
+                    src = v.get("source")
+                    if isinstance(src, str) and "\n" not in src and "\r" not in src:
+                        try:
+                            p = os.path.realpath(os.path.join(root, src))
+                            if "\n" not in p and "\r" not in p and os.path.commonpath([root, p]) == root and os.path.isfile(p) and p.endswith(".md"):
+                                inline_cmds += 1
+                        except (OSError, ValueError):
+                            continue
+                elif isinstance(v.get("content"), str):
+                    inline_cmds += 1
+            continue
+
+        if isinstance(declared, dict):
+            entries = [v.get("source") for v in declared.values() if isinstance(v, dict) and isinstance(v.get("source"), str)]
+        elif isinstance(declared, str):
+            entries = [declared]
+        elif isinstance(declared, list):
+            entries = declared
+        else:
+            continue
+        for entry in entries:
+            if not isinstance(entry, str) or "\n" in entry or "\r" in entry:
+                continue
+            try:
+                path = os.path.realpath(os.path.join(root, entry))
+                if "\n" in path or "\r" in path:
+                    continue
+                if os.path.commonpath([root, path]) == root and os.path.exists(path):
+                    emit(tag, path.replace(os.sep, "/"))
+            except (OSError, ValueError):
+                continue
+
+emit("N", str(inline_cmds))
 PY
 )
-    count=$(( count + ${n:-0} ))
-  done
-  echo "$count"
-}
-PLUGIN_SKILL_DIRS=(); PLUGIN_AGENT_DIRS=(); PLUGIN_CMD_DIRS=()
-while IFS= read -r -d '' d; do [ -n "$d" ] && PLUGIN_SKILL_DIRS+=("$d"); done < <(plugin_dirs skills)
-while IFS= read -r -d '' d; do [ -n "$d" ] && PLUGIN_AGENT_DIRS+=("$d"); done < <(plugin_dirs agents)
-while IFS= read -r -d '' d; do [ -n "$d" ] && PLUGIN_CMD_DIRS+=("$d"); done < <(plugin_dirs commands)
+  else
+    for r in "${PLUGIN_ROOTS[@]}"; do
+      [ -d "$r/skills" ] && [ ! -L "$r/skills" ] && PLUGIN_SKILL_DIRS+=("$r/skills")
+      [ -f "$r/SKILL.md" ] && [ ! -L "$r/SKILL.md" ] && [ ! -d "$r/skills" ] && PLUGIN_SKILL_DIRS+=("$r/SKILL.md")
+      [ -d "$r/agents" ] && [ ! -L "$r/agents" ] && PLUGIN_AGENT_DIRS+=("$r/agents")
+      [ -d "$r/commands" ] && [ ! -L "$r/commands" ] && PLUGIN_CMD_DIRS+=("$r/commands")
+    done
+  fi
+fi
 
-count_frontmatter() { # [--by-path] pattern dir... -> "count<TAB>tokens"
+count_frontmatter() { # [--by-path] pattern dir... -> "count<TAB>tokens<TAB>err"
   local by_path=0
   if [ "${1:-}" = "--by-path" ]; then by_path=1; shift; fi
   local pat="$1"; shift
+  local _existing=() _d _out _find_rc=0
+  for _d in "$@"; do
+    [ -e "$_d" ] && _existing+=("$_d")
+  done
+  if [ ${#_existing[@]} -eq 0 ]; then
+    printf '0\t0\t0\n'
+    return 0
+  fi
   if [ -n "$PY_BIN" ]; then
-    find "$@" -name "$pat" "${PRUNE[@]}" -print0 2>/dev/null | "$PY_BIN" -c '
-import os, sys
+    _out=$(find "${_existing[@]}" -name "$pat" "${PRUNE[@]}" -print0 2>/dev/null | "$PY_BIN" -c '
+import errno, os, sys
 by_path = sys.argv[1] == "1"
 raw = sys.stdin.buffer.read().split(b"\0")
 seen = set()
 count = 0
 chars = 0
+had_err = 0
 for bpath in raw:
     if not bpath:
         continue
@@ -455,13 +436,19 @@ for bpath in raw:
     try:
         st = os.stat(f)
         key = os.path.realpath(f) if by_path else (st.st_dev, st.st_ino)
-    except OSError:
+    except OSError as exc:
+        if exc.errno != errno.ENOENT:
+            had_err = 1
         continue
     if key in seen:
         continue
     try:
         text = open(f, "r", encoding="utf-8", newline="").read()
-    except (OSError, UnicodeDecodeError):
+    except OSError as exc:
+        if exc.errno != errno.ENOENT:
+            had_err = 1
+        continue
+    except UnicodeDecodeError:
         continue
     seen.add(key)
     fm_chars = 0
@@ -476,11 +463,16 @@ for bpath in raw:
             fm_chars += len(line.encode("utf-8")) + 1
     count += 1
     chars += fm_chars
-sys.stdout.buffer.write(f"{count}\t{chars // 4}\n".encode("utf-8"))
-' "$by_path" 2>/dev/null
+sys.stdout.buffer.write(f"{count}\t{chars // 4}\t{had_err}\n".encode("utf-8"))
+' "$by_path" 2>/dev/null)
+    _find_rc=${PIPESTATUS[0]}
+    local _c=0 _t=0 _e=0
+    IFS=$'\t' read -r _c _t _e <<<"${_out:-0	0	0}"
+    [ "$_find_rc" -ne 0 ] && _e=1
+    printf '%s\t%s\t%s\n' "${_c:-0}" "${_t:-0}" "${_e:-0}"
     return 0
   fi
-  local count=0 chars=0 f real fm_chars seen=$'\n'
+  local count=0 chars=0 had_err=0 f real fm_chars seen=$'\n'
   while IFS= read -r -d '' f; do
     [ -f "$f" ] && [ ! -L "$f" ] && [ -r "$f" ] || continue
     case "$f" in
@@ -511,8 +503,8 @@ sys.stdout.buffer.write(f"{count}\t{chars // 4}\n".encode("utf-8"))
     seen+="$real"$'\n'
     count=$(( count + 1 ))
     chars=$(( chars + ${fm_chars:-0} ))
-  done < <(find "$@" -name "$pat" "${PRUNE[@]}" -print0 2>/dev/null)
-  printf '%s\t%s\n' "$count" "$(( chars / 4 ))"
+  done < <(find "${_existing[@]}" -name "$pat" "${PRUNE[@]}" -print0 2>/dev/null)
+  printf '%s\t%s\t%s\n' "$count" "$(( chars / 4 ))" "$had_err"
 }
 
 INSTALLED_SKILL_DIRS=("$CLAUDE_HOME/skills" "$PWD/.claude/skills")
@@ -530,14 +522,17 @@ for _sd in "$CLAUDE_HOME/skills" "$PWD/.claude/skills"; do
     fi
   done
 done
-read -r SK_N SK_T < <(count_frontmatter "SKILL.md" "${INSTALLED_SKILL_DIRS[@]}" ${PLUGIN_SKILL_DIRS[@]+"${PLUGIN_SKILL_DIRS[@]}"})
+read -r SK_N SK_T SK_ERR < <(count_frontmatter "SKILL.md" "${INSTALLED_SKILL_DIRS[@]}" ${PLUGIN_SKILL_DIRS[@]+"${PLUGIN_SKILL_DIRS[@]}"})
+[ "${SK_ERR:-0}" -eq 1 ] && MANIFEST_INCOMPLETE=1
 [ "${SK_N:-0}" -gt 0 ] && add "$SK_T" "$SK_N skills advertised" "~$(( SK_T / SK_N )) tokens each — delete the ones you never fire"
 
-read -r AG_N AG_T < <(count_frontmatter "*.md" "$CLAUDE_HOME/agents" "$PWD/.claude/agents" ${PLUGIN_AGENT_DIRS[@]+"${PLUGIN_AGENT_DIRS[@]}"})
+read -r AG_N AG_T AG_ERR < <(count_frontmatter "*.md" "$CLAUDE_HOME/agents" "$PWD/.claude/agents" ${PLUGIN_AGENT_DIRS[@]+"${PLUGIN_AGENT_DIRS[@]}"})
+[ "${AG_ERR:-0}" -eq 1 ] && MANIFEST_INCOMPLETE=1
 [ "${AG_N:-0}" -gt 0 ] && add "$AG_T" "$AG_N subagent definitions" "name + description listed every session"
 
-read -r CMD_N _ < <(count_frontmatter --by-path "*.md" "$CLAUDE_HOME/commands" "$PWD/.claude/commands" ${PLUGIN_CMD_DIRS[@]+"${PLUGIN_CMD_DIRS[@]}"})
-CMD_N=$(( ${CMD_N:-0} + $(plugin_inline_commands) ))
+read -r CMD_N _ CMD_ERR < <(count_frontmatter --by-path "*.md" "$CLAUDE_HOME/commands" "$PWD/.claude/commands" ${PLUGIN_CMD_DIRS[@]+"${PLUGIN_CMD_DIRS[@]}"})
+[ "${CMD_ERR:-0}" -eq 1 ] && MANIFEST_INCOMPLETE=1
+CMD_N=$(( ${CMD_N:-0} + ${INLINE_CMD_COUNT:-0} ))
 [ "${CMD_N:-0}" -gt 0 ] && add $(( CMD_N * 15 )) "$CMD_N slash commands" "rough estimate, ~15 tokens of listing each"
 
 # ------------------------------------------------------------------ mcp servers
@@ -581,7 +576,7 @@ fi
 if [ "$QUIET" -eq 0 ]; then
   echo "=== always-on context (estimate, chars/4) ==="
   [ "$USE_CACHE_FALLBACK" -eq 1 ] && echo "  note: plugin inventory from cache fallback (may include disabled or stale plugins)"
-  [ "$USE_CACHE_FALLBACK" -eq 0 ] && [ "$MANIFEST_INCOMPLETE" -eq 1 ] && echo "  note: one or more plugin manifests could not be read; inventory may be incomplete"
+  [ "$USE_CACHE_FALLBACK" -eq 0 ] && [ "$MANIFEST_INCOMPLETE" -eq 1 ] && echo "  note: one or more plugin manifests, install paths, or component directories could not be read; inventory may be incomplete"
   printf '%8s  %-52s %s\n' "tokens" "source" "note"
   if [ ${#ROWS[@]} -gt 0 ]; then
     printf '%s\n' "${ROWS[@]}" | sort -t$'\t' -k1 -nr | while IFS=$'\t' read -r t l note; do

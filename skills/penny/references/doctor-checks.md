@@ -28,7 +28,7 @@ These make the kit look installed while doing nothing. Check them first.
 | A4 | `$AGENT_KIT` / `$MISER` | the resolved root **does not exist**, or exists but has no `scripts/` directory. Being set is not enough: `/plugin update` replaces the versioned cache path, so a still-set variable can point at a directory that is gone | Every script path in every skill breaks, and section D then measures nothing while appearing to run. |
 | A5 | Half-pinned agents | a **Sonnet** agent file with `model:` and no `effort:` (Claude), or any Codex file where exactly one of `model` and `model_reasoning_effort` is set | The unset half resolves from a lower-priority source — usually the parent's expensive value (or inherits the parent model). |
 | A6 | Duplicate skills | the same skill `name` in both `~/.claude/skills` and `.claude/skills`, or in both `~/.agents/skills` and `.agents/skills` (check Claude and Codex paths separately) | Both are advertised every session within that runtime; you pay twice for one skill. |
-| A7 | Two installs at once | a plugin install (found by its `.claude-plugin/` marker, not a path pattern) **and** a manual copy at `~/.claude/skills/penny` or `.claude/skills/penny` | Every skill, agent and command is advertised twice — about 2,434 wasted tokens a session — and the two can be different versions, so you cannot tell which instructions an agent followed. |
+| A7 | Two installs at once | an enabled Pennywright plugin install (from `installed_plugins.json` and `enabledPlugins`, not a cache marker alone) **and** a manual copy at `~/.claude/skills/penny` or `.claude/skills/penny` | Every skill, agent and command is advertised twice — about 2,434 wasted tokens a session — and the two can be different versions, so you cannot tell which instructions an agent followed. |
 | A8 | Version drift | any detected manual copy whose own version marker (`~/.claude/.pennywright-version` for home, `.claude/.pennywright-version` for project) does not match this package's `.claude-plugin/plugin.json` `version`. Report a copy's version as unknown (warn, not fail) when it has no trustworthy version marker | The install is advertising instructions from an older release while the docs you are reading describe this one. |
 
 ```bash
@@ -44,13 +44,21 @@ spawn working. Flagging the 4 Hands-tier agents would be 4 false fails out of
 A7 and A8 together:
 
 ```bash
-# Check effective plugin installs from installed_plugins.json and enabledPlugins
-# (matching scripts/context-report.sh) rather than treating a .claude-plugin
-# marker in cache as proof that a plugin is enabled.
+# Check effective Pennywright plugin installs from installed_plugins.json and
+# enabledPlugins (matching scripts/context-report.sh) rather than treating an
+# unrelated plugin's .claude-plugin marker as a duplicate.
 bash "$AGENT_KIT/scripts/context-report.sh" --json | node -e "
   const d = JSON.parse(require('fs').readFileSync(0, 'utf8'));
   console.log('pluginSource:', d.pluginSource, 'incomplete:', d.incomplete);
 "
+node -e "
+  const fs = require('fs'), path = require('path'), os = require('os');
+  const home = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
+  const reg = JSON.parse(fs.readFileSync(path.join(home, 'plugins', 'installed_plugins.json'), 'utf8'));
+  for (const [k, v] of Object.entries(reg.plugins || {})) {
+    if (k.startsWith('pennywright@')) console.log('registered pennywright:', k, JSON.stringify(v));
+  }
+" 2>/dev/null || true
 for copy in ~/.claude/skills/penny .claude/skills/penny; do
   [ -d "$copy" ] || continue
   marker="$(dirname "$(dirname "$copy")")/.pennywright-version"

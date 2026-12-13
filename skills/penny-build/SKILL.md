@@ -59,7 +59,7 @@ evaluating terminal status branches (`DONE`, `BLOCKED`). Then branch on
   as one recoverable update: append the user's answer (naming the blocked phase
   and attempt) to `## Request` and instruct the retried phase to read that answer
   before starting, set `Status` to the phase that blocked, set `Active` to that
-  phase (`<PHASE> (<new-attempt-id>)`), and clear any `Gate: pending` from the
+  phase (`<PHASE> (<new-attempt-id>; launcher <pid>@<host>)`), and clear any `Gate: pending` from the
   blocked attempt (e.g. `Gate: applied`), then release the lock and spawn. If
   they do not match, release the lock without changing state and report the
   current owner. Starting fresh here would discard a completed PLAN over one
@@ -166,10 +166,12 @@ evaluating terminal status branches (`DONE`, `BLOCKED`). Then branch on
 4. **Continue from `Status`.** Before spawning any phase, enforce both stop limits
    (`Iteration > MaxIterations` and `PlanReentries >= MaxPlanReentries`, defaulting
    each cap to `3` when absent), even when `Gate` is already `applied`. If a limit
-   is reached, stop until the user supplies a decision; if the user approves
-   continuing, record the new `MaxIterations` / `MaxPlanReentries` limit in the
-   header (leaving `Gate` and counters unchanged) and note it in `## Loop log`,
-   then spawn that phase's agent with the usual brief. Say in one line what you resumed,
+   is reached, release `BUILD_STATE.lock` (removing `BUILD_STATE.lock/owner`)
+   before asking the user; if the user approves continuing, reacquire
+   `BUILD_STATE.lock`, re-read the header, re-check ownership, and record the new
+   `MaxIterations` / `MaxPlanReentries` limit in the header (leaving `Gate` and
+   counters unchanged) and note it in `## Loop log`, then spawn that phase's
+   agent with the usual brief. Say in one line what you resumed,
    whether you re-ran an interrupted phase, and whether re-applying the gate
    changed the target, so the user can stop you if the state is stale.
 
@@ -182,11 +184,16 @@ For a fresh run:
 1. Confirm the working repo (the app being built), not this skill's repo. Note
    its absolute path and this skill's own base directory (given to you when the
    skill loads) — you pass both to every subagent.
-2. Copy `templates/BUILD_STATE.md` from this skill into the working repo at
-   `./BUILD_STATE.md` if it does not already exist. This file is the **only**
-   channel between phases — each subagent reads it for input and writes its
-   section for output. It keeps orchestrator context lean.
-3. Fill the header now, before PLAN runs:
+2. Acquire `BUILD_STATE.lock` (using the owner-checked lock procedure above)
+   before classifying or initializing `./BUILD_STATE.md`. Inside the lock,
+   re-read `./BUILD_STATE.md`: if it already exists, release the lock or
+   preserve its header and follow the resume procedure above; only if it is
+   still absent, copy `templates/BUILD_STATE.md` from this skill into the
+   working repo at `./BUILD_STATE.md`. This file is the **only** channel between
+   phases — each subagent reads it for input and writes its section for output.
+   It keeps orchestrator context lean.
+3. Still inside `BUILD_STATE.lock` for the newly created `./BUILD_STATE.md`,
+   fill the header before PLAN runs (then release the lock when ready to spawn):
    - `Status: PLAN`, `Active: none`, `Gate: applied`, `Iteration: 1`, and
      `PlanReentries: 0`.
    - `Scenario:` the token you detect — `greenfield` | `feature` | `bugfix` |

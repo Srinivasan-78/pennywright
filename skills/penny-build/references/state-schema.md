@@ -115,8 +115,10 @@ resume:
    `Iteration` or `PlanReentries` again.
 4. Before spawning any phase, enforce both stop limits (`Iteration > MaxIterations`
    and `PlanReentries >= MaxPlanReentries`, defaulting each cap to `3` when absent), even when `Gate` is already `applied`.
-   If a limit is reached, stop and ask the user whether to abort or continue. If the
-   user approves continuing, record the approved new limit (`MaxIterations: <int>` or
+   If a limit is reached, release `BUILD_STATE.lock` (removing `BUILD_STATE.lock/owner`)
+   before asking the user whether to abort or continue. If the user approves
+   continuing, reacquire `BUILD_STATE.lock`, re-read the header, re-check
+   ownership, and record the approved new limit (`MaxIterations: <int>` or
    `MaxPlanReentries: <int>`) in the header and note it in `## Loop log` without
    modifying `Gate` or resetting `Iteration`/`PlanReentries`, then continue from
    `Status`. Later resumes enforce the updated limit without re-stopping at the

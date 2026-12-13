@@ -69,10 +69,13 @@ rows=[]
 for line in open(f, encoding='utf-8', errors='replace'):
     try: o=json.loads(line)
     except: continue
-    c=(o.get('message') or {}).get('content')
+    if not isinstance(o, dict): continue
+    msg = o.get('message')
+    if not isinstance(msg, dict): continue
+    c = msg.get('content')
     if isinstance(c,list):
         for b in c:
-            if b.get('type')=='tool_result':
+            if isinstance(b, dict) and b.get('type')=='tool_result':
                 t=b.get('content')
                 s=t if isinstance(t,str) else json.dumps(t)
                 rows.append((len(s)//4,(b.get('tool_use_id') or '')[-8:]))

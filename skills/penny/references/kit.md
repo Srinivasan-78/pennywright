@@ -109,7 +109,7 @@ report below is a measurement, not a projection, and you do not have it until
 you take it:
 
 ```bash
-bash "$AGENT_KIT/scripts/context-report.sh" --quiet
+bash "$AGENT_KIT/scripts/context-report.sh"
 ```
 
 End with exactly this shape, and no prose around it:
@@ -117,7 +117,7 @@ End with exactly this shape, and no prose around it:
 ```
 scope:      machine (~/.claude, ~/.codex)
 always-on:  4,620 -> 2,840 tokens   (the kit is ~2,300 of the after)
-eff in/turn (7d): 142,354   [baseline saved as "pre"]
+eff in/turn (sessions active in the last 7 days): 142,354   [baseline saved as "pre"]
 
 claude:  settings.json (model=opus, effortLevel=xhigh, subagent=sonnet/medium)
          hook wired (PreToolUse/Bash)

@@ -3,7 +3,9 @@
 One row per A/B run. One variable per row, or the row means nothing.
 
 Fill `per-turn delta` from
-`node "$AGENT_KIT/scripts/miser-bench.mjs" compare <A> <B>` (or for Codex
+`node "$AGENT_KIT/scripts/miser-bench.mjs" compare <A> <B> --json` and record
+`delta.perTurn.pct` (if it is `null`, record `N/A` and verify that run A logged
+usage before drawing a conclusion — do not record `+0.0% noise`; for Codex
 sessions, extract both sessions from
 `node "$AGENT_KIT/scripts/miser-bench.mjs" report --codex --json`, calculate
 each selected session's per-turn usage as

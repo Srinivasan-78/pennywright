@@ -115,11 +115,15 @@ none, except the phases a `spike` waives — record those as waived:
 agent reads it for input and writes only its own section. Verbose evidence —
 full logs, long diffs — goes there, never into this thread.
 
-For a fresh run only, before the initial PLAN: record `Status`, `Active: none`,
+For a fresh run only, before the initial PLAN: acquire `BUILD_STATE.lock` (using
+the owner-checked lock procedure below) before classifying or initializing the
+run, re-read `BUILD_STATE.md` inside the lock, and initialize the fresh header
+only if `BUILD_STATE.md` is still absent (recording `Status`, `Active: none`,
 `Gate: applied`, `Iteration: 1`, `PlanReentries: 0`, the scenario (`greenfield`
 | `feature` | `bugfix` | `refactor` | `spike`), and `Baseline:` as the current
-`git rev-parse HEAD` (preserve `PlanReentries` and `Baseline` on resume and PLAN
-loop-backs). Before spawning any phase, confirm that no live worker owns
+`git rev-parse HEAD`); if `BUILD_STATE.md` already exists, preserve its header
+and follow the resume procedure (never re-recording `PlanReentries` or
+`Baseline`). Before spawning any phase, confirm that no live worker owns
 `Active` — if a worker is live, wait for it without changing `Active`;
 otherwise, acquire `BUILD_STATE.lock` with `mkdir BUILD_STATE.lock` (if it
 exists, wait and retry without changing `Active`). After acquiring the lock,

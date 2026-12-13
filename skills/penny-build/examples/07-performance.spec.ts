@@ -121,8 +121,8 @@ test.describe('Performance @example', () => {
     // Register a completion wait for every expected API call before navigation
     // so `slowest` is computed only after all expected calls finish.
     await Promise.all([
-      page.waitForEvent('requestfinished', (req) => req.url().includes('/api/first')),
-      page.waitForEvent('requestfinished', (req) => req.url().includes('/api/second')),
+      page.waitForEvent('requestfinished', (req) => new URL(req.url()).pathname === '/api/first'),
+      page.waitForEvent('requestfinished', (req) => new URL(req.url()).pathname === '/api/second'),
       page.goto('https://example.com'),
     ]);
 

@@ -218,7 +218,7 @@ for s in penny-design penny-craft penny-miser; do
   elif [ -e "$dst" ] || [ -L "$dst" ]; then
     echo "$dst already exists and differs from $src. Ask before replacing it." >&2
   else
-    cp -r "$src" "$dst"
+    cp -r "$src" "$dst" || exit 1
   fi
 done
 ```

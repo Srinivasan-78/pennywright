@@ -237,7 +237,7 @@ function listCodexSessions(onError, sub = 'sessions') {
         try { realFile = fs.realpathSync(f); } catch { realFile = path.resolve(f); }
         if (seenFiles.has(realFile)) continue;
         seenFiles.add(realFile);
-        out.push({ project: 'codex', id: e.replace(/\.jsonl$/, ''), file: f, mtime: mtimeOf(f) });
+        out.push({ project: 'codex', id: path.basename(realFile, '.jsonl'), file: f, mtime: mtimeOf(f) });
       }
     }
   };
@@ -672,6 +672,9 @@ function sessionCmd() {
     console.error(`warning: skipped ${skippedUnreadable} newer unreadable session(s); showing latest measurable session.`);
   }
 
+  if (s.acc.readErrors) {
+    console.error(`warning: ${s.acc.readErrors} log file(s) could not be read; session totals may be incomplete.`);
+  }
   if (has('json')) { console.log(JSON.stringify({ project: s.project, id: s.id, file: s.file, ...s.acc }, null, 2)); return; }
   console.log(HEAD);
   console.log(fmtRow(label(s), s.acc));
@@ -682,9 +685,6 @@ function sessionCmd() {
   console.log(`user messages: ${s.acc.userMsgs}  |  tool results: ~${k(s.acc.toolResultTokens)} tokens`);
   if (s.acc.dupSkipped) console.log(`deduplicated usage records: ${s.acc.dupSkipped}`);
   printRatios(s.acc);
-  if (s.acc.readErrors) {
-    console.error(`warning: ${s.acc.readErrors} log file(s) could not be read; session totals may be incomplete.`);
-  }
   if (has('by-agent')) printByAgent(s.acc);
 }
 
@@ -812,7 +812,7 @@ function baseline() {
         : `\nno turns were added between "${la}" and "${lb}" -- nothing to compare.`);
       return;
     }
-    const pct = (x, y) => `${(100 * (y - x)) / Math.max(1, x) >= 0 ? '+' : ''}${((100 * (y - x)) / Math.max(1, x)).toFixed(1)}%`;
+    const pct = (x, y) => x === 0 ? 'n/a' : `${(100 * (y - x)) / x >= 0 ? '+' : ''}${((100 * (y - x)) / x).toFixed(1)}%`;
     const cmpSuffix = incomplete.size ? ' (filtered)' : '';
     console.log(`\nper-turn total${cmpSuffix}: ${k(perTurn(a))} -> ${k(perTurn(b))} (${pct(perTurn(a), perTurn(b))})`);
     console.log(`eff input/turn${cmpSuffix}: ${k(ratios(a).effInputPerTurn)} -> ${k(ratios(b).effInputPerTurn)} (${pct(ratios(a).effInputPerTurn, ratios(b).effInputPerTurn)})`);
@@ -842,8 +842,8 @@ logs:  ${ROOT}
 rates: ${RATES_FILE} ${fs.existsSync(RATES_FILE) ? '' : '(missing — tokens only)'}
 
 --codex reads Codex rollout logs from $CODEX_HOME/sessions (default ~/.codex)
-instead of Claude Code's. Codex records a cumulative total per turn, so the
-per-session figure is the last one, not a sum, and there is no per-agent split.
+instead of Claude Code's. The report adds increases between cumulative usage snapshots.
+It skips recognized copied fork usage and does not provide a per-agent split.
 
 --by-agent splits subagent spend by agent name, so a build loop's phases and a
 council's members can be priced separately. The name comes from the log's
