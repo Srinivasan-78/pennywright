@@ -25,8 +25,9 @@ Key points:
 - Reconcile that list against the real change set before trusting it: if
   `Baseline` is `empty repo`, enumerate staged and untracked files; otherwise
   run `git diff --no-renames --name-only <Baseline>` (so committed renames
-  include both source and destination paths) **and** `git status --porcelain`
-  for files IMPLEMENT created but never staged. A new file in an unlisted package is
+  include both source and destination paths) **and** `git status --porcelain -uall`
+  for files IMPLEMENT created but never staged (including files inside untracked
+  directories). A new file in an unlisted package is
   invisible to the diff, so its suite would be skipped — and a brand-new
   package is exactly the case where nothing else would catch it. Add the
   transitive dependents of everything in that set. Add packages that consume

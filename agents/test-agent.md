@@ -29,6 +29,7 @@ Key points:
   implementation is absent or incorrect. Fix broken tests until that is true, and
   record both results.
 - No implementation code. Language-mandated stubs only, left un-implemented.
-- Write only `## Tests`, then in one completion update commit `Status: IMPLEMENT`,
-  `Active: none`, `Gate: pending TEST iter<N>`, and a `## Loop log` line,
-  report `PASS` + 3 lines or `BLOCKED` + reason.
+- Write only `## Tests`, then in one completion update commit `Status: IMPLEMENT`
+  on `PASS` (or `Status: BLOCKED` with the reason if blocked), `Active: none`,
+  `Gate: pending TEST iter<N>`, and a `## Loop log` line, report `PASS` + 3
+  lines or `BLOCKED` + reason.

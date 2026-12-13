@@ -19,7 +19,9 @@ missing, carry on without it and note that in your section.
 structure, test setup, and conventions. Do not read the whole codebase — sample
 enough to plan accurately.
 
-**Read:** `## Request`, and `.penny/notes.md` when it exists (include relevant notes in the plan).
+**Read:** `## Request`, `.penny/notes.md` when it exists, and the repository's
+existing durable-notes location (such as `docs/project-notes.md`) when present
+— include relevant notes in the plan.
 
 **Do:**
 - Restate the goal in one paragraph and list explicit non-goals.
@@ -178,8 +180,8 @@ scenario. State the count of unresolved `BLOCKING` findings.
   never listed is invisible to the list. Derive the touched files as follows:
   if `Baseline` is `empty repo`, enumerate staged and untracked files; otherwise
   run `git diff --no-renames --name-only <Baseline>` (so committed renames
-  include both source and destination paths) **and `git status --porcelain`** — a file
-  IMPLEMENT created but never staged does not appear in the diff, and a
+  include both source and destination paths) **and `git status --porcelain -uall`** — a file
+  IMPLEMENT created but never staged (even inside an untracked directory) does not appear in the diff, and a
   brand-new package is exactly where nothing else would catch it. Add their
   transitive dependents, and add packages that consume each changed root or
   shared configuration file, then add their transitive dependents (if consumers

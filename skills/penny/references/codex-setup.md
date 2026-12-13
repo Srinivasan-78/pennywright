@@ -163,19 +163,20 @@ anyway — a long AGENTS.md does not fail loudly, it gets silently cut.
 
 ## Step 4 — shared skills
 
-**Repo-only scope cannot be fully honoured on this side — say so rather than
-quietly ignoring it.** `~/.agents/skills/` and `~/.codex/agents/` are global by
-design: Codex reads them for every project, so installing there changes
-behaviour everywhere, which is exactly what the user declined. Before running
-this step under repo-only scope, tell them in one line and let them choose:
+**Repo-only scope stays repo-local on this side too.** `~/.agents/skills/` and
+`~/.codex/agents/` are global by design: Codex reads them for every project, so
+installing there changes behaviour everywhere. When `/penny-setup` already
+selected repo-only scope (or `--project` was passed), install into
+`.agents/skills/` and `.codex/agents/` in this repo without asking again. Only if
+the user has not yet chosen a scope, offer the two options:
 
-- **Project-scoped:** `.agents/skills/` and `.codex/agents/` in this repo. Only
-  this project sees them, and nothing in their home directory changes.
-- **Accept the global install:** faster, shared across projects, and you have
-  now said so out loud instead of it being discovered later.
+- **Project-scoped (`.agents/skills/` and `.codex/agents/`):** only this
+  project sees them, and nothing in their home directory changes.
+- **Global (`~/.agents/skills/` and `~/.codex/agents/`):** faster and shared
+  across projects.
 
-The commands below assume the global answer; swap the destinations for the
-project-scoped one.
+The commands below use the global paths; swap in `.agents/skills/` and
+`.codex/agents/` for project-scoped installs.
 
 ```bash
 mkdir -p ~/.agents/skills
@@ -199,25 +200,34 @@ it fails. Either keep `AGENT_KIT` exported and pointing at a durable checkout,
 or copy the scripts too and point the variable at their new home:
 
 ```bash
-# machine-wide: stage and validate before updating AGENT_KIT
+# If the destination already exists with local edits or extra files, ask before
+# overwriting it. Stage, back up the existing directory, swap, and restore on failure:
+
+# machine-wide
 mkdir -p ~/.agents/pennywright
 src=$(cd "$AGENT_KIT" && pwd -P); dst=$(cd ~/.agents/pennywright && pwd -P)
 if [ "$src" != "$dst" ]; then
   stage=$(mktemp -d ~/.agents/.pennywright.XXXXXX) &&
   cp -r "$AGENT_KIT"/{scripts,hooks,reference,skills,codex} "$stage/" &&
-  [ -f "$stage/scripts/context-report.sh" ] &&
-  rm -rf ~/.agents/pennywright && mv "$stage" ~/.agents/pennywright || { rm -rf "$stage"; exit 1; }
+  [ -f "$stage/scripts/context-report.sh" ] && {
+    backup="$dst.bak.$$"
+    mv "$dst" "$backup" &&
+    if mv "$stage" "$dst"; then rm -rf "$backup"; else mv "$backup" "$dst"; rm -rf "$stage"; exit 1; fi
+  } || { rm -rf "$stage"; exit 1; }
 fi
 export AGENT_KIT=~/.agents/pennywright     # in your shell profile
 
-# repo-only: stage and validate before updating AGENT_KIT
+# repo-only
 mkdir -p .agents/pennywright
 src=$(cd "$AGENT_KIT" && pwd -P); dst=$(cd .agents/pennywright && pwd -P)
 if [ "$src" != "$dst" ]; then
   stage=$(mktemp -d .agents/.pennywright.XXXXXX) &&
   cp -r "$AGENT_KIT"/{scripts,hooks,reference,skills,codex} "$stage/" &&
-  [ -f "$stage/scripts/context-report.sh" ] &&
-  rm -rf .agents/pennywright && mv "$stage" .agents/pennywright || { rm -rf "$stage"; exit 1; }
+  [ -f "$stage/scripts/context-report.sh" ] && {
+    backup="$dst.bak.$$"
+    mv "$dst" "$backup" &&
+    if mv "$stage" "$dst"; then rm -rf "$backup"; else mv "$backup" "$dst"; rm -rf "$stage"; exit 1; fi
+  } || { rm -rf "$stage"; exit 1; }
 fi
 export AGENT_KIT="$PWD/.agents/pennywright"   # this shell only, or .envrc
 ```

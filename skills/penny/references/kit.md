@@ -125,9 +125,13 @@ next:    restart the agent, then /penny-doctor
 
 Read-only. Report, and offer `/penny-setup` for what is wrong.
 
-Run `references/doctor-checks.md`, print one line per check (`ok`, `warn`, `fail`,
-`skip`), then the single highest-value fix. Section A comes first: those are the
-faults that leave the kit looking installed while doing nothing.
+First resolve and validate `AGENT_KIT` using the kit-root resolution procedure
+in §1.0 (checking `~/.claude/pennywright`, `.claude/pennywright`,
+`~/.agents/pennywright`, `.agents/pennywright`, or the parent of the loaded
+`SKILL.md`) so script checks can run without mutating anything. Then run
+`references/doctor-checks.md`, print one line per check (`ok`, `warn`, `fail`,
+`skip`), and finish with the single highest-value fix. Section A comes first:
+those are the faults that leave the kit looking installed while doing nothing.
 
 In session, pair the output with `/context`, `/usage` and `/cost`, which see live
 state the scripts cannot.

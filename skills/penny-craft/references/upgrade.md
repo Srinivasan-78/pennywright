@@ -74,24 +74,30 @@ process and the easiest to run on reflex because the changelog suggested it.
 Once vetted, use it. It encodes decisions you would otherwise guess at, and a
 hand-migration that diverges from it will diverge again at the next major.
 
-Restore `node_modules` from the project's declared dependencies and lockfile
-(so the `--no-save` codemod and its dependencies are not left behind for
-generated imports to resolve), then run the **full** suite plus lint, typecheck
-and the production build. Not
-the tests for the package you touched: an upgrade's failures appear where the
-dependency is used, which is everywhere, and a type error after a major bump is
-the normal case rather than a surprise.
+Before restoring dependencies or running any tests, lint, typecheck, or build,
+vet the exact candidate release:
+
+1. Fetch the new release at the exact version without installing it (for example
+   `npm pack <package>@<exact>` and unpack to a temp dir).
+2. Run `references/guard.md` over the fetched release: a package could have
+   changed hands, added install scripts, or widened its dependency tree since you
+   last looked. New maintainer plus a new postinstall script is the supply-chain
+   shape worth stopping for.
+3. Restore `node_modules` from the project's declared dependencies and lockfile
+   (so the `--no-save` codemod and its dependencies are not left behind for
+   generated imports to resolve).
+4. Run the **full** suite plus lint, typecheck and the production build. Not
+   the tests for the package you touched: an upgrade's failures appear where the
+   dependency is used, which is everywhere, and a type error after a major bump
+   is the normal case rather than a surprise.
 
 Review the codemod's diff before committing it. It is a bulk edit by a tool
 that does not know your conventions.
 
-## Re-vet the new version
+## Confirm vetting completed
 
-A version you trusted is not a version you have vetted. Run
-`references/guard.md` over the new release: the package could have changed
-hands, added install scripts, or widened its own dependency tree since you last
-looked. New maintainer plus a new postinstall script is the supply-chain shape
-worth stopping for.
+Confirm step 2 (`references/guard.md`) passed for the exact candidate release
+before accepting the lockfile diff.
 
 ## Report
 

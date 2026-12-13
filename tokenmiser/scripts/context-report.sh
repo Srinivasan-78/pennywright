@@ -201,6 +201,14 @@ for entry in entries:
         # and realpath produces one on Windows. NUL-delimited so paths stay atomic.
         sys.stdout.buffer.write(path.replace(os.sep, "/").encode("utf-8") + b"\0")
 PY
+    elif [ -d "$r/$sub" ] && [ -n "$PY_BIN" ]; then
+      "$PY_BIN" - "$r" "$sub" <<'PY' 2>/dev/null
+import os, sys
+root = os.path.realpath(sys.argv[1])
+default_dir = os.path.realpath(os.path.join(root, sys.argv[2]))
+if "\n" not in default_dir and "\r" not in default_dir and os.path.commonpath([root, default_dir]) == root and os.path.isdir(default_dir):
+    sys.stdout.buffer.write(default_dir.replace(os.sep, "/").encode("utf-8") + b"\0")
+PY
     elif [ -d "$r/$sub" ] && [ ! -L "$r/$sub" ]; then
       printf '%s\0' "$r/$sub"
     fi

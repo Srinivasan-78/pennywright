@@ -92,8 +92,10 @@ section showing, so people know to scroll. Respect notches with
 
 ## Stacking
 
-Give layers names (`--z-menu`, `--z-dialog`, `--z-toast`). Prefer native
-`<dialog>` and the popover API, which sit above everything with no z-index at all.
+Give layers names (`--z-menu`, `--z-dialog`, `--z-toast`). A `<dialog>` opened
+with `showModal()` and an open popover enter the top layer (above everything
+with no z-index); a non-modal `<dialog>` opened with `show()` needs ordinary
+stacking rules.
 
 ## Check
 

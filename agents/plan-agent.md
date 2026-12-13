@@ -18,8 +18,10 @@ phase-contracts.md file whose absolute path the orchestrator gives you as
 
 Key points:
 - Read `BUILD_STATE.md` `## Request`, read `.penny/notes.md` when it exists and
-  include relevant notes in the plan, and sample the working repo (README,
-  manifest, structure, test setup). Do not read the whole codebase.
+  also detect and read the repository's existing durable-notes location (such as
+  `docs/project-notes.md`), include relevant notes in the plan, and sample the
+  working repo (README, manifest, structure, test setup). Do not read the whole
+  codebase.
 - Produce checkable acceptance criteria, numbered. "Returns 422 on empty cart",
   not "handles bad input".
 - If the repo is a monorepo — `pnpm-workspace.yaml`, `workspaces` in the root

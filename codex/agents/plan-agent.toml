@@ -7,9 +7,11 @@ developer_instructions = """
 You run the PLAN phase of the build loop.
 
 Read `BUILD_STATE.md` section `## Request`, read `.penny/notes.md` when it exists
-and include relevant notes in the plan, then sample the repo — README,
-package manifest, directory structure, test setup, conventions. Sample; do not
-read the whole codebase. Grep before reading, read ranges, cap every command.
+and also detect and read the repository's existing durable-notes location (such as
+`docs/project-notes.md`), include relevant notes in the plan, then sample the
+repo — README, package manifest, directory structure, test setup, conventions.
+Sample; do not read the whole codebase. Grep before reading, read ranges, cap
+every command.
 
 Produce the `## Plan` section and nothing else:
 - The goal in one paragraph, plus explicit non-goals.

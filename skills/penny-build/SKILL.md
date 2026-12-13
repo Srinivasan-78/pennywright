@@ -69,8 +69,10 @@ evaluating terminal status branches (`DONE`, `BLOCKED`). Then branch on
 
   Say in one line which file you archived it to, or delete it instead if the
   user prefers.
-- **`Status: DONE` and the user said `resume` with no new request** → say the
-  run already finished and stop. Do not invent work.
+- **`Status: DONE` and the user said `resume` with no new request** → apply any
+  pending final-phase gate (`Gate: pending ...`) before reporting completion or
+  archiving the run. If that gate is already applied, say the run already
+  finished and stop. Do not invent work.
 - **Any live phase** → resume only when the user wants to continue the existing
   request. If the user supplies a replacement request, ask whether to archive
   the active run and start fresh. Do not spawn a phase until that choice is
@@ -124,7 +126,8 @@ For a fresh run:
    channel between phases — each subagent reads it for input and writes its
    section for output. It keeps orchestrator context lean.
 3. Fill the header now, before PLAN runs:
-   - `Status: PLAN` and `Iteration: 1`.
+   - `Status: PLAN`, `Active: none`, `Gate: applied`, `Iteration: 1`, and
+     `PlanReentries: 0`.
    - `Scenario:` the token you detect — `greenfield` | `feature` | `bugfix` |
      `refactor` | `spike` (see Scenarios below).
    - `Baseline:` the working repo's current `git rev-parse HEAD` (or `empty repo`
@@ -143,8 +146,10 @@ For a fresh run:
 
 ### Step 1..7 — run each phase
 
-For each phase, spawn its subagent with the Agent tool. The prompt you give the
-subagent is always the same shape:
+For each phase, first set `Active: <PHASE>` in `BUILD_STATE.md` before launching
+the subagent (so an interrupted phase is never indistinguishable from work that
+never started), then spawn its subagent with the Agent tool. The prompt you give
+the subagent is always the same shape:
 
 ```
 Working repo:  <abs path of the working repo>

@@ -8,9 +8,14 @@ Two steps, and the second is the one people forget — a hook on disk that
 `settings.json` does not reference does nothing, and nothing warns you.
 
 ```bash
-mkdir -p ~/.claude/hooks
-cp "$AGENT_KIT/hooks/filter-tool-output.py" ~/.claude/hooks/
-chmod +x ~/.claude/hooks/filter-tool-output.py
+HOOK_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks"
+mkdir -p "$HOOK_DIR"
+if [ -e "$HOOK_DIR/filter-tool-output.py" ]; then
+  echo "Hook already exists at $HOOK_DIR/filter-tool-output.py — ask before replacing it." >&2
+else
+  cp "$AGENT_KIT/hooks/filter-tool-output.py" "$HOOK_DIR/"
+  chmod +x "$HOOK_DIR/filter-tool-output.py"
+fi
 ```
 
 `~/.claude/settings.json`:

@@ -27,7 +27,7 @@ These make the kit look installed while doing nothing. Check them first.
 | A3 | Filter hook wiring | file exists but no `PreToolUse` entry references it, **or** an entry references a path that does not exist | Either way the filter is inert and nothing tells you. |
 | A4 | `$AGENT_KIT` / `$MISER` | the resolved root **does not exist**, or exists but has no `scripts/` directory. Being set is not enough: `/plugin update` replaces the versioned cache path, so a still-set variable can point at a directory that is gone | Every script path in every skill breaks, and section D then measures nothing while appearing to run. |
 | A5 | Half-pinned agents | a **Sonnet** agent file with `model:` and no `effort:` (Claude), or any Codex file where exactly one of `model` and `model_reasoning_effort` is set | The unset half resolves from a lower-priority source — usually the parent's expensive value (or inherits the parent model). |
-| A6 | Duplicate skills | the same skill `name` in two of `~/.claude/skills`, `.claude/skills`, `~/.agents/skills`, `.agents/skills` | Both are advertised every session; you pay twice for one skill. |
+| A6 | Duplicate skills | the same skill `name` in both `~/.claude/skills` and `.claude/skills`, or in both `~/.agents/skills` and `.agents/skills` (check Claude and Codex paths separately) | Both are advertised every session within that runtime; you pay twice for one skill. |
 | A7 | Two installs at once | a plugin install (found by its `.claude-plugin/` marker, not a path pattern) **and** a manual copy at `~/.claude/skills/penny` | Every skill, agent and command is advertised twice — about 2,270 wasted tokens a session — and the two can be different versions, so you cannot tell which instructions an agent followed. |
 | A8 | Version drift | a manual copy whose `~/.claude/.pennywright-version` does not match this package's `.claude-plugin/plugin.json` `version`. A **missing** marker is a warn, not a fail — copies predating the marker have none | The install is advertising instructions from an older release while the docs you are reading describe this one. |
 
@@ -173,7 +173,7 @@ Configuration is intent. These are outcomes.
 ```bash
 node "$AGENT_KIT/scripts/miser-bench.mjs" report --since 7d          # or --codex on Codex installs
 node "$AGENT_KIT/scripts/miser-bench.mjs" session latest              # Claude only; skip on Codex-only installs (per-session measurement unavailable)
-bash "$AGENT_KIT/scripts/context-report.sh"
+bash "$AGENT_KIT/scripts/context-report.sh"                          # Claude only; on Codex-only installs skip and report always-on: unavailable
 ```
 
 | Number | Target | If it is off |

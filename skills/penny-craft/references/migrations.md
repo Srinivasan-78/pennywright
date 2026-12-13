@@ -31,9 +31,10 @@ you stop there.
 3. **Contract.** Switch reads to the new shape and deploy. Wait for old readers
    to drain, make the old column accept omitted values and verify inserts succeed
    (preserving the required rollback path), then **deploy a version that writes
-   only the new shape and verify it is the only one running.** Only after that,
-   drop the old column: dropping it while any instance still dual-writes makes
-   every one of those writes fail.
+   only the new shape and verify it is the only one running.** Drain all queued
+   and in-flight dual writes, and only then drop the old column: dropping it
+   while any instance still dual-writes or a queued dual-write job remains
+   pending makes those writes fail.
 
    **The rollback window closes at the new-only-write deploy, not at the drop.**
    From the moment a write touches only the new column, rolling back to a

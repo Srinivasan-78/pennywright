@@ -117,10 +117,12 @@ the hook path you installed (`~/.claude/hooks/filter-tool-output.py` for global,
 `.claude/hooks/filter-tool-output.py` for repo-only scope):
 
 ```bash
-if command -v python3 >/dev/null 2>&1; then PY=(python3)
-elif command -v python >/dev/null 2>&1; then PY=(python)
-else PY=(py -3)
-fi
+PY=()
+for c in python3 python; do
+  if "$c" --version >/dev/null 2>&1; then PY=("$c"); break; fi
+done
+if [ ${#PY[@]} -eq 0 ] && py -3 --version >/dev/null 2>&1; then PY=(py -3); fi
+if [ ${#PY[@]} -eq 0 ]; then echo "python 3 not found" >&2; exit 1; fi
 HOOK=~/.claude/hooks/filter-tool-output.py   # or .claude/hooks/filter-tool-output.py for repo-only
 "${PY[@]}" "$HOOK" --selftest
 echo '{"tool_input":{"command":"npm test"}}' | "${PY[@]}" "$HOOK"
