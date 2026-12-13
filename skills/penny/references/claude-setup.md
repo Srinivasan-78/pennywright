@@ -92,6 +92,17 @@ and nothing warns you.
 **On repo-only scope, keep the file in the repo instead:**
 
 ```bash
+repo_root=$(git rev-parse --show-toplevel 2>/dev/null || pwd -P)
+repo_real=$(cd "$repo_root" && pwd -P)
+case "$(dirname .claude/hooks)" in /*|..|../*|*/..|*/../*) echo "Refusing to write outside repo" >&2; exit 1 ;; esac
+if [ -e .claude ] || [ -L .claude ]; then
+  claude_real=$(cd .claude 2>/dev/null && pwd -P) || { echo "Invalid .claude directory" >&2; exit 1 ;; }
+  case "$claude_real" in "$repo_real"|"$repo_real"/*) ;; *) echo "Refusing symlink outside repo: $claude_real" >&2; exit 1 ;; esac
+fi
+if [ -e .claude/hooks ] || [ -L .claude/hooks ]; then
+  hooks_real=$(cd .claude/hooks 2>/dev/null && pwd -P) || { echo "Invalid .claude/hooks directory" >&2; exit 1 ;; }
+  case "$hooks_real" in "$repo_real"|"$repo_real"/*) ;; *) echo "Refusing symlink outside repo: $hooks_real" >&2; exit 1 ;; esac
+fi
 mkdir -p .claude/hooks
 if [ -e .claude/hooks/filter-tool-output.py ]; then
   echo "Project hook exists. Ask the user before replacing it." >&2
@@ -266,7 +277,7 @@ A day of real work later (machine-wide scope; under repo-only scope, skip
 
 ```bash
 node "$AGENT_KIT/scripts/miser-bench.mjs" baseline save post
-node "$AGENT_KIT/scripts/miser-bench.mjs" baseline diff pre post
+node "$AGENT_KIT/scripts/miser-bench.mjs" baseline diff <pre-label> post   # use the baseline label selected during setup (default: pre)
 ```
 
 Compare **per-turn** numbers, never totals — a bigger task legitimately costs

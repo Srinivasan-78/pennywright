@@ -78,16 +78,23 @@ STATUS = (
 # so those rules are already safe.
 
 def _wrap(pipeline: str) -> str:
-    # Detect any existing EXIT trap (or zsh TRAPEXIT function) first; if one is
-    # already installed, run {cmd} unchanged in the owning shell so its cleanup
-    # (e.g. `wait "$worker"` or TRAPEXIT) runs in the owning shell untouched.
+    # Detect any existing EXIT trap (or zsh TRAPEXIT function) in the owning
+    # shell first; if one is already installed (or cannot be inspected safely),
+    # run {cmd} unchanged so its cleanup runs in the owning shell untouched.
     # Otherwise, install our EXIT trap, keep {cmd} outside conditionals so
-    # `errexit` is preserved, and capture PIPESTATUS[0] before EXIT clears it.
+    # `errexit` is preserved, capture PIPESTATUS[0]/pipestatus[0..1], and exit
+    # with $__tm_s.
     return (
         "__tm_prev=''; "
         "if [ -n \"${{ZSH_VERSION:-}}\" ]; then "
-        "__tm_prev=$(trap | sed -n 's/^trap -- \\(.*\\) EXIT$/\\1/p'); "
-        "if typeset -f TRAPEXIT >/dev/null 2>&1; then __tm_prev='TRAPEXIT'; fi; "
+        "if typeset -f TRAPEXIT >/dev/null 2>&1; then __tm_prev='TRAPEXIT'; "
+        "else "
+        "__tm_tf=$(mktemp 2>/dev/null || true); "
+        "if [ -n \"$__tm_tf\" ]; then trap > \"$__tm_tf\"; "
+        "if grep -qE '^trap -- .* EXIT$' \"$__tm_tf\"; then __tm_prev='EXIT'; fi; "
+        "rm -f \"$__tm_tf\"; "
+        "else __tm_prev='UNKNOWN'; fi; "
+        "fi; "
         "else "
         "__tm_prev=$(trap -p EXIT); "
         "__tm_prev=${{__tm_prev#trap -- }}; __tm_prev=${{__tm_prev% EXIT}}; "
@@ -95,13 +102,13 @@ def _wrap(pipeline: str) -> str:
         "if [ -n \"$__tm_prev\" ]; then {cmd}; "
         "else "
         "__tm_s=''; "
-        "trap '__tm_ps=${{PIPESTATUS[0]:-${{pipestatus[1]}}}} __tm_es=$?; "
+        "trap '__tm_ps=${{PIPESTATUS[0]:-${{pipestatus[0]:-${{pipestatus[1]}}}}}} __tm_es=$?; "
         "if [ -z \"$__tm_s\" ]; then __tm_s=${{__tm_ps:-$__tm_es}}; fi; "
         "if [ -z \"$__tm_s\" ]; then __tm_s=$__tm_es; fi; "
         "echo \"[tokenmiser] exit=$__tm_s, output filtered\"; "
         "exit $__tm_s' EXIT; "
         f"{pipeline}; "
-        "__tm_s=${{PIPESTATUS[0]:-${{pipestatus[1]}}}}; fi"
+        "__tm_s=${{PIPESTATUS[0]:-${{pipestatus[0]:-${{pipestatus[1]}}}}}}; exit $__tm_s; fi"
     )
 
 
@@ -179,8 +186,10 @@ def load_user_rules() -> list[tuple[str, str]]:
             data = json.load(fh)
     except (OSError, ValueError):
         return []
+    if not (isinstance(data, dict) and isinstance(data.get("rules"), list)):
+        return []
     out = []
-    for entry in data.get("rules") or []:
+    for entry in data["rules"]:
         if not (isinstance(entry, (list, tuple)) and len(entry) == 2):
             continue
         pattern, template = str(entry[0]), str(entry[1])
@@ -349,7 +358,25 @@ def selftest() -> int:
         if fail_cmd and pass_cmd:
             fail_wrapped = fail_cmd.replace("git log --oneline", "(exit 7)").replace("git log;", "(exit 7);")
             pass_wrapped = pass_cmd.replace("git log --oneline", "true").replace("git log;", "true;")
-            checks += 3
+            checks += 5
+            r_ok = subprocess.run(
+                [sh, "-s"],
+                input=f"{pass_wrapped}\n".encode("utf-8"),
+                capture_output=True, timeout=10,
+            )
+            out_ok = r_ok.stdout.decode("utf-8", "replace")
+            if r_ok.returncode != 0 or "[tokenmiser] exit=0, output filtered" not in out_ok:
+                failures += 1
+                print(f"FAIL {sh} notrap-pass: rc={r_ok.returncode} out={out_ok!r}")
+            r_fail = subprocess.run(
+                [sh, "-s"],
+                input=f"{fail_wrapped}\n".encode("utf-8"),
+                capture_output=True, timeout=10,
+            )
+            out_fail = r_fail.stdout.decode("utf-8", "replace")
+            if r_fail.returncode != 7 or "[tokenmiser] exit=7, output filtered" not in out_fail:
+                failures += 1
+                print(f"FAIL {sh} notrap-fail: rc={r_fail.returncode} out={out_fail!r}")
             r1 = subprocess.run(
                 [sh, "-s"],
                 input=f"trap 's=$?; echo CLEANUP:$s' EXIT\n{fail_wrapped}\n".encode("utf-8"),

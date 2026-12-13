@@ -3,7 +3,7 @@
 Each subagent does exactly one phase. Read `BUILD_STATE.md` for input, write your
 own section, and in one completion update commit your proposed `Status` (or leave
 it for the orchestrator on a waived spike phase), `Active: none`,
-`Gate: pending <PHASE> iter<N>`, and your `## Loop log` line — then report
+`Gate: pending <PHASE> iter<N> (<attempt-id>)`, and your `## Loop log` line — then report
 `PASS` or `BLOCKED` plus a 3-line summary. Keep everything verbose — full command
 output, long diffs, dead ends — inside the state file, not in your report.
 

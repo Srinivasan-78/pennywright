@@ -94,9 +94,9 @@ vet the exact candidate release:
    updated lockfile with install scripts disabled (e.g.
    `npm install --package-lock-only --ignore-scripts`). Vet every new or
    changed package in that updated lockfile before restoring dependencies.
-4. Restore `node_modules` from the project's declared dependencies and lockfile
-   (so the `--no-save` codemod and its dependencies are not left behind for
-   generated imports to resolve).
+4. Restore dependencies using the project's package manager and updated
+   lockfile (for npm, restore `node_modules` without `--no-save` leftovers;
+   for Cargo, use `Cargo.lock` and Cargo).
 5. Run the **full** suite plus lint, typecheck and the production build. Not
    the tests for the package you touched: an upgrade's failures appear where the
    dependency is used, which is everywhere, and a type error after a major bump

@@ -112,9 +112,16 @@ test('unknown command exits non-zero', () => {
 });
 
 test('rates: no prices means no $ column, not a crash', () => {
-  const r = bench('report');
+  const emptyRates = path.join(tmp, 'empty-rates.json');
+  fs.writeFileSync(emptyRates, '{}');
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'miser-bench.mjs'), 'report'], {
+    encoding: 'utf8',
+    env: { ...process.env, HOME: fakeHome, USERPROFILE: fakeHome, CLAUDE_CONFIG_DIR: fakeHome, TOKENMISER_RATES: emptyRates },
+  });
   assert.equal(r.status, 0);
   assert.doesNotMatch(r.stdout, /\$NaN/);
+  assert.doesNotMatch(r.stdout, /\$\d/);
+  assert.match(r.stdout, /no prices in/);
 });
 
 // ------------------------------------------------------------------ --codex
@@ -596,6 +603,11 @@ const auditFixture = (mutate) => {
     'SECURITY.md', 'LICENSE', '.claude-plugin']) {
     fs.cpSync(path.join(ROOT, entry), path.join(dir, entry), { recursive: true });
   }
+  for (const mf of ['scripts/context-report.sh', 'scripts/miser-bench.mjs', 'hooks/filter-tool-output.py', 'scripts/rates.json']) {
+    const dst = path.join(dir, 'tokenmiser', mf);
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, 'tokenmiser', mf), dst);
+  }
   mutate(dir);
   const r = spawnSync(process.execPath, [path.join(dir, 'tools', 'audit.mjs')],
     { encoding: 'utf8', cwd: dir });
@@ -652,6 +664,14 @@ test('audit rejects pasted third-party license markers in pillar references', ()
   });
   assert.equal(r.status, 1, 'pasted third-party license marker must fail the audit');
   assert.match(r.stdout, /third-party/);
+});
+
+test('audit allows first-party guidance mentioning SPDX-License-Identifier', () => {
+  const r = auditFixture((dir) => {
+    const p = path.join(dir, 'skills', 'penny-craft', 'references', 'guard.md');
+    fs.appendFileSync(p, '\nCheck for `SPDX-License-Identifier` when reviewing third-party files.\n');
+  });
+  assert.equal(r.status, 0, `first-party guidance mentioning marker must pass:\n${r.stdout}`);
 });
 
 test('audit catches removal of inline-code prohibition in scout mirror', () => {

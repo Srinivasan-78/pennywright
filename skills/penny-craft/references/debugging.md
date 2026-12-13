@@ -6,8 +6,9 @@ feels fast and produces a patch over a symptom.
 
 ## 1. Get one command that fails
 
-Find a command that shows this exact bug, in seconds, the same way each time.
-Until it exists, do not theorise: you cannot tell a right theory from a wrong one.
+Find a command that exposes this bug. Record its failure rate if it is
+intermittent. Use repeated runs to test theories when a deterministic
+reproduction is not available.
 
 Try the cheapest that reaches the bug:
 
@@ -23,9 +24,10 @@ Try the cheapest that reaches the bug:
 Check that it fails for the reason the user reported. A nearby but different
 failure leads to a correct fix for someone else's bug.
 
-**Intermittent?** Raise the rate instead of waiting: loop it 100 times, run copies
-in parallel, add delays at suspected races, pin the clock and the random seed.
-One in two can be debugged. One in a hundred cannot, so keep going.
+**Intermittent?** Raise the rate when practical (loop it 100 times, run copies
+in parallel, add delays at suspected races, pin the clock and the random seed).
+If the rate cannot be raised further, diagnose at the observed rate using
+repeated runs.
 
 **Cannot reproduce?** Say so. List what you tried and ask for one thing: access, a
 log, a recording, or leave to add logging. A guess labelled as a fix is worse than

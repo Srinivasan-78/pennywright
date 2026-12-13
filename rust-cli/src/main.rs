@@ -325,7 +325,8 @@ fn plugin_roots_with_source(claude_home: &Path, cwd: &Path) -> (Vec<PathBuf>, bo
                     let mut roots = Vec::new();
                     if let Some(map) = maybe_map {
                         for (plugin_key, entry) in map {
-                            if enabled.get(plugin_key) == Some(&false) {
+                            let explicit_enabled = enabled.get(plugin_key).copied();
+                            if explicit_enabled == Some(false) {
                                 continue;
                             }
                             let items: Vec<&serde_json::Value> = match entry {
@@ -353,6 +354,20 @@ fn plugin_roots_with_source(claude_home: &Path, cwd: &Path) -> (Vec<PathBuf>, bo
                                 if let Some(p) = item.get("installPath").and_then(|s| s.as_str()) {
                                     let pb = PathBuf::from(p);
                                     if pb.is_dir() {
+                                        let eff_enabled = explicit_enabled.unwrap_or_else(|| {
+                                            if let ManifestState::Valid(mval) =
+                                                read_plugin_manifest(&pb)
+                                            {
+                                                mval.get("defaultEnabled")
+                                                    .and_then(|v| v.as_bool())
+                                                    .unwrap_or(true)
+                                            } else {
+                                                true
+                                            }
+                                        });
+                                        if !eff_enabled {
+                                            continue;
+                                        }
                                         if let Ok(canon) = fs::canonicalize(&pb) {
                                             roots.push(canon);
                                         }

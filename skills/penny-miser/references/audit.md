@@ -3,10 +3,10 @@
 Diagnose before changing anything. Read-only; propose, do not apply.
 
 **On Codex:** under repo-only scope, ask for consent to read cross-project
-session logs before running `node "$AGENT_KIT/scripts/miser-bench.mjs" report --codex --since 7d`
-(skip and report Codex metrics unavailable if declined).
-Skip Claude's context reporter, `session latest`, and the Claude log scan below,
-and report always-on context and any unsupported attribution as unavailable.
+session logs before running `node "$AGENT_KIT/scripts/miser-bench.mjs" report --codex --since 7d`.
+Skip §§1–2 and the Claude log scan below. Use only the Codex report above (if
+consent is declined, report usage metrics as unavailable). Report always-on
+context and any unsupported attribution as unavailable.
 
 ## 1. Always-on load
 

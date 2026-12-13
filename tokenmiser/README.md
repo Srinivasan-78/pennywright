@@ -337,7 +337,7 @@ flowchart LR
 Add your own rules without touching the script — `~/.claude/tokenmiser-filter.json`:
 
 ```json
-{ "rules": [["^my-test-runner\\b", "{cmd} 2>&1 | tail -40; s=${{PIPESTATUS[0]:-${{pipestatus[1]}}}}; exit $s"]] }
+{ "rules": [["^my-test-runner\\b", "{cmd} 2>&1 | tail -40; s=${{PIPESTATUS[0]:-${{pipestatus[0]:-${{pipestatus[1]}}}}}}; exit $s"]] }
 ```
 
 Turn it off for one shell with `TOKENMISER_FILTER_OFF=1`. Check it yourself any time:

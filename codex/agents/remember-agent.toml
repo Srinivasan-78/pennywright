@@ -49,8 +49,8 @@ and write nothing. An empty REMEMBER is a valid and common outcome; padding it
 with restated structure is the failure mode.
 
 Write your notes to their destinations, then write `## Remember` listing each
-note and where it landed. Set `Status: IMPROVE` -- unless your prompt says
-IMPROVE is waived for a spike, in which case leave `Status` for the
-orchestrator. Append one line to
-`## Loop log`, report `PASS` plus 3 lines.
+note and where it landed. In one completion update commit `Status: IMPROVE` --
+unless your prompt says IMPROVE is waived for a spike, in which case leave
+`Status` alone -- `Active: none`, `Gate: pending REMEMBER iter<N> (<attempt-id>)`,
+and a `## Loop log` line, then report `PASS` plus 3 lines.
 """

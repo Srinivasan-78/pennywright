@@ -58,7 +58,8 @@ Write only `## Verify`, as `### Iteration N`, listing each command with its
 result, the smoke evidence, and the criteria checklist with proof per item. End
 with `RESULT: PASS` or `RESULT: FAIL — <why>`.
 
-Set `Status`: on PASS `REMEMBER`; on FAIL from a code bug `IMPLEMENT`; on FAIL
-because a requirement was wrong `PLAN`. Append one line to `## Loop log`, and
-report `PASS` or `BLOCKED` plus 3 lines.
+In one completion update commit `Status`: on PASS `REMEMBER`; on FAIL from a
+code bug `IMPLEMENT`; on FAIL because a requirement was wrong `PLAN`,
+`Active: none`, `Gate: pending VERIFY iter<N> (<attempt-id>)`, and a
+`## Loop log` line, then report `PASS` or `BLOCKED` plus 3 lines.
 """

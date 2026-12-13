@@ -103,11 +103,12 @@ fails outright, on a field that is gone.
 So decide before you stop dual-writing whether you are still willing to roll
 back, and treat everything after as fix-forward.
 
-Skip all of this only when there are **no outside callers and no existing
-data** — both, not either. Records already written in the old shape are a
-caller too, just an asynchronous one: change the reader without converting them
-and every old record becomes unreadable. With neither, change every caller in
-one pass: a compatibility layer nobody needs is the leftover that never leaves.
+Skip compatibility steps only when there is **no existing data, no outside
+caller, and no old-version reader or writer can run during the change**. Records
+already written in the old shape are a caller too, just an asynchronous one:
+change the reader without converting them and every old record becomes
+unreadable. With none of those, change every caller in one pass: a
+compatibility layer nobody needs is the leftover that never leaves.
 
 For a database schema or a data backfill, read `references/migrations.md` before
 writing anything. The shape above is the same, but the failure modes are

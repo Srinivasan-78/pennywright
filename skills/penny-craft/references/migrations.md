@@ -6,9 +6,10 @@ a rollback does not un-drop a column. So the whole discipline below exists to
 keep every intermediate state **deployable on its own (steps before new-only
 writes can revert; later steps are fix-forward)**.
 
-If the thing you are changing has no existing data and no outside callers, stop
-reading and change it in one pass. A compatibility shim nobody needs is the
-leftover that never leaves. Everything here is the price of a live system.
+Skip compatibility steps only when there is no existing data, no outside caller,
+and no old-version reader or writer can run during the change. A compatibility
+shim nobody needs is the leftover that never leaves. Everything here is the
+price of a live system.
 
 ## Expand, migrate, contract
 

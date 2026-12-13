@@ -86,8 +86,8 @@ be guesses, you are about to build the wrong thing confidently.
 - **A build with a face uses two pillars.** If BUILD work touches an interface,
   run the loop and tell its PLAN and IMPLEMENT phases to follow `penny-design`.
   DESIGN alone is for work where look, layout, access or words are the point.
-- **A bug with a repro is BUILD; a bug nobody understands is CRAFT.** Find the
-  cause first, then decide whether the fix deserves the loop.
+- **A bug with an unknown cause is CRAFT, even if it has a repro.** Once the
+  cause is known, choose DO or BUILD for the fix.
 
 ## Step 2 — refine (REFINE lane only)
 

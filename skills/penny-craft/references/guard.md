@@ -53,9 +53,9 @@ someone's decision: report it.
   it; the second pattern catches credentials inside any `scheme://user:pass@`
   URL. `cut` is what keeps the value itself off screen for both.
 
-  Then open the reported `file:line` yourself if you need to see it. If one of
-  these ever fires inside a tool whose output is logged, treat the secret as
-  exposed and rotate it, exactly as below.
+  Inspect reported locations only with a redacted, location-only tool — never
+  open a matching secret line in a logged tool. Remove or rotate a confirmed
+  secret without printing its value, exactly as below.
 
   This is a pre-commit smoke check, not a scanner. For anything you publish,
   run a real one over both staged changes and commits on the branch —

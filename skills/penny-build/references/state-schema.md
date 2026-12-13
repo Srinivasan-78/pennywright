@@ -11,7 +11,7 @@ phase's section.
 
 Status: PLAN | TEST | IMPLEMENT | REVIEW | VERIFY | REMEMBER | IMPROVE | DONE | BLOCKED
 Active: PLAN | TEST | IMPLEMENT | REVIEW | VERIFY | REMEMBER | IMPROVE | none
-Gate: pending <PHASE> iter<N> | applied <PHASE> iter<N> -> <NEXT_STATUS>
+Gate: pending <PHASE> iter<N> (<attempt-id>) | applied <PHASE> iter<N> -> <NEXT_STATUS>
 Iteration: <int>
 PlanReentries: <int>   # starts at 0; incremented when a gate loops back to PLAN
 Scenario: greenfield | feature | bugfix | refactor | spike
@@ -115,7 +115,8 @@ resume:
 ## Rules
 
 - A subagent edits only its own section, the `## Loop log`, and the header
-  completion fields (`Status`, `Active: none`, and `Gate: pending <PHASE> iter<N>`).
+  completion fields (`Status`, `Active: none`, and
+  `Gate: pending <PHASE> iter<N> (<attempt-id>)`).
   The orchestrator owns `Iteration`, `PlanReentries`, and `Gate: applied ...`,
   and is the final authority on `Status` if a subagent's hand-off disagrees
   with the gate.

@@ -287,7 +287,7 @@ function scanCodex(file) {
       const pi = Math.max(0, (pu.input_tokens || 0) - pc - pcw);
       snaps.add(`${pi}:${pc}:${pcw}:${Math.max(0, pu.output_tokens || 0)}:${Math.max(0, pu.reasoning_output_tokens || 0)}`);
     }
-    return { snaps: snaps.size ? snaps : null, missing: false };
+    return { snaps: snaps.size ? snaps : null, missing: !snaps.size };
   };
   for (const line of raw.split('\n')) {
     if (!line) continue;
@@ -469,10 +469,10 @@ function printByAgent(a) {
     const c = allPriced ? cost(g) : null;
     console.log(`${name.slice(0, 28).padEnd(28)} ${k(total(g)).padStart(8)} ${k(effIn(g)).padStart(8)} ${k(g.output).padStart(7)} ${String(g.turns).padStart(5)} ${k(perTurn(g)).padStart(7)}${c === null ? '' : ('  $' + c.toFixed(2)).padStart(9)}`);
   }
-  const unnamed = rows.filter(([n]) => n.startsWith('unnamed:'));
+  const unnamed = rows.filter(([n]) => n === 'unnamed' || n.startsWith('unnamed:'));
   if (unnamed.length) {
     const share = Math.round((100 * unnamed.reduce((s, [, g]) => s + total(g), 0)) / Math.max(1, rows.reduce((s, [, g]) => s + total(g), 0)));
-    console.log(`\n${share}% of subagent spend is on lines with no agent name in the log, shown by spawn id.`);
+    console.log(`\n${share}% of subagent spend is on lines with no agent name in the log (spawn IDs are shown when available).`);
     console.log('Attribute those with /usage in session; this file cannot name them.');
   }
 }
@@ -595,11 +595,15 @@ function report() {
     return;
   }
   const sum = sumAcc(rows.map((r) => r.acc));
+  const fullPriced = (a) => Object.entries(a.perModel || {}).every(
+    ([m, u]) => (u.input + u.cacheRead + u.cacheWrite + u.output) === 0 || rateFor(m)
+  );
+  const pricedAcc = (a) => (fullPriced(a) ? a : { ...a, perModel: {} });
   console.log(HEAD);
-  for (const r of rows.slice(0, top)) console.log(fmtRow(label(r), r.acc));
+  for (const r of rows.slice(0, top)) console.log(fmtRow(label(r), pricedAcc(r.acc)));
   if (rows.length > top) console.log(`${`... ${rows.length - top} more`.padEnd(38)}`);
   console.log('-'.repeat(HEAD.length));
-  console.log(fmtRow(`TOTAL (${rows.length} sessions)`, sum));
+  console.log(fmtRow(`TOTAL (${rows.length} sessions)`, pricedAcc(sum)));
   printRatios(sum);
   if (codex) console.log('(Codex: turns counts usage updates; /turn and eff input/turn are per-request)');
   if (has('by-agent')) printByAgent(sum);
@@ -637,12 +641,10 @@ function sessionCmd() {
   console.log(`user messages: ${s.acc.userMsgs}  |  tool results: ~${k(s.acc.toolResultTokens)} tokens`);
   if (s.acc.dupSkipped) console.log(`deduplicated usage records: ${s.acc.dupSkipped}`);
   printRatios(s.acc);
-  if (has('by-agent')) {
-    if (s.acc.readErrors) {
-      console.error(`warning: ${s.acc.readErrors} log file(s) could not be read; per-agent totals may be incomplete.`);
-    }
-    printByAgent(s.acc);
+  if (s.acc.readErrors) {
+    console.error(`warning: ${s.acc.readErrors} log file(s) could not be read; session totals may be incomplete.`);
   }
+  if (has('by-agent')) printByAgent(s.acc);
 }
 
 function compare() {

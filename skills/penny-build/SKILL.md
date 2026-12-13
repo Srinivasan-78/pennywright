@@ -117,7 +117,7 @@ evaluating terminal status branches (`DONE`, `BLOCKED`). Then branch on
    before the write, report the current `Active` owner and stop without spawning
    a worker. Pass `<attempt-id>` in the phase brief. The phase verifies `Active` still
    matches its `<attempt-id>` before committing `Active: none` and
-   `Gate: pending <PHASE> iter<N>` together in one header update alongside its
+   `Gate: pending <PHASE> iter<N> (<attempt-id>)` together in one header update alongside its
    `## Loop log` line (late completions from a superseded `<attempt-id>` are
    rejected). If `Active` names a phase (not `none`) and no live worker owns
    it, that phase was interrupted part-way — **re-run it from scratch** under a

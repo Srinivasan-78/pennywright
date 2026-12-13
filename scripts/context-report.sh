@@ -184,8 +184,6 @@ for sf in sys.argv[3:]:
         continue
 seen = set()
 for plugin_key, entry in data.items():
-    if enabled.get(plugin_key) is False:
-        continue
     items = entry if isinstance(entry, list) else ([entry] if isinstance(entry, dict) else [])
     for item in items:
         if not isinstance(item, dict):
@@ -197,6 +195,18 @@ for plugin_key, entry in data.items():
             continue
         if isinstance(p, str) and "\n" not in p and "\r" not in p and os.path.isdir(p):
             norm = os.path.realpath(p).replace(os.sep, "/")
+            eff_enabled = enabled.get(plugin_key)
+            if eff_enabled is None:
+                try:
+                    mpath = os.path.join(norm, ".claude-plugin", "plugin.json")
+                    if os.path.isfile(mpath):
+                        mdata = json.load(open(mpath, encoding="utf-8"))
+                        if isinstance(mdata, dict) and isinstance(mdata.get("defaultEnabled"), bool):
+                            eff_enabled = mdata["defaultEnabled"]
+                except Exception:
+                    pass
+            if eff_enabled is False:
+                continue
             if "\n" not in norm and "\r" not in norm and norm not in seen:
                 seen.add(norm)
                 print(norm)
@@ -370,8 +380,16 @@ count_frontmatter() { # [--by-path] pattern dir... -> "count<TAB>tokens"
     case "$f" in
       */node_modules|*/node_modules/*|*/plugins/marketplaces|*/plugins/marketplaces/*) continue ;;
       */tokenmiser|*/tokenmiser/*)
-        _tm_parent="${f%/tokenmiser*}"
-        [ -f "$_tm_parent/.claude-plugin/plugin.json" ] && continue
+        _tm_cur="$f"
+        while [ "$_tm_cur" != "/" ] && [ "$_tm_cur" != "." ]; do
+          _tm_base="${_tm_cur##*/}"
+          _tm_par="${_tm_cur%/*}"
+          [ "$_tm_par" = "$_tm_cur" ] && break
+          if [ "$_tm_base" = "tokenmiser" ] && [ -f "$_tm_par/.claude-plugin/plugin.json" ]; then
+            continue 2
+          fi
+          _tm_cur="$_tm_par"
+        done
         ;;
     esac
     if [ "$by_path" -eq 1 ]; then

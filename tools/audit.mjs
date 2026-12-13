@@ -42,11 +42,16 @@ const readCache = new Map();
 // timeout. A capped file is reported, not silently skipped.
 const MAX_FILE_MB = 2;
 const MAX_FILE_BYTES = MAX_FILE_MB * 1024 * 1024;
+const MAX_CACHE_BYTES = 16 * 1024 * 1024;
+let readCacheBytes = 0;
 
 const read = (f) => {
   if (readCache.has(f)) return readCache.get(f);
   const src = readUncached(f);
-  readCache.set(f, src);
+  if (readCacheBytes + src.length <= MAX_CACHE_BYTES) {
+    readCache.set(f, src);
+    readCacheBytes += src.length;
+  }
   return src;
 };
 
@@ -241,12 +246,15 @@ const POLICY_SRC = read(p('skills', 'penny', 'references', 'model-policy.md'));
 const CODEX_TIERS = (() => {
   const section = POLICY_SRC.split(/^##\s+2\.\s+Codex/m)[1] || '';
   const out = Object.create(null);
+  let inTable = false;
   for (const line of section.split(/\r?\n/)) {
-    if (!/^\|/.test(line)) continue;
+    if (!/^\|/.test(line)) { if (inTable) break; continue; }
     const cells = line.split('|').slice(1, -1).map((c) => c.replace(/[`*]/g, '').trim());
-    if (cells.length !== 3) continue;
-    const [, model, effort] = cells;
-    if (!model || !effort || /^-+$/.test(model) || model === 'Model') continue;
+    if (cells.length !== 3) { if (inTable) break; continue; }
+    const [tier, model, effort] = cells;
+    if (tier === 'Tier' && model === 'Model' && effort === 'model_reasoning_effort') { inTable = true; continue; }
+    if (!inTable || /^-+$/.test(model)) continue;
+    if (!model || !effort) continue;
     (out[model] ||= []).push(effort);
   }
   return out;
@@ -468,8 +476,9 @@ for (const t of CTOML) {
   // an agent is guaranteed to read.
   for (const d of SKILLS) {
     const entry = read(p('skills', d, 'SKILL.md'));
+    const entryRefs = new Set([...entry.matchAll(/\b(references\/[A-Za-z0-9_.\-/]+\.md)\b/g)].map((m) => m[1]));
     for (const r of ls(p('skills', d, 'references'))) {
-      if (!entry.includes(`references/${r}`)) {
+      if (!entryRefs.has(`references/${r}`)) {
         add('orphan', `skills/${d}/references/${r} is not named in ${d}/SKILL.md — nothing routes to it`);
       }
     }
@@ -506,12 +515,12 @@ for (const t of CTOML) {
   ];
   for (const [name, src] of counted) {
     for (const [n, noun, re] of [
-      // Match explicit inventory totals/fields rather than arbitrary subset counts
-      // like "Try 2 commands".
-      [AGENTS.length, 'agents', /(?:skills\s+\d+\s*\|\s*agents\s+(\d+)|(\d+)\s+(?:Claude\s+)?(?:subagents?|agents?)(?:\s+definitions?)?(?!\s+runs?))\b/g],
-      [CMDS.length, 'commands', /(?:agents\s+\d+\s*\|\s*commands\s+(\d+)|(\d+)\s+(?:slash\s+)?commands?)\b/g],
-      [EXAMPLES.length, 'examples', /(\d+)\s+(?:Playwright\s+)?examples?\b/g],
-      [TOPICS.length, 'topics', /(\d+)\s+topics?\b/g],
+      // Match explicit inventory totals/fields rather than ordinary prose
+      // like "Start 2 agents" or "Try 2 commands".
+      [AGENTS.length, 'agents', /(?:skills\s+\d+\s*\|\s*agents\s+(\d+)|(\d+)\s+(?:Claude\s+)?subagents?\s+definitions?)\b/g],
+      [CMDS.length, 'commands', /(?:agents\s+\d+\s*\|\s*commands\s+(\d+)|(\d+)\s+slash\s+commands?)\b/g],
+      [EXAMPLES.length, 'examples', /(\d+)\s+Playwright\s+examples?\b/g],
+      [TOPICS.length, 'topics', /(\d+)\s+penny-miser\s+topics?\b/g],
     ]) {
       for (const m of src.matchAll(re)) {
         const val = +(m[1] ?? m[2]);
@@ -557,8 +566,8 @@ for (const t of CTOML) {
   for (const [cmd, skill] of [['penny-craft.md', 'penny-craft'], ['penny-design.md', 'penny-design']]) {
     const src = read(p('skills', skill, 'SKILL.md'));
     for (const mode of hintModes(cmd)) {
-      if (!src.includes(`\`${mode}\``)) {
-        add('mode', `/${cmd.replace(/\.md$/, '')} hint offers "${mode}" but ${skill}/SKILL.md never names \`${mode}\``);
+      if (!new RegExp(`^\\|(?:[^|]*\\|)?\\s*\`${mode}\`\\s*\\|`, 'm').test(src)) {
+        add('mode', `/${cmd.replace(/\.md$/, '')} hint offers "${mode}" but ${skill}/SKILL.md has no mode row for \`${mode}\``);
       }
     }
   }
@@ -669,7 +678,6 @@ for (const f of ['scripts/context-report.sh', 'scripts/miser-bench.mjs', 'hooks/
   const fSize = fs.statSync(p(f)).size;
   if (!fSize) { add('substrate', `${f} is empty`); continue; }
   const tm = p('tokenmiser', f);
-  if (!fs.existsSync(p('tokenmiser'))) continue;
   if (!fs.existsSync(tm)) { add('substrate', `${f} missing from tokenmiser/${f}`); continue; }
   const tmSize = fs.statSync(tm).size;
   if (fSize > MAX_FILE_BYTES || tmSize > MAX_FILE_BYTES) {
@@ -732,7 +740,7 @@ for (const f of ALL.filter((x) => /\.(md|sample|toml|json|sh|py|mjs|rs|ya?ml)$/.
     /MIT License/,
     /Permission is hereby granted/,
     /Copyright \(c\)/,
-    /SPDX-License-Identifier/,
+    /^\s*(?:#|\/\/|\/\*|<!--)?\s*SPDX-License-Identifier:/m,
   ];
   const shipped = ALL.filter((x) => {
     const r = rel(x);
