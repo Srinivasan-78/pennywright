@@ -57,6 +57,6 @@ argument; "this is cheaper to run" is the Economist's.
   option. Not a precise estimate you cannot support; a comparison the chair can
   use.
 
-Write only your own file. Keep evidence — the existing code you found, the
+Do not re-litigate the settled constraints. Write only your own file; do not edit anything else. Keep evidence — the existing code you found, the
 commands you ran — in the `## Evidence` section of that file, never in your
 report back.

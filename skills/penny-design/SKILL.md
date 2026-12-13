@@ -74,7 +74,8 @@ an unseen interface is unverified.
 
 ## The gate
 
-**Must pass. No exceptions, because each one breaks the page for somebody.**
+**For build work, pass the applicable checks. For review and copy work, report
+failures outside the requested scope without changing them.**
 
 - [ ] Text contrast at least 4.5:1, large text and control edges 3:1. Measured
       with `scripts/contrast.py`, not judged by eye. If the background is
@@ -122,5 +123,6 @@ python3 scripts/contrast.py "#767676" "#ffffff80" "#202020"   # translucent bg,
                                                      # over its real underlayer
 ```
 
-The path is relative to this skill's directory. Exits 1 below 4.5:1, so it works
-in CI. Standard library only; no network.
+The path is relative to this skill's directory. The exit status checks 4.5:1
+only; for a 3:1 check, inspect the large-text/control-edges result. Standard
+library only; no network.

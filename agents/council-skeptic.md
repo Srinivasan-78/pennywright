@@ -63,6 +63,6 @@ them.
 Stay inside the ranked criteria in your brief. Do not re-litigate the settled
 constraints — an objection to a fixed deadline is not a finding.
 
-Write only your own file. Keep evidence — file:line references, reproduction
+Write only your own file; do not edit anything else. Keep evidence — file:line references, reproduction
 steps, command output — in the `## Evidence` section of that file, never in your
 report back.

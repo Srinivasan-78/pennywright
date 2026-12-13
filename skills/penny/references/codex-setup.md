@@ -184,12 +184,14 @@ or copy the scripts too and point the variable at their new home:
 ```bash
 # machine-wide: a durable home for the package, exported for every session
 mkdir -p ~/.agents/pennywright
-cp -r "$AGENT_KIT"/{scripts,hooks,reference,skills} ~/.agents/pennywright/
+src=$(cd "$AGENT_KIT" && pwd -P); dst=$(cd ~/.agents/pennywright && pwd -P)
+[ "$src" = "$dst" ] || cp -r "$AGENT_KIT"/{scripts,hooks,reference,skills} ~/.agents/pennywright/
 export AGENT_KIT=~/.agents/pennywright     # in your shell profile
 
 # repo-only: keep the package and the variable inside the project
 mkdir -p .agents/pennywright
-cp -r "$AGENT_KIT"/{scripts,hooks,reference,skills} .agents/pennywright/
+src=$(cd "$AGENT_KIT" && pwd -P); dst=$(cd .agents/pennywright && pwd -P)
+[ "$src" = "$dst" ] || cp -r "$AGENT_KIT"/{scripts,hooks,reference,skills} .agents/pennywright/
 export AGENT_KIT="$PWD/.agents/pennywright"   # this shell only, or .envrc
 ```
 

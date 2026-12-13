@@ -27,7 +27,9 @@ Key points:
   IMPLEMENT created but never staged. A new file in an unlisted package is
   invisible to the diff, so its suite would be skipped — and a brand-new
   package is exactly the case where nothing else would catch it. Then add the
-  dependents of everything in that set. PLAN wrote it before the code existed, and a
+  transitive dependents of everything in that set. For each changed root or
+  shared configuration file, add every package that consumes it; if you cannot
+  determine those packages, run the whole suite. PLAN wrote it before the code existed, and a
   blocking review returns to IMPLEMENT rather than PLAN, so a review fix can
   touch a package the list never named. Use the union and say if it grew.
 - Actually start the app and exercise the new behavior (HTTP/CLI/UI as

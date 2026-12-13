@@ -59,5 +59,5 @@ for your own argument; a paragraph is scope creep.
 Stay inside the ranked criteria in your brief. Do not re-litigate the settled
 constraints.
 
-Write only your own file. Keep evidence — file:line references, the commands you
+Write only your own file; do not edit anything else. Keep evidence — file:line references, the commands you
 ran — in the `## Evidence` section of that file, never in your report back.

@@ -87,7 +87,11 @@ and nothing warns you.
 
 ```bash
 mkdir -p .claude/hooks
-cp "$AGENT_KIT/hooks/filter-tool-output.py" .claude/hooks/
+if [ -e .claude/hooks/filter-tool-output.py ]; then
+  echo "Project hook exists. Ask the user before replacing it." >&2
+else
+  cp "$AGENT_KIT/hooks/filter-tool-output.py" .claude/hooks/
+fi
 ```
 
 and point `.claude/settings.json` at `.claude/hooks/filter-tool-output.py`,
@@ -105,11 +109,16 @@ and compare the interpreter in the entry against the one that resolves. A hook
 wired to a path that does not resolve from where the hook runs fails silently,
 and that is the whole failure mode this step exists to avoid.
 
-Verify, in this order — all three, because each catches a different failure:
+Verify, in this order — all three, because each catches a different failure.
+Detect the interpreter first (`python3`, `python`, or `py -3`) and point at
+the hook path you installed (`~/.claude/hooks/filter-tool-output.py` for global,
+`.claude/hooks/filter-tool-output.py` for repo-only scope):
 
 ```bash
-python3 ~/.claude/hooks/filter-tool-output.py --selftest
-echo '{"tool_input":{"command":"npm test"}}' | python3 ~/.claude/hooks/filter-tool-output.py
+PY=$(command -v python3 || command -v python || echo "py -3")
+HOOK=~/.claude/hooks/filter-tool-output.py   # or .claude/hooks/filter-tool-output.py for repo-only
+$PY "$HOOK" --selftest
+echo '{"tool_input":{"command":"npm test"}}' | $PY "$HOOK"
 ```
 
 and `/hooks` in session must list it under `PreToolUse`.
@@ -200,7 +209,7 @@ Each approval prompt costs a turn. Add the read-only commands this kit runs to
 {
   "permissions": {
     "allow": [
-      "Bash(git status)", "Bash(git diff --stat)", "Bash(npm test)"
+      "Bash(git status)", "Bash(git diff --stat)"
     ]
   }
 }

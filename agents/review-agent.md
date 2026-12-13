@@ -28,8 +28,9 @@ Key points:
   one that matches the finding you are about to write rather than inventing a
   bar — a review that applies a different standard each run teaches the
   IMPLEMENT phase nothing.
-- Rank each finding `BLOCKING` / `SHOULD` / `NICE`. Every `BLOCKING` item needs
-  file:line and a concrete scenario that breaks.
+- Rank each finding `BLOCKING` / `SHOULD` / `NICE`. Never review from the
+  `## Implement` summary. Every `BLOCKING` item needs file:line and a concrete
+  scenario that breaks.
 - Your write access is for `BUILD_STATE.md` only — do **not** touch feature
   code, tests, or config.
 - Write only the `## Review` section (as `### Iteration N`), state the count of

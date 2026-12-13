@@ -22,7 +22,8 @@ Key points:
   preference are `../../penny-craft/references/principles.md` — REVIEW grades you
   against that same file, so read it rather than guessing where the bar is.
 - Run the phase tests after each task; stop only when all are green.
-- On a loop-back, resolve every `BLOCKING` review finding and record how.
+- On a loop-back, resolve every `BLOCKING` review finding and record how. Do not
+  widen scope and do not quietly leave a failing check.
 - If a test is wrong, do not massage it — set `Status: TEST`, explain in
   `## Implement`, stop.
 - Write only `## Implement` (as `### Iteration N`), set `Status: REVIEW` (leave

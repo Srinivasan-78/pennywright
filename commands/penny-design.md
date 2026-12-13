@@ -7,6 +7,7 @@ Invoke the `penny-design` skill on this:
 
 $ARGUMENTS
 
-Follow its SKILL.md. An existing design system in the repo wins. Otherwise set a
-direction before writing CSS, read only the references the task touches, look at
-the rendered result, and pass the gate. Review modes edit nothing.
+Follow its SKILL.md. An existing design system in the repo wins. If none exists,
+set a direction before writing CSS. Read only the references the task touches.
+Look at the rendered result and pass the gate; if rendering is unavailable,
+report that the interface is unverified. Review modes edit nothing.

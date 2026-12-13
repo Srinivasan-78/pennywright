@@ -41,6 +41,22 @@ fn estimate_tokens(path: &Path) -> usize {
         .unwrap_or(0)
 }
 
+#[derive(Eq, Hash, PartialEq)]
+enum FileId {
+    #[cfg(unix)]
+    DevIno(u64, u64),
+    Path(PathBuf),
+}
+
+fn file_id(p: &Path) -> FileId {
+    #[cfg(unix)]
+    if let Ok(meta) = fs::metadata(p) {
+        use std::os::unix::fs::MetadataExt;
+        return FileId::DevIno(meta.dev(), meta.ino());
+    }
+    FileId::Path(fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf()))
+}
+
 /// Directories that advertise nothing, so counting them overstates the bill and
 /// sends the user pruning things that were never loaded.
 ///
@@ -154,6 +170,7 @@ fn plugin_dirs(claude_home: &Path, sub: &str) -> Vec<PathBuf> {
 fn count_frontmatter(dirs: &[PathBuf], file_name: Option<&str>) -> (usize, usize) {
     let mut count = 0usize;
     let mut chars = 0usize;
+    let mut seen = HashSet::new();
     for dir in dirs {
         if !dir.exists() {
             continue;
@@ -172,6 +189,9 @@ fn count_frontmatter(dirs: &[PathBuf], file_name: Option<&str>) -> (usize, usize
                 None => name.ends_with(".md"),
             };
             if !matched {
+                continue;
+            }
+            if !seen.insert(file_id(entry.path())) {
                 continue;
             }
             if let Ok(content) = fs::read_to_string(entry.path()) {
@@ -251,8 +271,7 @@ fn build_report(
         if !p.is_file() {
             continue;
         }
-        let canon = fs::canonicalize(&p).unwrap_or_else(|_| p.clone());
-        if !seen.insert(canon) {
+        if !seen.insert(file_id(&p)) {
             continue;
         }
         let tokens = estimate_tokens(&p);

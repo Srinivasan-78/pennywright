@@ -26,7 +26,7 @@ These make the kit look installed while doing nothing. Check them first.
 | A2 | `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` | `=1` | Same, for models. Every agent's `model:` is ignored. |
 | A3 | Filter hook wiring | file exists but no `PreToolUse` entry references it, **or** an entry references a path that does not exist | Either way the filter is inert and nothing tells you. |
 | A4 | `$AGENT_KIT` / `$MISER` | the resolved root **does not exist**, or exists but has no `scripts/` directory. Being set is not enough: `/plugin update` replaces the versioned cache path, so a still-set variable can point at a directory that is gone | Every script path in every skill breaks, and section D then measures nothing while appearing to run. |
-| A5 | Half-pinned agents | a **Sonnet** agent file with `model:` and no `effort:` (Claude), or any Codex file with `model` and no `model_reasoning_effort` | The unset half resolves from a lower-priority source — usually the parent's expensive value. |
+| A5 | Half-pinned agents | a **Sonnet** agent file with `model:` and no `effort:` (Claude), or any Codex file where exactly one of `model` and `model_reasoning_effort` is set | The unset half resolves from a lower-priority source — usually the parent's expensive value (or inherits the parent model). |
 | A6 | Duplicate skills | the same skill `name` in two of `~/.claude/skills`, `.claude/skills`, `~/.agents/skills` | Both are advertised every session; you pay twice for one skill. |
 | A7 | Two installs at once | a plugin install (found by its `.claude-plugin/` marker, not a path pattern) **and** a manual copy at `~/.claude/skills/penny` | Every skill, agent and command is advertised twice — about 2,270 wasted tokens a session — and the two can be different versions, so you cannot tell which instructions an agent followed. |
 | A8 | Version drift | a manual copy whose `~/.claude/.pennywright-version` does not match this package's `.claude-plugin/plugin.json` `version`. A **missing** marker is a warn, not a fail — copies predating the marker have none | The install is advertising instructions from an older release while the docs you are reading describe this one. |
@@ -57,11 +57,17 @@ find ~/.claude/plugins -maxdepth 6 -type d -name '.claude-plugin' \
   done
 ls -d ~/.claude/skills/penny 2>/dev/null                     # manual copy
 cat ~/.claude/.pennywright-version 2>/dev/null               # what the copy is
+# Read version from the detected package manifest when available; a copy
+# containing only scripts, hooks and references has no .claude-plugin/plugin.json.
 # Pass the path as an argument, never interpolate it into the source: a Windows
 # AGENT_KIT is C:\Users\... and those backslashes become invalid escapes inside
 # a JS string literal, so the check dies with a SyntaxError on the platform it
 # is most needed on.
-node -e "console.log(require(require('path').join(process.argv[1],'.claude-plugin','plugin.json')).version)" "$AGENT_KIT"
+if [ -f "$AGENT_KIT/.claude-plugin/plugin.json" ]; then
+  node -e "console.log(require(require('path').join(process.argv[1],'.claude-plugin','plugin.json')).version)" "$AGENT_KIT"
+else
+  echo "version cannot be confirmed (no .claude-plugin/plugin.json in AGENT_KIT)"
+fi
 ```
 
 A plugin install needs no version marker: the `version` in its own
@@ -97,7 +103,7 @@ setting the user cannot fix.
 | B9 | `MAX_THINKING_TOKENS` | **absent.** If present, warn: it is ignored on adaptive-reasoning models, so it reads as a cap while doing nothing. Offer removal. |
 | B10 | Agents present | 14 in `agents/`, each with `model:` and a `tools:` allowlist |
 | B11 | Skills present | 5 (`penny`, `penny-build`, `penny-design`, `penny-craft`, `penny-miser`) |
-| B12 | Hook selftest | the detected interpreter (see below) runs `~/.claude/hooks/filter-tool-output.py --selftest` and exits 0 |
+| B12 | Hook selftest | the detected interpreter (see below) runs the hook script resolved from the effective `PreToolUse` entry (`--selftest`) and exits 0 |
 | B12a | Interpreter match | the interpreter in the `PreToolUse` command in settings.json is the one that actually works. Fail if settings says `python3` and only `python` or `py -3` resolves: the hook then silently never runs |
 | B13 | Project `CLAUDE.md` size | under 200 lines and ~2.5k tokens. Warn above either: it is re-sent on every turn of every session, so it is the one file whose size multiplies by your whole workload. Offer `/penny-miser compress`, and check whether a build loop has been appending to it — REMEMBER is capped at 5 lines a run for this reason |
 
@@ -165,8 +171,8 @@ whatever was at the bottom never loads.
 Configuration is intent. These are outcomes.
 
 ```bash
-node "$AGENT_KIT/scripts/miser-bench.mjs" report --since 7d
-node "$AGENT_KIT/scripts/miser-bench.mjs" session latest
+node "$AGENT_KIT/scripts/miser-bench.mjs" report --since 7d          # or --codex on Codex installs
+node "$AGENT_KIT/scripts/miser-bench.mjs" session latest              # Claude only; skip on Codex-only installs (per-session measurement unavailable)
 bash "$AGENT_KIT/scripts/context-report.sh"
 ```
 
@@ -175,7 +181,7 @@ bash "$AGENT_KIT/scripts/context-report.sh"
 | cache read share | > 90%; under ~80% is a problem | Something mutates the prompt prefix mid-session — an edited CLAUDE.md, a toggled MCP server, a mid-session model switch. Model routing is irrelevant until this is fixed. `/penny-miser session`. |
 | eff input / turn | trending down after setup | The dominant term. `/penny-miser audit` ranks the sinks. |
 | thinking share of output | < ~35% on routine work | Effort too high for what you mostly do. `/penny-miser model`. |
-| always-on tokens | < ~3k | The kit itself is ~2.3k of that (measured: 539 for 5 skill descriptions, 1,566 for 14 agents, 165 for 11 commands), so a target under that is unreachable while it is installed. Above ~3k the excess is yours: MCP schemas, CLAUDE.md, skills you never fire. `/penny-miser audit`. |
+| always-on tokens | < ~3k | The kit itself is ~2.3k of that (estimated: 539 for 5 skill descriptions, 1,566 for 14 agents, 165 for 11 commands), so a target under that is unreachable while it is installed. Above ~3k the excess is yours: MCP schemas, CLAUDE.md, skills you never fire. `/penny-miser audit`. |
 
 No session logs yet → report `skip` for section D and say there is nothing to
 measure, rather than reporting zeros as if they were healthy.

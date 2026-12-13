@@ -25,11 +25,12 @@ chmod +x ~/.claude/hooks/filter-tool-output.py
 }
 ```
 
-Verify: `/hooks` lists it under PreToolUse; `claude --debug` shows `modified tool input keys: [command]` on a rewritten command. Test offline:
+Verify: `/hooks` lists it under PreToolUse; `claude --debug` shows `modified tool input keys: [command]` on a rewritten command. Detect the Python interpreter first (`python3` on Linux/macOS; `python` or `py -3` on Windows), then test offline:
 
 ```bash
-python3 ~/.claude/hooks/filter-tool-output.py --selftest                      # 18 cases + 2 structural guards per rule
-echo '{"tool_input":{"command":"npm test"}}' | python3 ~/.claude/hooks/filter-tool-output.py
+PY=$(command -v python3 || command -v python || echo "py -3")
+$PY ~/.claude/hooks/filter-tool-output.py --selftest                      # 18 cases + 2 structural guards per rule
+echo '{"tool_input":{"command":"npm test"}}' | $PY ~/.claude/hooks/filter-tool-output.py
 ```
 
 ## What it rewrites

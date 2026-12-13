@@ -7,8 +7,8 @@ Invoke the `penny-build` skill for browser work only. Do not start its loop.
 
 $ARGUMENTS
 
-Follow `skills/penny-build/references/playwright.md`, reading only the section
-the mode names.
+Follow `skills/penny-build/references/playwright.md`, reading the section or
+sections needed to answer the mode and target.
 
 | Mode | Section |
 |------|---------|

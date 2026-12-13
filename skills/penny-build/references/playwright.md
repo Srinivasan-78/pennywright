@@ -167,7 +167,7 @@ missing system libraries — `npx playwright install --with-deps` on Linux.
 
 ## 6. Examples
 
-In `examples/`. They target `example.com` to show patterns, so change the URLs and
+In `../examples/`. They target `example.com` to show patterns, so change the URLs and
 selectors before expecting them to pass.
 
 | File | Shows |
@@ -181,9 +181,13 @@ selectors before expecting them to pass.
 | `07-performance.spec.ts` | load timing, web vitals |
 
 ```bash
-# Resolve AGENT_KIT first, or this expands to /skills/... and copies nothing.
-# Fallbacks, in order: $MISER, ~/.claude/pennywright, two levels above this skill.
-: "${AGENT_KIT:=${MISER:-$HOME/.claude/pennywright}}"
+# Resolve AGENT_KIT to the installed kit root before copying.
+if [ -z "${AGENT_KIT:-}" ]; then
+  for cand in "${MISER:-}" "$HOME/.claude/pennywright" "$(cd ../.. 2>/dev/null && pwd)"; do
+    [ -n "$cand" ] && [ -d "$cand/skills/penny-build/examples" ] && { AGENT_KIT="$cand"; break; }
+  done
+fi
+mkdir -p e2e
 cp "$AGENT_KIT"/skills/penny-build/examples/*.spec.ts e2e/
 ```
 

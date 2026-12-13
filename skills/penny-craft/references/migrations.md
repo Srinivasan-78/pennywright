@@ -16,19 +16,23 @@ you stop there.
 
 1. **Expand.** Add the new shape beside the old. Nothing reads it yet. Additive
    only: a nullable column, a new table, a new field the old code ignores.
-2. **Migrate.** Deploy dual-writing code — **both columns in one transaction,
-   never two statements.** Split across transactions, a writer can commit the
+2. **Migrate.** Deploy dual-writing code — **write both shapes in one transaction;
+   never commit them separately.** Split across transactions, a writer can commit the
    old column and crash before the new one, leaving a row that passed the
    comparison permanently inconsistent and invisible to it. Then **wait for
    every old-only writer to drain** before the backfill's final comparison. During a rolling deploy an
    instance still running the old code can update an already-compared row,
    touching only the old column — and the read switch then serves a stale new
    value. Confirm no old-version instance is serving and no transaction it
-   started is still open; only then backfill, compare, and fix the difference.
+   started is still open; only then backfill, compare, repair each differing row
+   under a lock or with a conditional update, and repeat the comparison until it
+   is clean.
 3. **Contract.** Switch reads to the new shape and deploy. Wait for old readers
-   to drain, then **deploy a version that writes only the new shape and verify
-   it is the only one running.** Only after that, drop the old column: dropping
-   it while any instance still dual-writes makes every one of those writes fail.
+   to drain, make the old column accept omitted values and verify inserts succeed
+   (preserving the required rollback path), then **deploy a version that writes
+   only the new shape and verify it is the only one running.** Only after that,
+   drop the old column: dropping it while any instance still dual-writes makes
+   every one of those writes fail.
 
    **The rollback window closes at the new-only-write deploy, not at the drop.**
    From the moment a write touches only the new column, rolling back to a

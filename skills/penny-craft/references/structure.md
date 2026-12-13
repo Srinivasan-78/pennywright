@@ -82,13 +82,16 @@ alone:
 
 1. **Add** the new shape beside the old.
 2. **Write both**, read the old.
-3. **Backfill** and compare.
-4. **Read** the new.
-5. **Remove** the old.
+3. **Backfill** and compare existing data.
+4. **Read** the new — switch reads only after old-only queued events have
+   drained, or keep the new reader compatible with them.
+5. **Remove** the old shape only after all supported callers have migrated, or
+   retain it in a supported API version.
 
 Each step deploys by itself, but they are not all reversible. **Steps 1 to 3
-revert freely. The rollback window closes the moment writes stop maintaining
-the old shape, and step 5 is final.** From that point, rolling back to a
+can be rolled back while reads use the old shape (if old-only writes resume,
+repeat the backfill and comparison before switching reads). The rollback window
+closes the moment writes stop maintaining the old shape, and step 5 is final.** From that point, rolling back to a
 version that reads the old shape serves stale data — the old field still
 exists, so nothing errors and nothing tells you. After step 5 the same rollback
 fails outright, on a field that is gone.

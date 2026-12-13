@@ -88,7 +88,7 @@ function emptyAcc() {
     turns: 0, input: 0, cacheRead: 0, cacheWrite: 0, output: 0, thinking: 0,
     toolCalls: 0, tools: {}, models: {}, perModel: {}, first: null, last: null,
     userMsgs: 0, sidechainTurns: 0, sidechainTotal: 0, toolResultTokens: 0, dupSkipped: 0,
-    byAgent: {},
+    byAgent: Object.create(null),
   };
 }
 
@@ -120,7 +120,9 @@ function scan(file, { mainOnly = false } = {}) {
   // when present rather than assumed absent.
   const subDir = path.join(file.slice(0, -'.jsonl'.length), 'subagents');
   const files = [file, ...safeReaddir(subDir).filter((f) => f.endsWith('.jsonl')).map((f) => path.join(subDir, f))];
-  const raw = files.map((f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return ''; } }).join('\n');
+  let readErrors = 0;
+  const raw = files.map((f) => { try { return fs.readFileSync(f, 'utf8'); } catch { readErrors++; return ''; } }).join('\n');
+  acc.readErrors = readErrors;
 
   const seen = new Set();
   for (const line of raw.split('\n')) {
@@ -412,7 +414,7 @@ function subAcc(b, a) {
   d.shrank = ACC_KEYS.some((key) => (b[key] || 0) < (a[key] || 0));
   for (const key of ACC_KEYS) d[key] = Math.max(0, (b[key] || 0) - (a[key] || 0));
   for (const [name, g] of Object.entries(b.byAgent || {})) {
-    const ag = (a.byAgent || {})[name] || {};
+    const ag = a.byAgent && Object.hasOwn(a.byAgent, name) ? a.byAgent[name] : {};
     const t = (d.byAgent[name] ||= emptyAgent());
     for (const key of ['turns', 'input', 'cacheRead', 'cacheWrite', 'output', 'thinking']) {
       t[key] = Math.max(0, (g[key] || 0) - (ag[key] || 0));
@@ -477,6 +479,7 @@ function report() {
   }
   if (has('json')) {
     console.log(JSON.stringify(rows.map((r) => ({ project: r.project, id: r.id, ...r.acc })), null, 2));
+    if (rows.some((r) => r.acc.readErrors > 0)) console.error('warning: one or more main or subagent log reads failed; totals may be incomplete.');
     return;
   }
   const sum = sumAcc(rows.map((r) => r.acc));
@@ -488,6 +491,7 @@ function report() {
   printRatios(sum);
   if (has('by-agent')) printByAgent(sum);
   if (cost(sum) === null) console.log(`\n(no prices in ${path.basename(RATES_FILE)} — tokens only. Fill it in for $ columns.)`);
+  if (rows.some((r) => r.acc.readErrors > 0)) console.error('warning: one or more main or subagent log reads failed; totals may be incomplete.');
 }
 
 function sessionCmd() {

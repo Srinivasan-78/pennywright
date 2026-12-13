@@ -132,10 +132,10 @@ import json, os, sys
 # nothing -- silently, because the error goes to /dev/null.
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(newline="\n")
-# Normalise both sides before comparing: on Windows normpath returns
-# backslashes while the shell passes forward slashes, so an unnormalised
-# prefix test rejects every declared path.
-root = os.path.normpath(os.path.abspath(sys.argv[1]))
+# Resolve symlinks on both sides before comparing: normpath/abspath alone leaves
+# a symlinked directory inside root looking contained even when it points
+# outside the plugin, and on Windows normpath returns backslashes.
+root = os.path.realpath(sys.argv[1])
 key = sys.argv[2]
 try:
     declared = json.load(open(os.path.join(root, ".claude-plugin", "plugin.json"))).get(key)
@@ -145,10 +145,10 @@ except Exception:
 for entry in ([declared] if isinstance(declared, str) else declared or []):
     if not isinstance(entry, str):
         continue
-    path = os.path.normpath(os.path.join(root, entry))
+    path = os.path.realpath(os.path.join(root, entry))
     if os.path.commonpath([root, path]) == root and os.path.exists(path):
         # Forward slashes: `find` under Git Bash cannot use a backslash path,
-        # and normpath produces one on Windows.
+        # and realpath produces one on Windows.
         print(path.replace(os.sep, "/"))
 PY
   done
@@ -160,9 +160,12 @@ while IFS= read -r d; do [ -n "$d" ] && PLUGIN_CMD_DIRS+=("$d"); done < <(plugin
 
 count_frontmatter() { # pattern dir... -> "count<TAB>tokens"
   local pat="$1"; shift
-  local count=0 chars=0 f
+  local count=0 chars=0 f real seen=$'\n'
   while IFS= read -r f; do
     [ -f "$f" ] || continue
+    real=$(fileid "$f")
+    case "$seen" in *$'\n'"$real"$'\n'*) continue ;; esac
+    seen+="$real"$'\n'
     count=$(( count + 1 ))
     chars=$(( chars + $(awk '/^---[[:space:]]*$/{n++; next} n==1' "$f" | wc -c) ))
   done < <(find "$@" -name "$pat" "${PRUNE[@]}" 2>/dev/null)
@@ -175,7 +178,7 @@ read -r SK_N SK_T < <(count_frontmatter "SKILL.md" "$CLAUDE_HOME/skills" "$CLAUD
 read -r AG_N AG_T < <(count_frontmatter "*.md" "$CLAUDE_HOME/agents" "$PWD/.claude/agents" ${PLUGIN_AGENT_DIRS[@]+"${PLUGIN_AGENT_DIRS[@]}"})
 [ "${AG_N:-0}" -gt 0 ] && add "$AG_T" "$AG_N subagent definitions" "name + description listed every session"
 
-CMD_N=$(find "$CLAUDE_HOME/commands" "$PWD/.claude/commands" ${PLUGIN_CMD_DIRS[@]+"${PLUGIN_CMD_DIRS[@]}"} -name '*.md' "${PRUNE[@]}" 2>/dev/null | wc -l)
+read -r CMD_N _ < <(count_frontmatter "*.md" "$CLAUDE_HOME/commands" "$PWD/.claude/commands" ${PLUGIN_CMD_DIRS[@]+"${PLUGIN_CMD_DIRS[@]}"})
 [ "${CMD_N:-0}" -gt 0 ] && add $(( CMD_N * 15 )) "$CMD_N slash commands" "rough estimate, ~15 tokens of listing each"
 
 # ------------------------------------------------------------------ mcp servers

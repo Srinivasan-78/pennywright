@@ -166,9 +166,11 @@ tokens is **not measured yet**, and nobody should quote a number for it from
 this file. It depends almost entirely on how much repo each member reads, which
 is why the protocol bounds that rather than the run count.
 
-To measure your own:
+To measure your own (Claude Code):
 `node "$AGENT_KIT/scripts/miser-bench.mjs" session latest --by-agent` after a
 council, and read the six `council-*` rows. Record it in `.penny/bench.md`.
+For Codex councils, per-agent measurement is unavailable (`session latest`
+reads Claude logs only).
 
 Eleven runs is worth it for a decision you will live with for a year, and
 absurd for one you will revisit next week.

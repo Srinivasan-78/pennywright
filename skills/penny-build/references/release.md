@@ -69,12 +69,13 @@ In this order, and the third step is the one people skip:
 1. **Tag** the commit you tested, not `HEAD`. If anything landed since, either
    re-run the checks or tag the earlier commit.
 2. **Build the artifact from the tag itself**, in a clean tree — a fresh clone
-   or `git checkout <tag>`, so nothing uncommitted and no stale build output can
-   get in. Check out the tag explicitly rather than building where you stand:
-   if you tagged the tested commit A while HEAD has moved to B, a "clean"
-   build still produces B. The artifact then contains untested code and does not
-   match the tag people will read it from, which is the one discrepancy nobody
-   goes looking for.
+   or a new clean `git worktree` at `<tag>`, so nothing uncommitted and no stale
+   ignored build output can get in (`git checkout <tag>` keeps ignored build
+   artifacts on disk). Check out the tag in that clean tree rather than
+   building where you stand: if you tagged the tested commit A while HEAD has
+   moved to B, a "clean" build still produces B. The artifact then contains
+   untested code and does not match the tag people will read it from, which is
+   the one discrepancy nobody goes looking for.
 3. **Verify the artifact, not the source.** This is the whole point: the tests
    passed against your working tree, which is not what you are shipping.
    - Install it the way a user would, into an empty directory.

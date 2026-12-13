@@ -98,7 +98,7 @@ test.describe('API Interception @example', () => {
       page.click('button[type="submit"]'),
     ]);
 
-    expect(capturedRequests.length).toBeGreaterThan(0);
+    await expect.poll(() => capturedRequests.length).toBeGreaterThan(0);
     // Assert the payload outright. Wrapping it in `if (postData)` means a
     // request that sent no body passes this test silently.
     expect(request.postData()).toContain('email');

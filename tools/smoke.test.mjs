@@ -391,11 +391,23 @@ function buildContextFixture(root) {
   for (const n of ['c1', 'c2']) write(path.join(ch, 'commands', `${n}.md`), '---\ndescription: fixture command\n---\n\nbody\n');
 
   // An installed plugin: its skill, agent and command all count.
+  // Also declare an already-default agent path to verify directory/file overlap
+  // is deduplicated rather than counted twice.
   const plug = path.join(ch, 'plugins', 'cache', 'mkt', 'plug', '1.0.0');
-  write(path.join(plug, '.claude-plugin', 'plugin.json'), '{"name":"plug"}');
+  write(path.join(plug, '.claude-plugin', 'plugin.json'), JSON.stringify({
+    name: 'plug',
+    agents: ['./agents/pa.md'],
+  }));
   write(path.join(plug, 'skills', 'ps', 'SKILL.md'), skill('ps'));
   write(path.join(plug, 'agents', 'pa.md'), agent('pa'));
   write(path.join(plug, 'commands', 'pc.md'), '---\ndescription: fixture command\n---\n\nbody\n');
+
+  // Hard-linked CLAUDE.md and AGENTS.md in workdir must count as one memory file.
+  // (Unix exposes dev/ino in stable Rust std::os::unix::fs::MetadataExt.)
+  if (process.platform !== 'win32') {
+    write(path.join(workdir, 'CLAUDE.md'), '# work memory\n');
+    fs.linkSync(path.join(workdir, 'CLAUDE.md'), path.join(workdir, 'AGENTS.md'));
+  }
 
   // The marketplaces/ decoy: a catalogue clone of plugins that are NOT
   // installed. Counting it is what reported 335 skills on a real machine.
@@ -452,8 +464,10 @@ test('context-report.sh counts each source exactly once', () => {
   assert.equal(countFrom(rows, 'subagent definitions'), e.agents, 'plugin agents count, including a manifest-declared path; decoys do not');
   assert.equal(countFrom(rows, 'slash commands'), e.commands, 'plugin commands count, including a manifest-declared path');
   assert.equal(shellReport.mcpServers, e.mcpServers);
-  // One row per memory file, and CLAUDE.md is not counted twice.
-  assert.equal(rows.filter((x) => /CLAUDE\.md$/i.test(x.source.trim())).length, 1);
+  // One row per memory file: home CLAUDE.md is not counted twice, and hard-linked
+  // workdir CLAUDE.md + AGENTS.md count once on Unix.
+  assert.equal(rows.filter((x) => /CLAUDE\.md$/i.test(x.source.trim())).length, process.platform !== 'win32' ? 2 : 1);
+  assert.equal(rows.filter((x) => /AGENTS\.md$/i.test(x.source.trim())).length, 0);
   assert.ok(rows.some((x) => x.source.includes('import:')), 'the @import is counted');
   assert.ok(shellReport.estimatedAlwaysOnTokens > 0);
 });
@@ -534,6 +548,33 @@ test('audit reports a missing pillar', () => {
   });
   assert.equal(r.status, 1, 'a missing pillar must fail the audit');
   assert.match(r.stdout, /penny-craft: pillar is missing/);
+});
+
+test('audit catches Claude-only cap removal in mirror drift check', () => {
+  const r = auditFixture((dir) => {
+    const p = path.join(dir, 'agents', 'scout-agent.md');
+    fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(/\s*\|\s*head -30/, ''));
+  });
+  assert.equal(r.status, 1, 'removing a cap on Claude side only must fail the audit');
+  assert.match(r.stdout, /missing cap cmd:30/);
+});
+
+test('audit catches removed /miser-* command with arguments', () => {
+  const r = auditFixture((dir) => {
+    const p = path.join(dir, 'skills', 'penny-miser', 'references', 'bench.md');
+    fs.appendFileSync(p, '\nRun `' + '/miser-' + 'setup hooks`.\n');
+  });
+  assert.equal(r.status, 1, 'removed /miser-setup with args must fail the audit');
+  assert.match(r.stdout, /skill merged into penny-miser/);
+});
+
+test('audit rejects pasted third-party license markers in pillar references', () => {
+  const r = auditFixture((dir) => {
+    const p = path.join(dir, 'skills', 'penny-craft', 'references', 'guard.md');
+    fs.appendFileSync(p, '\nSPDX-License-Identifier: MIT\n');
+  });
+  assert.equal(r.status, 1, 'pasted third-party license marker must fail the audit');
+  assert.match(r.stdout, /third-party/);
 });
 
 // ----------------------------------------------------------------- teardown

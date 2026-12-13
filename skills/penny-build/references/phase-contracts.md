@@ -17,6 +17,8 @@ missing, carry on without it and note that in your section.
 structure, test setup, and conventions. Do not read the whole codebase — sample
 enough to plan accurately.
 
+**Read:** `## Request`, and `.penny/notes.md` when it exists (include relevant notes in the plan).
+
 **Do:**
 - Restate the goal in one paragraph and list explicit non-goals.
 - For greenfield: choose the stack and justify it in 2–3 lines; define the
@@ -40,9 +42,9 @@ enough to plan accurately.
   `turbo run test --filter=...[HEAD]`, `cargo tree -i`, `pnpm why`), which
   already computes the closure.
 
-  A changed **root config** is the case the graph misses: a shared tsconfig,
-  jest preset, lint config or CI script is not a workspace package, so it has
-  no dependents to walk, yet every package that extends it is affected. List
+  A changed **shared file outside a workspace package, at any path** — a shared tsconfig,
+  jest preset, lint config or CI script — is not a workspace package, so it has
+  no dependents to walk, yet every package that loads it is affected. List
   those packages explicitly, or drop the `Packages:` line entirely and let the
   whole suite run — and say which you did. A `Packages:` line that lists only the edited package is worse than no
   line at all, because it silences the full-suite fallback.
@@ -170,7 +172,9 @@ scenario. State the count of unresolved `BLOCKING` findings.
   `git diff --name-only <Baseline>` **and `git status --porcelain`** — a file
   IMPLEMENT created but never staged does not appear in the diff, and a
   brand-new package is exactly where nothing else would catch it. Add their
-  dependents, and union that with `Packages:`. If the union is larger, say so in `## Verify` and use the union.
+  transitive dependents and every package that consumes each changed root or
+  shared configuration file (if you cannot determine those packages, run the
+  whole suite), and union that with `Packages:`. If the union is larger, say so in `## Verify` and use the union.
   Without this the loop can report PASS having never run the tests for a
   package it changed.
 - Run the **full** test suite, not just the phase tests. "Full" means every

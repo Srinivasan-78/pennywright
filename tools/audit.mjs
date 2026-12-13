@@ -597,8 +597,13 @@ for (const t of CTOML) {
   // shows up as a missing verb.
   const bans = (s) => {
     const out = new Set();
-    for (const m of s.matchAll(/\b(?:never|do\s+not|don't)\s+\**([a-z]+)/gi)) {
-      out.add(m[1].toLowerCase().replace(/s$/, ''));
+    const clean = s.replace(/\*\*/g, '');
+    for (const m of clean.matchAll(/\b(?:never|do\s+not|don't)\s+([a-z]+)/gi)) {
+      const v = m[1].toLowerCase().replace(/s$/, '');
+      // Past-tense / descriptive observations ("never touched", "never tested",
+      // "do not sum", "never Met-by-assumption") are not prohibitions.
+      if (['sum', 'tested', 'touched', 'met'].includes(v)) continue;
+      out.add(v);
     }
     return out;
   };
@@ -608,14 +613,24 @@ for (const t of CTOML) {
     const claude = read(p('agents', a));
     const codex = read(p('codex', 'agents', t));
     if (/^#\s*codex-differs:\s*\S/m.test(codex)) continue;
-    const body = (s) => s.replace(/^---[\s\S]*?^---/m, '').replace(/^description\s*=[\s\S]*?\n(?=[a-z_]+\s*=)/m, '');
+    const body = (s) => {
+      const m = s.match(/developer_instructions\s*=\s*"""([\s\S]*?)"""/);
+      if (m) return m[1];
+      return s.replace(/^---[\s\S]*?^---/m, '');
+    };
     const [cc, xc] = [caps(body(claude)), caps(body(codex))];
     for (const c of cc) {
       if (!xc.has(c)) add('drift', `codex/agents/${t}: missing cap ${c} from agents/${a}`);
     }
+    for (const c of xc) {
+      if (!cc.has(c)) add('drift', `agents/${a}: missing cap ${c} from codex/agents/${t}`);
+    }
     const [cb, xb] = [bans(body(claude)), bans(body(codex))];
     for (const b of cb) {
       if (!xb.has(b)) add('drift', `codex/agents/${t}: missing prohibition "${b}" from agents/${a}`);
+    }
+    for (const b of xb) {
+      if (!cb.has(b)) add('drift', `agents/${a}: missing prohibition "${b}" from codex/agents/${t}`);
     }
   }
 }
@@ -648,9 +663,16 @@ try {
   if (mkt.plugins?.[0]?.source !== './') add('json', `marketplace source="${mkt.plugins?.[0]?.source}"`);
 } catch { /* reported above */ }
 
-for (const f of ['scripts/context-report.sh', 'scripts/miser-bench.mjs', 'hooks/filter-tool-output.py', 'reference/techniques.md']) {
+for (const f of ['scripts/context-report.sh', 'scripts/miser-bench.mjs', 'hooks/filter-tool-output.py', 'scripts/rates.json']) {
   if (!fs.existsSync(p(f))) add('substrate', `${f} missing — a skill invokes it`);
   else if (!fs.statSync(p(f)).size) add('substrate', `${f} is empty`);
+  const tm = p('tokenmiser', f);
+  if (fs.existsSync(p('tokenmiser')) && (!fs.existsSync(tm) || !fs.readFileSync(p(f)).equals(fs.readFileSync(tm)))) {
+    add('substrate', `${f} drifted from tokenmiser/${f}`);
+  }
+}
+if (!fs.existsSync(p('skills/penny-craft/references/guard.md'))) {
+  add('substrate', 'skills/penny-craft/references/guard.md missing');
 }
 
 // --------------------------------------------------------- 11. codex samples
@@ -670,7 +692,7 @@ const STALE = [
   [/\/kit-(setup|doctor|help)\b/, 'pre-rename command name'],
   [/bin\/(penny|loop)\.mjs/, 'deleted installer'],
   [/npx (github:|tokenmiser)/, 'deleted install path'],
-  [/\/miser-[a-z]+`/, 'skill merged into penny-miser'],
+  [/`\/miser-[a-z]+\b/, 'skill merged into penny-miser'],
   [/\bskills\/(miser-|penny-(kit|council|playwright))/, 'skill merged into a pillar'],
   [/`penny-(kit|council|playwright)` skill/, 'skill merged into a pillar'],
   [/@authormark v1 -- do not remove/, 'removed watermark header'],
@@ -686,6 +708,33 @@ for (const f of ALL.filter((x) => /\.(md|sample|toml|json|sh|py|mjs|rs|ya?ml)$/.
   if (rel(f) === 'tools/audit.mjs') continue;   // this file names them on purpose
   const src = read(f);
   for (const [re, why] of STALE) if (re.test(src)) add('stale', `${rel(f)}: ${re.source} (${why})`);
+}
+
+// -------------------------------------------------- 13. third-party paste guard
+// "Pillars are written here." Fail on pasted third-party license/copyright
+// markers in shipped skills, agents, commands, and Codex mirrors.
+{
+  const MARKERS = [
+    /MIT License/,
+    /Permission is hereby granted/,
+    /Copyright \(c\)/,
+    /SPDX-License-Identifier/,
+  ];
+  const shipped = ALL.filter((x) => {
+    const r = rel(x);
+    return (
+      (r.startsWith('skills/') && r.endsWith('.md')) ||
+      (r.startsWith('agents/') && r.endsWith('.md')) ||
+      (r.startsWith('commands/') && r.endsWith('.md')) ||
+      (r.startsWith('codex/agents/') && r.endsWith('.toml'))
+    );
+  });
+  for (const f of shipped) {
+    const src = read(f);
+    for (const re of MARKERS) {
+      if (re.test(src)) add('third-party', `${rel(f)}: contains pasted third-party marker ${re.source}`);
+    }
+  }
 }
 
 // -------------------------------------------------------------- 13. hygiene

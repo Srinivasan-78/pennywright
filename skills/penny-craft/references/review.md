@@ -4,7 +4,9 @@ Read-only. Report findings; do not fix them unless asked.
 
 ## Reviewing a diff
 
-**Get the real diff.** `git diff <base>` plus untracked files from
+**Get the real diff.** `git diff "$(git merge-base HEAD <base>)"` (comparing against
+the merge-base commit so target-branch advances do not appear as reversals),
+plus working-tree changes separately when needed and untracked files from
 `git status --porcelain`. Review the code, never the author's summary of it: the
 summary describes what they meant to do.
 

@@ -103,10 +103,10 @@ physical property does not: the gap that sat beside the icon ends up on the
 wrong side of it. One pass of search-and-replace now costs nothing; retrofitting
 it after a page is built means touching every rule. See `references/layout.md`.
 
-**Render once with pseudo-localization before you believe it works.** Replace
-every string with an accented, padded version of itself — `[Ŝàṽé Ĉĥàñĝéŝ……]` —
-and look at the page. In one pass this shows you the clipped buttons, the
-hard-coded English, the strings concatenated in code, and the text baked into
+**Render once with pseudo-localization before you believe it works.**
+Pseudo-localize translation-catalog entries through the normal localization
+path — `[Ŝàṽé Ĉĥàñĝéŝ……]` — leave hard-coded strings unchanged, and look at the
+page. In one pass this shows you the clipped buttons, the hard-coded English, the strings concatenated in code, and the text baked into
 images. All four are invisible while the only locale is English, and all four
 are expensive once translators are waiting.
 

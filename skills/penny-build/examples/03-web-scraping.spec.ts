@@ -54,7 +54,7 @@ test.describe('Web Scraping @example', () => {
       // `…/listings?page=2`: the page number is in the query string, and a
       // glob's `**/` wants a path separator before it. The wait would time out
       // on a working site.
-      await page.waitForURL(new RegExp(`[?&]page=${currentPage + 1}(?:&|$)`));
+      await page.waitForURL(new RegExp(`[?&]page=${currentPage + 1}(?:[&#]|$)`));
       currentPage++;
     }
 

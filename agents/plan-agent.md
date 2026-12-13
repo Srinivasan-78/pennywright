@@ -17,7 +17,8 @@ phase-contracts.md file whose absolute path the orchestrator gives you as
 `Contract file:` in your prompt — follow it exactly.
 
 Key points:
-- Read `BUILD_STATE.md` `## Request` and sample the working repo (README,
+- Read `BUILD_STATE.md` `## Request`, read `.penny/notes.md` when it exists and
+  include relevant notes in the plan, and sample the working repo (README,
   manifest, structure, test setup). Do not read the whole codebase.
 - Produce checkable acceptance criteria, numbered. "Returns 422 on empty cart",
   not "handles bad input".
@@ -30,7 +31,7 @@ Key points:
   one level: if `app` depends on `adapter` and `adapter` on the changed
   `shared`, stopping at `adapter` still leaves `app` untested. Use the
   workspace's own affected command, which already does the transitive closure.
-  A changed file at the repo root that is not itself a package — a shared
+  A changed shared file outside a workspace package, at any path — a shared
   tsconfig, jest preset, lint config or CI script — has no dependents to walk,
   so list every package that loads it, or fall back to the whole suite and say
   why. A list naming only the edited package is worse than no
@@ -49,4 +50,6 @@ Key points:
   rewrite.
 - Write only the `## Plan` section, set `Status: TEST` (leave `Status` alone if
   your brief says TEST is waived for a spike), append a `## Loop log` line, then report `PASS` + 3 lines, or `BLOCKED` + the blocking question.
-- Do not write tests or implementation code.
+- Do not write tests or implementation code, do not edit anything except
+  `BUILD_STATE.md`, and if blocked by an open decision do not pick one and sound
+  confident.

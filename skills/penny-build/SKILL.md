@@ -5,7 +5,9 @@ description: >-
   verify, remember, improve), each phase a bounded subagent. Also covers browser
   testing and automation with Playwright. Use to build an app, add a feature, fix
   a bug or refactor rigorously: "build an app", "add this feature properly", "TDD
-  this", "use the loop", "set up playwright", "browser test", "e2e tests".
+  this", "use the loop", "set up playwright", "browser test", "e2e tests". NOT
+  FOR design-only work, reviews without implementation, or token-cost analysis;
+  use penny-design, penny-craft, or penny-miser respectively.
 ---
 
 # Build App — the 7-phase agentic loop
@@ -64,34 +66,32 @@ header first and branch on `Status`:**
   user prefers.
 - **`Status: DONE` and the user said `resume` with no new request** → say the
   run already finished and stop. Do not invent work.
-- **Any live phase** → resume it with the steps below.
+- **Any live phase** → resume only when the user wants to continue the existing
+  request. If the user supplies a replacement request, ask whether to archive
+  the active run and start fresh. Do not spawn a phase until that choice is
+  clear.
 
-1. **Read only the header**, the first ~10 lines: `Status`, `Iteration`,
-   `Baseline`. Nothing else. The state file grows every iteration — three
-   iterations of a real feature is thousands of lines of logs and diffs, which
-   is deliberate, because that evidence is in the file precisely so it is not
-   in your context. Reading it whole to find out where you are costs more than
-   the next phase will.
-2. **Check the last phase actually finished.** Read the final line of
-   `## Loop log` and compare it to `Status`. Every phase appends a Loop-log line
-   as its last act, so:
-   - the log's latest transition matches `Status` → the phase completed, go to 3;
-   - `Status` names a phase with **no** Loop-log line for this iteration → that
-     phase was interrupted part-way. **Re-run it from scratch.** Do not continue
-     it: a half-written section looks like a finished one to the next phase, and
-     IMPLEMENT resuming its own partial work is how a loop silently skips the
-     tests it never ran.
-3. **Re-apply the previous phase's gate before spawning.** A subagent writes the
-   next `Status` as part of its own hand-off, so a run that stopped between that
-   write and your gate check looks identical to one you already gated. Resuming
-   on `Status` alone would skip it. Re-read the previous phase's section and
-   apply its gate from "Loop-back rules" below: if REVIEW left unresolved
-   BLOCKING findings, go back to IMPLEMENT rather than forward to VERIFY. The
-   gate is cheap; a skipped gate is the whole point of the loop lost.
-   Re-applying a gate never changes `Iteration`. The loop-back rules increment
-   it when REVIEW sends work back for the first time; doing it again on resume
-   would number one loop-back twice and make the `## Loop log` disagree with
-   the `### Iteration N` headings the phases wrote.
+1. **Read only the header**, the first ~10 lines: `Status`, `Active`, `Gate`,
+   `Iteration`, `Baseline`. Nothing else. The state file grows every iteration
+   — three iterations of a real feature is thousands of lines of logs and diffs,
+   which is deliberate, because that evidence is in the file precisely so it is
+   not in your context. Reading it whole to find out where you are costs more
+   than the next phase will.
+2. **Check `Active` before trusting `Status`.** Set `Active: <PHASE>` before
+   spawning a phase and clear it to `Active: none` only after its hand-off and
+   `## Loop log` line finish. If `Active` names a phase (not `none`), that
+   phase was interrupted part-way — **re-run it from scratch** even if it
+   already wrote the next `Status`. Do not continue it: a half-written section
+   looks like a finished one to the next phase, and IMPLEMENT resuming its own
+   partial work is how a loop silently skips the tests it never ran.
+3. **Check `Gate` before spawning.** Set `Gate: pending` when a phase finishes
+   its hand-off, and `Gate: applied` after applying the gate and any loop-back
+   `Iteration` update. If `Gate: pending` on resume, re-read the previous
+   phase's section, apply its gate from "Loop-back rules" below and any pending
+   `Iteration` increment or reset **once**, and set `Gate: applied` before
+   spawning the next phase. If `Gate: applied`, do not change `Iteration` again:
+   doing it twice would number one loop-back twice and make the `## Loop log`
+   disagree with the `### Iteration N` headings the phases wrote.
 
    If the gate was already applied and the next phase is **waived** for a spike,
    there is nothing to re-run: advance `Status` past it to the next phase the
