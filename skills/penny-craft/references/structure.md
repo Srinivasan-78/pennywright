@@ -86,7 +86,14 @@ alone:
 4. **Read** the new.
 5. **Remove** the old.
 
-Each step deploys and reverts by itself. With no outside callers, skip this and
+Each step deploys by itself, and steps 1 to 4 revert by themselves. **Step 5
+does not.** Once the old shape is gone, rolling the application back to a
+version that still reads it fails — the rollback target expects a column that no
+longer exists. So treat "Remove the old" as the end of the rollback window, not
+another reversible step: keep the old shape for as long as you might want to
+roll back, and only drop it once you are prepared to fix forward instead.
+
+With no outside callers, skip this and
 change every caller in one pass: a compatibility layer nobody needs is the
 leftover that never leaves.
 

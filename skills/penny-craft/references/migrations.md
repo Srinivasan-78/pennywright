@@ -16,10 +16,17 @@ you stop there.
 
 1. **Expand.** Add the new shape beside the old. Nothing reads it yet. Additive
    only: a nullable column, a new table, a new field the old code ignores.
-2. **Migrate.** Write to both shapes, keep reading the old. Backfill the new one
-   from history. Compare the two and fix the difference before you trust it.
-3. **Contract.** Switch reads to the new shape, deploy, wait, and only then drop
-   the old. The wait is not ceremony: it is how long a rollback stays free.
+2. **Migrate.** Deploy dual-writing code, then **wait for every old-only writer
+   to drain** before the backfill's final comparison. During a rolling deploy an
+   instance still running the old code can update an already-compared row,
+   touching only the old column — and the read switch then serves a stale new
+   value. Confirm no old-version instance is serving and no transaction it
+   started is still open; only then backfill, compare, and fix the difference.
+3. **Contract.** Switch reads to the new shape and deploy. Wait for old readers
+   to drain, then **deploy a version that writes only the new shape and verify
+   it is the only one running.** Only after that, drop the old column: dropping
+   it while any instance still dual-writes makes every one of those writes fail.
+   The waits are not ceremony — they are how long a rollback stays free.
 
 The contract step is where you find out whether you did the first two properly.
 If dropping the old shape is scary, something still reads it — go and find out
@@ -45,15 +52,27 @@ These are the numbers, not vibes. Each one has a specific failure behind it.
   one transaction open for its whole duration, which bloats the undo log,
   blocks vacuum, and cannot be interrupted without losing all of it.
 - **One transaction per batch, committed before the next.** This is what makes a
-  backfill resumable: kill it halfway and the committed batches stay done. Keep
-  a cursor — the last id processed — so the restart does not begin again.
+  backfill resumable: kill it halfway and the committed batches stay done.
+- **Advance the cursor inside the batch's own transaction.** The cursor — the
+  last id processed — is what stops a restart beginning again. Write it in the
+  same transaction as the rows it describes, so the two commit or roll back
+  together. Saved separately and first, a crash rolls the batch back while the
+  cursor keeps the new value, and the restart skips rows that were never
+  written. Those rows stay wrong until the comparison catches them, and the
+  backfill reports complete when it is not.
 - **Sleep between batches** if the database is serving traffic. Watch replica
   lag rather than guessing, and stop the backfill when it grows.
 
-## Rehearse the down migration first
+## Rehearse the rollback on a copy
 
-Run the **down** migration on a copy of production data before you run the up
-migration anywhere. In that order, specifically.
+On a copy of production data, run **up, then down**, before you run up
+anywhere real.
+
+That order is the whole point, and it is not the one "rehearse the down first"
+suggests. A down migration usually undoes what up created — drops the column
+up added — so running it against an untouched copy fails on a column that does
+not exist yet, and tells you nothing about rollback. Up first creates the state
+the down migration is actually written for.
 
 A down migration is written when you are confident and run when you are
 panicking, which is why it is the half that is usually broken. Finding that out

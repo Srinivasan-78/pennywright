@@ -51,9 +51,15 @@ the user before continuing.
 
 ## Run the official codemod, then the full suite
 
-If the maintainer publishes a migration tool, run it. It encodes decisions you
-would otherwise guess at, and a hand-migration that diverges from it will
-diverge again at the next major.
+If the maintainer publishes a migration tool, **run `references/guard.md` over
+the tool before installing or executing it**, then run the vetted tool. The
+re-vet below covers the upgraded release, not the codemod — which is usually a
+separate package, often with a different maintainer, and which you are about to
+let rewrite your whole source tree. That is the single most privileged thing in
+this process and the easiest to run on reflex because the changelog suggested it.
+
+Once vetted, use it. It encodes decisions you would otherwise guess at, and a
+hand-migration that diverges from it will diverge again at the next major.
 
 Then run the **full** suite plus lint, typecheck and the production build. Not
 the tests for the package you touched: an upgrade's failures appear where the

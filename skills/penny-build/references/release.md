@@ -68,8 +68,13 @@ In this order, and the third step is the one people skip:
 
 1. **Tag** the commit you tested, not `HEAD`. If anything landed since, either
    re-run the checks or tag the earlier commit.
-2. **Build the artifact** from a clean tree — ideally a fresh clone or a clean
-   checkout, so nothing uncommitted and no stale build output can get in.
+2. **Build the artifact from the tag itself**, in a clean tree — a fresh clone
+   or `git checkout <tag>`, so nothing uncommitted and no stale build output can
+   get in. Check out the tag explicitly rather than building where you stand:
+   if you tagged the tested commit A while HEAD has moved to B, a "clean"
+   build still produces B. The artifact then contains untested code and does not
+   match the tag people will read it from, which is the one discrepancy nobody
+   goes looking for.
 3. **Verify the artifact, not the source.** This is the whole point: the tests
    passed against your working tree, which is not what you are shipping.
    - Install it the way a user would, into an empty directory.
@@ -89,8 +94,16 @@ to:
 - **What is the previous good version?** The exact number a consumer pins to
   get back.
 - **How is this undone?** Most registries do not allow deleting a published
-  version, so the honest answer is usually "publish the previous code as the
-  next patch", not "unpublish". Say which.
+  version, so the honest answer is usually "publish the previous code again",
+  not "unpublish". Say which.
+
+  **Then check what number that revert deserves.** Shipping the old code as the
+  next *patch* is only safe if the bad release added nothing. If 2.4.0 added an
+  API and anyone has adopted it, republishing 2.3.1's code as 2.4.1 removes that
+  API in a patch — which breaks every consumer taking patch updates
+  automatically, by the same rule in §1 that calls removal a major. Either keep
+  the new interface and revert only the broken part, or ship the rollback as the
+  next major and say so.
 - **What cannot be undone?** A migration that ran, a schema that changed, a
   webhook that fired, a cache that was invalidated. If the release includes a
   migration, read `../../penny-craft/references/migrations.md` first — the rollback
