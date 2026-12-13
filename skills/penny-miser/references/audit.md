@@ -23,8 +23,8 @@ Plus, in session, `/context` (live breakdown: system prompt, tools, MCP, memory,
 ## 2. Per-turn cost
 
 ```bash
-# Repo-scoped (default): select SESSION_ID from the scoped report
-node "$AGENT_KIT/scripts/miser-bench.mjs" report --project . --since 7d
+# Repo-scoped (default): run from the session's launch directory so --project . matches it
+cd "$SESSION_DIR" && node "$AGENT_KIT/scripts/miser-bench.mjs" report --project . --since 7d
 node "$AGENT_KIT/scripts/miser-bench.mjs" session "$SESSION_ID"
 
 # Machine-wide only (requires explicit machine-wide scope or consent):

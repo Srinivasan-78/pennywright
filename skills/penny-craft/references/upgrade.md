@@ -80,6 +80,14 @@ separate package, often a different maintainer, and the thing you are about to
 let rewrite your whole source tree. It is the most privileged step in this
 process and the easiest to run on reflex because the changelog suggested it.
 
+Vetting the codemod does not cover packages that it fetches at run time.
+Search its source for child commands that resolve packages outside its
+lockfile, such as `npx`, `npm exec`, `pnpm dlx`, or a `@latest` tag. Vet
+each such package at an exact version before it runs, or skip that child
+command. Any codemod that installs or restores project packages runs only after
+Step 3 below has vetted the updated project lockfile; until vetting completes,
+every install must use `--ignore-scripts`.
+
 Once vetted, use it. It encodes decisions you would otherwise guess at, and a
 hand-migration that diverges from it will diverge again at the next major.
 

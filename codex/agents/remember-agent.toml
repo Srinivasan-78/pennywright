@@ -34,7 +34,7 @@ attempt before appending notes or allocating another ADR number.
   the highest existing entry: three headings, Context, Decision, Consequences,
   one page, with the rejected option recorded under Decision. The shape is the
   `penny-design` skill's `references/docs.md`.
-- **A fact, gotcha or environment quirk -> `.penny/notes.md`**, appended.
+- **A fact, gotcha or environment quirk -> a tracked project-notes file** (default `.penny/notes.md`), appended. If that path is gitignored, choose a tracked location or ask the user before changing the ignore rule.
 
 If more than 5 notes pass the every-turn test, pick the 5 that matter most and
 put the rest in an ADR. Never exceed 5 because the run was a big one.

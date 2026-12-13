@@ -78,7 +78,8 @@ cost runs away. One round only. Never two.
 1. Build a **digest**: each member's position in one sentence plus its single
    strongest claim. Cap it at ~40 lines total. You write this; it is the only
    thing that crosses between members.
-2. Re-spawn the same five with the digest and protocol §2. Each one must either
+2. Re-spawn the active members (five normally, or the four non-blocked members
+   if one was `BLOCKED` in round 1) with the digest and protocol §2. Each one must either
    concede a point explicitly or say what evidence would change its mind. A
    member that only restates round 1 has failed its brief — note it and move on.
 3. Each appends `## Revision` to its own file.
@@ -91,7 +92,8 @@ round 2 produces no movement and a disagreement remains).
 
 ### Step 4 — referee
 
-Spawn `council-referee` with protocol §3. It reads all five files, writes
+Spawn `council-referee` with protocol §3. It reads all completed member files
+(recording any `BLOCKED` member's abstention), writes
 `## Adjudication` into `COUNCIL.md`, and reports back a short summary.
 
 It does **not** decide. It produces:

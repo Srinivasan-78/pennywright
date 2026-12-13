@@ -144,11 +144,12 @@ for nothing.
 
 ```
 Working repo:  <abs path>
-Member files:  <abs path>/.council/01-architect.md ... 05-economist.md
+Member files:  <list the completed member files: normally 01-architect.md ... 05-economist.md; four if one was BLOCKED>
+Abstentions:   <none, or "<member> (BLOCKED)">
 State file:    <abs path>/.council/COUNCIL.md
 Protocol:      <abs path of this file>   (your contract is section 3)
 
-Read all five member files in full. Write only `## Adjudication` in COUNCIL.md.
+Read all listed member files in full (do not assume all five exist if an abstention is noted). Write only `## Adjudication` in COUNCIL.md.
 You do not decide — the chair does.
 Cap: 400 words. Report back: 4 lines.
 ```

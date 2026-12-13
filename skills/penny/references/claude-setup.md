@@ -76,8 +76,12 @@ mkdir -p ~/.claude/hooks
 if [ -e ~/.claude/hooks/filter-tool-output.py ]; then
   echo "~/.claude/hooks/filter-tool-output.py already exists — ask for approval before overwriting or changing permissions (leave unchanged if declined)." >&2
 else
-  cp "$AGENT_KIT/hooks/filter-tool-output.py" ~/.claude/hooks/
-  chmod +x ~/.claude/hooks/filter-tool-output.py
+  tmp_hook=$(mktemp ~/.claude/hooks/filter-tool-output.py.XXXXXX) || exit 1
+  if ! cp "$AGENT_KIT/hooks/filter-tool-output.py" "$tmp_hook" || ! chmod +x "$tmp_hook" || ! mv "$tmp_hook" ~/.claude/hooks/filter-tool-output.py; then
+    rm -f "$tmp_hook"
+    echo "Failed to install ~/.claude/hooks/filter-tool-output.py" >&2
+    exit 1
+  fi
 fi
 ```
 

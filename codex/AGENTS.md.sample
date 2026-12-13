@@ -104,7 +104,7 @@ none, except the phases a `spike` waives — record those as waived:
 | # | Phase | Agent | Gate |
 |---|-------|-------|------|
 | 1 | PLAN | `plan_agent` | file-level tasks + numbered acceptance criteria + test strategy |
-| 2 | TEST | `test_agent` | tests exist, run, and fail for the stated reason |
+| 2 | TEST | `test_agent` | tests cover acceptance criteria; tests for absent/incorrect behavior fail for the stated reason; already-working criteria and characterization tests pass and are recorded separately |
 | 3 | IMPLEMENT | `implement_agent` | all phase tests pass |
 | 4 | REVIEW | `review_agent` | zero unresolved blocking findings |
 | 5 | VERIFY | `verify_agent` | full suite + lint + typecheck + build + smoke green; criteria met |
@@ -137,11 +137,13 @@ abandoned lock only after confirming that owner is dead; if owner metadata is
 missing, stop and ask the user to confirm that no invocation is active before
 removing the lock and retrying. On normal release, remove `BUILD_STATE.lock/owner`
 before `rmdir BUILD_STATE.lock`. Inside the lock, re-read the full header. If
-`Status` is `BLOCKED`, keep its pending gate unchanged until the user answers;
-once the user answers, verify the blocked phase and attempt, append the answer
-to `## Request`, clear that attempt's pending gate, and retry the blocked phase
-with a new `Attempt ID` (preserving `Baseline`, `Iteration`, and `PlanReentries`).
-Otherwise, resolve pending gates, enforce both stop limits (`Iteration > MaxIterations`
+`Status` is `BLOCKED` and no user answer is available, preserve `Status`,
+`Active`, and `Gate`, remove `BUILD_STATE.lock/owner`, release
+`BUILD_STATE.lock`, report the blocker, and stop. Once the user answers,
+reacquire `BUILD_STATE.lock`, re-read the header, verify the blocked phase and
+attempt, append the answer to `## Request`, clear that attempt's pending gate,
+and retry the blocked phase with a new `Attempt ID` (preserving `Baseline`,
+`Iteration`, and `PlanReentries`). Otherwise, resolve pending gates, enforce both stop limits (`Iteration > MaxIterations`
 and `PlanReentries >= MaxPlanReentries`, defaulting each to `3` — if either
 limit is reached, remove `BUILD_STATE.lock/owner` and release `BUILD_STATE.lock`
 before asking the user; if the user approves continuing, reacquire the lock,

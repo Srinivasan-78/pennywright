@@ -68,7 +68,7 @@ starting Claude (the opt-out is in `claude-setup.md`); otherwise leave their set
 Add rules without editing the script — `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/tokenmiser-filter.json`:
 
 ```json
-{ "rules": [["^my-runner\\b", "({cmd}) 2>&1 | awk 'NR<=120'; s=${{PIPESTATUS[0]:-${{pipestatus[1]}}}}; exit $s"], ["^chatty-lint\\b", "({cmd}) | {{ grep -v '^info' || [ $? -eq 1 ]; }}; s=${{PIPESTATUS[0]:-${{pipestatus[1]}}}}; exit $s"]] }
+{ "rules": [["^my-runner\\b", "({cmd}) 2>&1 | {{ grep -E -A5 '(FAIL|ERROR|AssertionError|Traceback|failed)' || [ $? -eq 1 ]; }} | tail -120; s=${{PIPESTATUS[0]:-${{pipestatus[1]}}}}; exit $s"], ["^chatty-lint\\b", "({cmd}) | {{ grep -v '^info' || [ $? -eq 1 ]; }}; s=${{PIPESTATUS[0]:-${{pipestatus[1]}}}}; exit $s"]] }
 ```
 `{cmd}` is the original command, `{args}` everything after the first word. User rules run after the built-ins. Or add a `(regex, template)` pair to `RULES` in the script itself. Rules for your repo:
 - Custom test runner: keep the failure summary block only, and escape `${{PIPESTATUS[0]}}` in JSON templates so `template.format()` preserves `${PIPESTATUS[0]}` for the shell.

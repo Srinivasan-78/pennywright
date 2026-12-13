@@ -284,7 +284,7 @@ if [ "$USE_CACHE_FALLBACK" -eq 1 ]; then
       */tokenmiser) [ -f "${_r%/tokenmiser}/.claude-plugin/plugin.json" ] && continue ;;
     esac
     PLUGIN_ROOTS+=("$_r")
-  done < <(find "$CLAUDE_HOME/plugins" -maxdepth 6 "${PRUNE[@]}" -type d -name '.claude-plugin' -print0 2>/dev/null)
+  done < <(find -H "$CLAUDE_HOME/plugins" -maxdepth 6 "${PRUNE[@]}" -type d -name '.claude-plugin' -print0 2>/dev/null)
 fi
 
 # The default `<root>/<sub>`, plus any path the manifest declares. A plugin may
@@ -317,8 +317,6 @@ def emit(tag, val):
 
 def emit_path(tag, p):
     pb = os.fsencode(p).replace(os.fsencode(os.sep), b"/")
-    if b"\n" in pb or b"\r" in pb:
-        return False
     emit(tag, pb)
     return True
 
@@ -337,7 +335,14 @@ for raw_root in sys.argv[1:]:
         emit("I", "1")
         continue
     manifest = os.path.join(root, ".claude-plugin", "plugin.json")
-    has_manifest = os.path.exists(manifest) or os.path.islink(manifest)
+    try:
+        os.lstat(manifest)
+        has_manifest = True
+    except FileNotFoundError:
+        has_manifest = False
+    except OSError:
+        emit("I", "1")
+        continue
     data = None
     if has_manifest:
         if os.path.islink(manifest) or not os.path.isfile(manifest):

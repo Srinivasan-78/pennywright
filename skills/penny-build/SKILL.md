@@ -95,10 +95,15 @@ evaluating terminal status branches (`DONE`, `BLOCKED`). Then branch on
   whether to archive the active run and start fresh. Do not spawn a phase or
   apply a gate until that choice is clear.
 - **Legacy `BUILD_STATE.md` (missing `Active`, `Gate`, or `PlanReentries` in
-  the header)** → acquire `BUILD_STATE.lock` first, re-read the header inside
+  the header)** → normalize the legacy header inside Step 2's existing
+  `BUILD_STATE.lock` acquisition (do not acquire `BUILD_STATE.lock` separately
+  here), preserving the existing ownership checks. Re-read the header inside
   the lock, preserve the existing `Baseline` (never re-record it), and
   initialize only fields still absent: preserve any existing `Active` and `Gate`
-  values (defaulting `Active: none` and `Gate: applied` only when absent), and
+  values (defaulting `Active: none`, and `Gate: applied` only when `Status` is
+  not `BLOCKED`; if `Status` is `BLOCKED` and `Gate` is missing, recover the
+  blocked phase from `## Loop log` or release the lock, stop, and ask the user,
+  then retry that phase with the answer), and
   if `PlanReentries` is missing, read `## Loop log` once, reconstruct the
   number of completed loop-backs to `PLAN`, and persist the normalized header
   (or stop and ask the user after releasing the lock if it cannot be recovered)
@@ -283,7 +288,7 @@ throwaway spike), record why in its section and move on — do not silently omit
 | VERIFY fails because a requirement was wrong/missing | Back to PLAN. Reset iteration, note the cause. |
 | IMPLEMENT cannot make a test pass because the test is wrong | Back to TEST with the reason, then IMPLEMENT. |
 | Iteration reaches 4 without reaching VERIFY green | Stop. Summarize the blocker for the user and ask how to proceed. |
-| PLAN re-entered a 3rd time (requirements still wrong) | Stop. The request is underspecified — tell the user what is ambiguous and ask. Do not loop again. |
+| PLAN re-entered `MaxPlanReentries` times (default 3; requirements still wrong) | Stop. The request is underspecified — tell the user what is ambiguous and ask. Do not loop again. |
 
 Every loop-back is appended to `## Loop log` in the state file with a one-line
 reason, so IMPROVE can see where the loop thrashed.

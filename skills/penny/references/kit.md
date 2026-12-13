@@ -203,6 +203,6 @@ specific enough to route on.
 
 Skill bodies and references load only when read, so they are free until used.
 Agents cost nothing beyond their listing until spawned, and then they cost real
-money: a council is 11 agent runs (5 + 5 + 1). On a small codebase with quiet tests the
+money: a council is normally 11 agent runs (5 + 5 + 1); abstentions or an early stop can reduce this. On a small codebase with quiet tests the
 kit may not pay for itself. `scripts/miser-bench.mjs` is how you find out, and
 `baseline diff` is how you prove it.

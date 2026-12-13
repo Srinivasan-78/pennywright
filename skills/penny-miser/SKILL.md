@@ -68,8 +68,9 @@ projects or saving a machine-wide baseline. The full catalog is at `"$AGENT_KIT/
 Every script path below is written `"$AGENT_KIT/scripts/…"`. Validate
 `"$AGENT_KIT/scripts/context-report.sh"` even when `AGENT_KIT` is already set
 (a `/plugin update` can leave it pointing at a removed cache path). If it is
-unset or invalid, resolve the first candidate that contains
-`scripts/context-report.sh` (or ask for the kit path if none resolves). For
+unset or invalid, resolve the first candidate that contains both
+`scripts/context-report.sh` and `skills/penny-miser/templates/BENCH_RESULTS.md`
+(or ask for the kit path if none resolves). For
 repo-only Codex, resolve `AGENT_KIT` in each command that uses it, or pass the
 resolved absolute path directly; otherwise, export it for the session:
 

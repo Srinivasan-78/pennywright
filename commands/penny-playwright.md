@@ -22,7 +22,8 @@ sections needed to answer the mode and target.
 | `help` or *(no argument)* | list the modes above and stop; do not read a section |
 
 Pattern specs are in `skills/penny-build/examples/` — they target `example.com`,
-so they show the shape but do not pass as-is. For `question` and `examples`,
-answer from the relevant sections and stop. For action modes (`setup`, `write`,
+so they show the shape but do not pass as-is. For `question`, answer from the
+relevant sections and stop. For `examples`, show the patterns from the relevant
+sections and copy the specs when requested. For action modes (`setup`, `write`,
 `look`, `debug`, `verify`), follow the relevant sections and perform the
 requested work.

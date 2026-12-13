@@ -274,7 +274,7 @@ function scanCodex(file) {
   //     the whole session's spend between rows.
   const KEYS = ['input', 'cacheRead', 'cacheWrite', 'output', 'thinking'];
   let prev = null, model = 'codex';
-  let sawSessionMeta = false, forkedFrom = null, forkBoundaryTs = null;
+  let sawSessionMeta = false, firstMetaId = null, forkedFrom = null, forkBoundaryTs = null;
   let parentSnapshots = null, parentMissing = false, sawCopiedMeta = false, inheritedDone = false;
   const loadParentSnapshots = (parentId, boundaryTs) => {
     if (!parentId) return { snaps: null, missing: false };
@@ -331,6 +331,7 @@ function scanCodex(file) {
       model = meta?.model || model;
       if (!sawSessionMeta) {
         sawSessionMeta = true;
+        firstMetaId = meta?.id || null;
         if (meta?.forked_from_id) {
           forkedFrom = meta.forked_from_id;
           const mts = meta.timestamp ? Date.parse(meta.timestamp) : ts;
@@ -341,6 +342,14 @@ function scanCodex(file) {
         }
       } else if (forkedFrom) {
         sawCopiedMeta = true;
+      } else if (meta?.id && firstMetaId && meta.id !== firstMetaId) {
+        forkedFrom = meta.id;
+        sawCopiedMeta = true;
+        const mts = meta.timestamp ? Date.parse(meta.timestamp) : ts;
+        if (Number.isFinite(mts)) forkBoundaryTs = mts;
+        const res = loadParentSnapshots(forkedFrom, forkBoundaryTs);
+        parentSnapshots = res.snaps;
+        parentMissing = res.missing;
       }
     }
     if (o.type === 'turn_context') model = o.payload?.model || model;
@@ -436,8 +445,10 @@ function allModelsPriced(a) {
 function cost(a) {
   let sum = 0, priced = false;
   for (const [model, u] of Object.entries(a.perModel)) {
+    const billable = u.input + u.cacheRead + u.cacheWrite + u.output;
+    if (billable === 0) continue;
     const p = rateFor(model);
-    if (!validRate(p)) continue;
+    if (!validRate(p)) return null;
     priced = true;
     sum += (u.input * p.input
       + u.cacheRead * (p.cacheRead ?? p.input * 0.1)
@@ -669,6 +680,9 @@ function sessionCmd() {
     const match = all.find((x) => x.id.startsWith(q));
     if (match) s = { ...match, acc: scan(match.file) };
   }
+  if (!s && q === 'latest' && (discoveryErrors > 0 || skippedUnreadable > 0)) {
+    fail('cannot determine latest session: one or more logs could not be discovered or read');
+  }
   if (!s) fail(`session not found: ${q}`);
   if (discoveryErrors > 0) {
     console.error('warning: one or more project session directories could not be listed; latest session may be incomplete or stale.');
@@ -743,7 +757,9 @@ function baseline() {
     let discoveryErrors = 0;
     const rows = listSessions(null, () => { discoveryErrors++; }).map((s) => {
       const acc = scan(s.file);
-      if (mtimeOf(s.file) !== s.mtime) acc.readErrors = (acc.readErrors || 0) + 1;
+      if (mtimeOf(s.file) !== s.mtime || s.mtime > startAt || (acc.last !== null && acc.last > startAt)) {
+        acc.readErrors = (acc.readErrors || 0) + 1;
+      }
       return { project: s.project, id: s.id, ...acc };
     }).filter((r) => r.turns > 0 || r.readErrors > 0);
     if (discoveryErrors > 0) fail('failed to list one or more project session directories; aborting baseline save.');

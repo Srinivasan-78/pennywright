@@ -117,25 +117,35 @@ mitigate.
 logs are unbounded and an incident is the worst moment to blow up your context:
 
 ```bash
-# Redact credentials/tokens before printing bounded timestamps and summary fields from an incident window
+# Redact credentials/tokens before printing bounded timestamps and summary fields from a byte-bounded log tail
 python3 - <<'PY'
-import collections, re, sys
+import os, re, sys
 pat = re.compile(
-    r'([A-Za-z0-9+.-]*://)[^/\s:@]+:[^/\s@]+@|(api[_-]?key|token|secret|password)\s*[=:]\s*\S+',
+    r'(?<=://)[^/\s:@]+:[^/\s@]+(?=@)|(api[_-]?key|token|secret|password)\s*[=:]\s*\S+',
     re.IGNORECASE,
 )
 ts_pat = re.compile(r'(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?|\d{2}:\d{2}:\d{2})')
-window_lines = 5000
-with open("app.log", encoding="utf-8", errors="replace") as fh:
-    window = collections.deque(fh, maxlen=window_lines)
-matches = [l for l in window if any(k in l.lower() for k in ("error", "fatal", "panic"))]
+max_bytes = 256 * 1024
+max_rec = 4096
+with open("app.log", "rb") as fh:
+    fh.seek(0, os.SEEK_END)
+    size = fh.tell()
+    offset = max(0, size - max_bytes)
+    fh.seek(offset)
+    data = fh.read(max_bytes)
+lines = data.decode("utf-8", errors="replace").splitlines()
+if offset > 0 and lines:
+    lines = lines[1:]
+matches = [l[:max_rec] for l in lines if any(k in l.lower() for k in ("error", "fatal", "panic"))]
 for line in matches[:20]:
     m = ts_pat.search(line[:200])
     ts = m.group(1) if m else line.split(None, 1)[0][:32]
     clean = pat.sub("[REDACTED]", line.rstrip())
     print(f"{ts}  {clean[:160]}")
-if len(window) == window_lines:
-    print(f"[truncated to last {window_lines} lines]", file=sys.stderr)
+if offset > 0:
+    print(f"[truncated to last {max_bytes // 1024} KiB]", file=sys.stderr)
+if any(len(l) > max_rec for l in lines):
+    print(f"[records capped at {max_rec} chars]", file=sys.stderr)
 if len(matches) > 20:
     print(f"[truncated matches: showed 20 of {len(matches)}]", file=sys.stderr)
 PY

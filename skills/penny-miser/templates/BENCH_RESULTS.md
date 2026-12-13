@@ -2,7 +2,9 @@
 
 One row per A/B run. One variable per row, or the row means nothing.
 
-Fill `per-turn delta` from
+Fill `per-turn delta` (resolving `AGENT_KIT` per `skills/penny-miser/SKILL.md`
+first; repo-only Codex must resolve `AGENT_KIT` in the same shell call before
+running these commands) from
 `node "$AGENT_KIT/scripts/miser-bench.mjs" compare <A> <B> --json` and record
 `delta.perTurn.pct` (if it is `null`, record `N/A` and verify that run A logged
 usage before drawing a conclusion — do not record `+0.0% noise`; for Codex

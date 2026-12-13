@@ -4,10 +4,11 @@ Nothing in this toolkit is real until it shows up here.
 
 ## Commands
 
-On Claude under repo-only scope, use `report --project .` and select session IDs
-from that report. Ask before any cross-project log scan or baseline save. Set
-`BEFORE_LABEL` and `AFTER_LABEL` to the two unused labels before running the
-baseline commands below.
+Under repo-only scope, use `report --project .` on Claude and select session
+IDs from that report. Ask before any cross-project log scan (including
+`report --codex`, which reads `$CODEX_HOME/sessions` across all projects) or
+baseline save. Set `BEFORE_LABEL` and `AFTER_LABEL` to the two unused labels
+before running the baseline commands below.
 
 ```bash
 B="$AGENT_KIT/scripts/miser-bench.mjs"
@@ -56,12 +57,12 @@ Totals across sessions are not a scorecard — a big task legitimately costs mor
 1. Pick a task you can repeat honestly: a fixed prompt against a fixed commit (`git stash` or a scratch worktree between runs).
 2. Run A in a fresh session (`/clear` first), config unchanged:
    - **Claude:** record the session ID for run A (if using `node "$B" session latest`, verify that session ran the fixed prompt).
-   - **Codex:** (note: `report --codex` reads `$CODEX_HOME/sessions` across all projects — confirm consent if operating under repo-only scope) select row A from `node "$B" report --codex --json` and compute its tokens per counted request as `(input + cacheRead + cacheWrite + output) / turns`.
+   - **Codex:** (note: `report --codex` reads `$CODEX_HOME/sessions` across all projects — confirm consent if operating under repo-only scope) record and verify the rollout ID for run A, select the row with that exact ID from `node "$B" report --codex --json`, and compute its tokens per counted request as `(input + cacheRead + cacheWrite + output) / turns`.
 3. Apply exactly one change (the hook, the CLAUDE.md diet, terse mode, a model switch).
 4. Run B in a fresh session with the identical prompt, and record its session ID (verifying it ran the fixed prompt if using `session latest`).
 5. Compare A and B:
    - **Claude:** `node "$B" compare <A> <B>`.
-   - **Codex:** select row B from `node "$B" report --codex --json`, compute its tokens per counted request with the same formula, and when A is nonzero compute `100 × (B − A) / A` (`session`, `compare`, and `baseline` are Claude-only — skip them on Codex).
+   - **Codex:** record and verify the rollout ID for run B, select the row with that exact ID from `node "$B" report --codex --json`, compute its tokens per counted request with the same formula, and when A is nonzero compute `100 × (B − A) / A` (`session`, `compare`, and `baseline` are Claude-only — skip them on Codex).
 6. Record the result in `.penny/bench.md`: date, change, per-turn delta, and whether the task still succeeded. On the first run the file does not exist — copy `"$AGENT_KIT/skills/penny-miser/templates/BENCH_RESULTS.md"` to `.penny/bench.md`, creating `.penny/` if needed — a bare `templates/…` resolves against the user's project, not the installed kit — then append a row to it on every run after that. Never rewrite earlier rows: the value of the ledger is that it shows the change you tried twice and the one you reverted.
 
 Rules: one variable per run, fresh session each time (history skews everything), and record failures — a change that saves 30% of tokens and gets the answer wrong is a loss. Cache state differs between runs, so read `eff input` and `output` separately rather than only the total.

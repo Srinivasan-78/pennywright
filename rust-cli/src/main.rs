@@ -438,22 +438,24 @@ fn plugin_roots_with_source(
                                         item.get("installPath").and_then(|s| s.as_str())
                                     {
                                         let pb = PathBuf::from(p);
-                                        if pb.is_dir() {
-                                            let mstate = read_plugin_manifest(&pb);
-                                            let eff_enabled =
-                                                explicit_enabled.unwrap_or_else(|| {
-                                                    if let ManifestState::Valid(ref mval) = mstate {
-                                                        mval.get("defaultEnabled")
-                                                            .and_then(|v| v.as_bool())
-                                                            .unwrap_or(true)
-                                                    } else {
-                                                        true
-                                                    }
-                                                });
-                                            if !eff_enabled {
-                                                continue;
-                                            }
-                                            if let Ok(canon) = fs::canonicalize(&pb) {
+                                        if let Ok(canon) = fs::canonicalize(&pb) {
+                                            if canon.is_dir() {
+                                                let mstate = read_plugin_manifest(&canon);
+                                                let eff_enabled =
+                                                    explicit_enabled.unwrap_or_else(|| {
+                                                        if let ManifestState::Valid(ref mval) =
+                                                            mstate
+                                                        {
+                                                            mval.get("defaultEnabled")
+                                                                .and_then(|v| v.as_bool())
+                                                                .unwrap_or(true)
+                                                        } else {
+                                                            true
+                                                        }
+                                                    });
+                                                if !eff_enabled {
+                                                    continue;
+                                                }
                                                 roots.push((canon, mstate));
                                             } else {
                                                 missing_install = true;
@@ -657,11 +659,12 @@ fn count_frontmatter(
             } else {
                 file_id(entry.path())
             };
-            if !seen.insert(key) {
+            if seen.contains(&key) {
                 continue;
             }
             match fs::read_to_string(entry.path()) {
                 Ok(content) => {
+                    seen.insert(key);
                     count += 1;
                     let mut fences = 0;
                     for line in content.lines() {

@@ -71,7 +71,10 @@ resume:
    and never removing a live owner's lock); inside the lock, re-read the full
    header, normalize any legacy header before selecting a phase (initialize
    only fields still absent, preserving any existing `Active` and `Gate` values
-   and defaulting `Active: none` and `Gate: applied` only when absent; if
+   and defaulting `Active: none` (and `Gate: applied` only when `Status` is not
+   `BLOCKED`; if `Status` is `BLOCKED` and `Gate` is missing, recover the
+   blocked phase from `## Loop log` or release the lock, stop, and ask the
+   user, then retry that phase with the answer); if
    `PlanReentries` is missing, read `## Loop log` once to reconstruct the number
    of completed loop-backs to `PLAN` and persist the normalized header — if the
    count cannot be recovered, release the lock, stop, and ask the user;
@@ -113,7 +116,7 @@ resume:
    when Step 2 resolves a `Gate` starting with `pending` on resume (under the
    already-held `BUILD_STATE.lock`), re-read the previous
    phase's section, apply its gate and any pending `Iteration`/`PlanReentries`
-   update once (enforcing the 3rd `PlanReentries` stop without reading
+   update once (enforcing `PlanReentries >= MaxPlanReentries` without reading
    `## Loop log`), and commit the `Gate: applied ...` transition before
    releasing the lock and spawning the next phase (if the re-read `Gate` no
    longer matches, release the lock without applying it). If
