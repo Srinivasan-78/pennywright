@@ -42,7 +42,7 @@ Test runners keep failures with 5 lines of context; builds and type checks keep 
 
 Left untouched: anything already piped or redirected, any compound command (`&&`, `||`, `;`), and already-bounded forms such as `git log -1 --format=%H` or `git diff --stat` — appending a pipe there would change what runs.
 
-Filtered test and build commands re-exit with `${PIPESTATUS[0]:-${pipestatus[1]}}` and print a one-line `[tokenmiser] exit=N` marker, so a suppressed failure can never read as a pass. The fallback covers zsh, which has no `PIPESTATUS` and indexes arrays from 1; without it every filtered command reports exit 0 under zsh.
+Built-in test and build rules re-exit with `${PIPESTATUS[0]:-${pipestatus[1]}}` and print a one-line `[tokenmiser] exit=N` marker, so a suppressed failure can never read as a pass. The fallback covers zsh, which has no `PIPESTATUS` and indexes arrays from 1; without it every filtered command reports exit 0 under zsh. User-rule templates receive no status wrapper, so any custom template must preserve the wrapped command's exit status itself.
 
 Output caps use `awk 'NR<=N'`, not `head -N`. `head` closes the pipe once it has N lines, which SIGPIPEs the producer, so a suite that passes after 10,000 lines reports exit 141 and reads as a failure. `awk` reads to EOF and the status survives. The honest cost: the command still runs to completion, so this buys context, not time.
 
@@ -91,10 +91,10 @@ Turn it off for one shell: `TOKENMISER_FILTER_OFF=1`.
 Add rules without editing the script — `~/.claude/tokenmiser-filter.json`:
 
 ```json
-{ "rules": [["^my-runner\\b", "{cmd} 2>&1 | tail -40"], ["^chatty-lint\\b", "{cmd} | grep -v '^info'"]] }
+{ "rules": [["^my-runner\\b", "({cmd}) 2>&1 | awk 'NR<=120'; exit ${PIPESTATUS[0]}"], ["^chatty-lint\\b", "({cmd}) | grep -v '^info'; exit ${PIPESTATUS[0]}"]] }
 ```
 `{cmd}` is the original command, `{args}` everything after the first word. User rules run after the built-ins. Or add a `(regex, template)` pair to `RULES` in the script itself. Rules for your repo:
-- Custom test runner: keep the failure summary block only.
+- Custom test runner: keep the failure summary block only, and preserve `${PIPESTATUS[0]}` so a failing run still exits non-zero.
 - Chatty linter: `| grep -v '^info'`.
 - Data files: `head -5` plus `wc -l` instead of the file.
 

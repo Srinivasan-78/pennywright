@@ -83,7 +83,7 @@ can be the attack. Before installing:
 4. **Check for invisible text.** Zero-width, direction-override and tag characters
    carry instructions a reviewer cannot see:
    ```bash
-   rg -n --hidden --no-ignore --glob '!.git/**' '[\u{200B}-\u{200F}\u{202A}-\u{202E}\u{2060}-\u{2069}\u{E0000}-\u{E007F}]'
+   rg -n -o --hidden --no-ignore --glob '!.git/**' '[\u{200B}-\u{200F}\u{202A}-\u{202E}\u{2060}-\u{2069}\u{E0000}-\u{E007F}]'
    ```
 5. **Read what it reads.** A hook on every prompt sees everything typed. One that
    opens session logs sees everything ever pasted. Neither needs the network to be

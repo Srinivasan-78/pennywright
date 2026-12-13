@@ -109,15 +109,19 @@ PRUNE=(
 PY_BIN=$(command -v python3 || command -v python || true)
 
 PLUGIN_ROOTS=()
+USE_CACHE_FALLBACK=1
 if [ -n "$PY_BIN" ] && [ -f "$CLAUDE_HOME/plugins/installed_plugins.json" ]; then
-  while IFS= read -r -d '' root_dir; do
-    [ -n "$root_dir" ] && PLUGIN_ROOTS+=("$root_dir")
-  done < <("$PY_BIN" - "$CLAUDE_HOME/plugins/installed_plugins.json" <<'PY' 2>/dev/null
+  if REG_OUT=$("$PY_BIN" - "$CLAUDE_HOME/plugins/installed_plugins.json" <<'PY' 2>/dev/null
 import json, os, sys
 try:
-    data = json.load(open(sys.argv[1])).get("plugins") or {}
+    raw = json.load(open(sys.argv[1]))
+    data = raw.get("plugins")
+    if data is None:
+        data = {}
+    if not isinstance(data, dict):
+        sys.exit(2)
 except Exception:
-    sys.exit(0)
+    sys.exit(2)
 seen = set()
 for entry in data.values():
     items = entry if isinstance(entry, list) else ([entry] if isinstance(entry, dict) else [])
@@ -129,10 +133,16 @@ for entry in data.values():
             norm = p.replace(os.sep, "/")
             if norm not in seen:
                 seen.add(norm)
-                sys.stdout.buffer.write(norm.encode("utf-8") + b"\0")
+                print(norm)
 PY
-)
-else
+); then
+    USE_CACHE_FALLBACK=0
+    while IFS= read -r root_dir; do
+      [ -n "$root_dir" ] && PLUGIN_ROOTS+=("$root_dir")
+    done <<< "$REG_OUT"
+  fi
+fi
+if [ "$USE_CACHE_FALLBACK" -eq 1 ]; then
   while IFS= read -r -d '' marker; do
     [ -n "$marker" ] && PLUGIN_ROOTS+=("$(dirname "$marker")")
   done < <(find "$CLAUDE_HOME/plugins" -maxdepth 6 -type d -name '.claude-plugin' "${PRUNE[@]}" -print0 2>/dev/null)

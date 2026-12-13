@@ -154,8 +154,10 @@ Run it with a project-local bare config, not the project's (and not
 ```bash
 TMP_CFG=$(mktemp ./playwright.smoke.XXXXXX.mjs)
 printf 'import { defineConfig } from "@playwright/test";\nexport default defineConfig({});\n' > "$TMP_CFG"
-npx playwright test smoke.spec.ts --config="$TMP_CFG"
+rc=0
+npx playwright test smoke.spec.ts --config="$TMP_CFG" || rc=$?
 rm -f "$TMP_CFG"
+(exit "$rc")
 ```
 
 Your `playwright.config.ts` has a `webServer` block, so the project config

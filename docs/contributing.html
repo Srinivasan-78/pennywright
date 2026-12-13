@@ -140,9 +140,21 @@ done</code></pre>
   <h2>Updating and uninstalling</h2>
   <p>
     Plugin install: <code>/plugin update pennywright</code>, or
-    <code>/plugin uninstall pennywright</code>. Nothing is left behind, because a
-    plugin never wrote into <code>~/.claude/skills</code>.
+    <code>/plugin uninstall pennywright</code>. Plugin uninstall removes the
+    plugin; undo setup changes separately for each configured runtime.
   </p>
+  <p>
+    Codex cleanup (if <code>/penny-setup</code> installed Codex files — delete
+    by name in <code>~/.codex/agents/</code> and <code>~/.agents/skills/</code>,
+    or their project-scoped equivalents <code>.codex/agents/</code> and
+    <code>.agents/skills/</code>, and remove only Pennywright's entries from
+    <code>config.toml</code> and <code>AGENTS.md</code> so unrelated user
+    content stays intact):
+  </p>
+
+<pre><code>rm -f  ~/.codex/agents/{plan,test,implement,review,verify,remember,improve,scout}-agent.toml
+rm -f  ~/.codex/agents/council-{architect,skeptic,pragmatist,operator,economist,referee}.toml
+rm -rf ~/.agents/skills/penny-{craft,design,miser}</code></pre>
   <p>
     Manual copy: re-run the copy commands to update. <strong>Copying does not
     delete anything that was removed upstream</strong>, so an upgrade from an

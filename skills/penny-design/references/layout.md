@@ -101,9 +101,9 @@ Widths 320, 360, 768, 1280, 1920. Phone landscape. Zoom 200%. A name three times
 longer than expected. A language that runs **40% longer**. Right-to-left, if
 you support it.
 
-Use logical properties throughout rather than physical ones:
-`margin-inline-start` over `margin-left`, `padding-inline`, `inset-inline-end`,
-`border-inline-start`. RTL mirrors the layout and a physical property does not
-follow, so the gap that sat beside an icon lands on its wrong side. Writing
-them from the start costs nothing; retrofitting means revisiting every rule.
-Details and the pseudo-localization pass are in `references/copy.md`.
+Use logical CSS properties where the layout must mirror, and retain physical
+positioning for symmetric layouts: `margin-inline-start` over `margin-left`,
+`padding-inline`, `inset-inline-end`, `border-inline-start`. RTL mirrors the
+layout and a physical property does not follow, so the gap that sat beside an
+icon lands on its wrong side. Details and the pseudo-localization pass are in
+`references/copy.md`.

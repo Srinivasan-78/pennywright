@@ -3,7 +3,8 @@
 A schema or data change is the one kind of edit you cannot fix by pushing
 another commit. The old code is still running, the old rows are still there, and
 a rollback does not un-drop a column. So the whole discipline below exists to
-keep every intermediate state **deployable and revertible on its own**.
+keep every intermediate state **deployable on its own (steps before new-only
+writes can revert; later steps are fix-forward)**.
 
 If the thing you are changing has no existing data and no outside callers, stop
 reading and change it in one pass. A compatibility shim nobody needs is the
@@ -131,7 +132,7 @@ single most common way an agent destroys a company's data.
 
 ## Checklist before you run anything
 
-- [ ] Each step deploys and reverts alone.
+- [ ] Steps before new-only writes can revert; later steps are fix-forward.
 - [ ] The currently deployed code runs against the new schema.
 - [ ] Lock timeout set explicitly, ≤ 5 s.
 - [ ] Backfill batched ≤ 10k rows, one transaction each, resumable from a cursor.

@@ -190,9 +190,12 @@ fn plugin_roots(claude_home: &Path) -> Vec<PathBuf> {
 fn plugin_dirs(claude_home: &Path, sub: &str) -> Vec<PathBuf> {
     let mut out = Vec::new();
     for root in plugin_roots(claude_home) {
-        let dir = root.join(sub);
-        if dir.is_dir() {
-            out.push(dir);
+        if let Ok(root_real) = fs::canonicalize(&root) {
+            if let Ok(dir_real) = fs::canonicalize(root.join(sub)) {
+                if dir_real.is_dir() && dir_real.starts_with(&root_real) {
+                    out.push(dir_real);
+                }
+            }
         }
         // Plus anything the manifest declares. A plugin may place its
         // components outside the default directory --

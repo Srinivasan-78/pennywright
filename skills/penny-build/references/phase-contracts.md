@@ -41,10 +41,10 @@ enough to plan accurately.
   changed package — if `app` depends on `adapter` and `adapter` on the changed
   `shared`, stopping one level out leaves `app` untested. Identify the planned
   packages from the plan, then compute their transitive dependents (for example
-  with `nx show projects --affected=<pkg>`, `turbo run test --filter=...<pkg>`,
-  `cargo tree -i`, or `pnpm why`; avoid `--filter=...[HEAD]` in PLAN, since no
-  diff exists yet). If you cannot determine them, omit `Packages:` and run the
-  whole suite.
+  with `nx show projects --affected --files=<planned-file-paths>`,
+  `turbo run test --filter=...<pkg>`, `cargo tree -i`, or `pnpm why`; avoid
+  `--filter=...[HEAD]` in PLAN, since no diff exists yet). If you cannot
+  determine them, omit `Packages:` and run the whole suite.
 
   A changed **shared file outside a workspace package, at any path** — a shared tsconfig,
   jest preset, lint config or CI script — is not a workspace package, so it has
@@ -93,10 +93,11 @@ in which case leave `Status` for the orchestrator to set.
   it buries the failure you are looking for in output from packages the diff
   never touched. With no `Packages:` line, run the whole suite — a missing line
   means PLAN found no workspace, not that scoping was skipped.
-- Run the tests. Confirm they **fail**, and that each fails for the intended
-  reason (assertion not met / route missing), not from a typo, import error, or
-  missing fixture. Fix the tests until the only reason they fail is absent
-  implementation.
+- Run the selected suites. Existing tests and characterization tests must pass;
+  new feature and bug-reproduction tests must **fail**, and each must fail for
+  the intended reason (assertion not met / route missing), not from a typo,
+  import error, or missing fixture. Fix broken tests until that is true, and
+  record both results.
 - Do **not** write implementation code. Stubs/interfaces only if the language
   needs them to compile — and keep them un-implemented.
 

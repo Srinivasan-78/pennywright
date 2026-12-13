@@ -68,8 +68,9 @@ to what, and what to do next.
 
 ## Work that repeats or overlaps
 
-- Make jobs and handlers safe to run twice: an idempotency key, an upsert, a check
-  for "already done".
+- Make retries and concurrent deliveries safe. Commit local effects and the
+  idempotency record atomically. For external effects, use the provider's
+  idempotency key and reconcile incomplete attempts.
 - Two writers on one record: give each its own, or use a transaction or version
   check. A lock is the last choice.
 - Any network call has a timeout. Any retry has a limit, a growing delay, and a

@@ -108,13 +108,12 @@ test.describe('Mobile Testing @example', () => {
     // Compare the active slide's index rather than its text: an image-only
     // carousel has empty text on every slide, so text comparison would fail even
     // when the swipe worked.
-    await expect
-      .poll(() =>
-        slides.evaluateAll((els) =>
-          els.findIndex((el) => el.classList.contains('active')),
-        ),
-      )
-      .not.toBe(initialIndex);
+    await expect.poll(async () => {
+      const index = await slides.evaluateAll((els) =>
+        els.findIndex((el) => el.classList.contains('active')),
+      );
+      return index >= 0 && index !== initialIndex;
+    }).toBe(true);
   });
 
   test('landscape orientation', async ({ browser }) => {

@@ -452,6 +452,18 @@ function subAcc(b, a) {
     const pm = (d.perModel[m] ||= { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 });
     for (const key of PER_MODEL_KEYS) pm[key] = Math.max(0, (u[key] || 0) - (au[key] || 0));
   }
+  for (const [m, au] of Object.entries(a.perModel || {})) {
+    const bu = (b.perModel || {})[m];
+    if (!bu || PER_MODEL_KEYS.some((k) => (bu[k] || 0) < (au[k] || 0))) {
+      d.shrank = true;
+      break;
+    }
+  }
+  const modelTotals = Object.values(d.perModel);
+  if (modelTotals.length && PER_MODEL_KEYS.some((k) => modelTotals.reduce((s, u) => s + (u[k] || 0), 0) !== d[k])) {
+    d.shrank = true;
+    d.perModel = {};
+  }
   return d;
 }
 
@@ -495,8 +507,12 @@ function report() {
     .sort((a, b) => total(b.acc) - total(a.acc));
 
   if (!rows.length) {
-    const where = codex ? path.join(CODEX_HOME, 'sessions') : ROOT;
-    console.log(`no sessions matched${proj && !codex ? ` project "${proj}"` : ''}${since ? ` since ${flag('since')}` : ''} in ${where}.`);
+    if (has('json')) {
+      console.log('[]');
+    } else {
+      const where = codex ? path.join(CODEX_HOME, 'sessions') : ROOT;
+      console.log(`no sessions matched${proj && !codex ? ` project "${proj}"` : ''}${since ? ` since ${flag('since')}` : ''} in ${where}.`);
+    }
     if (hasReadErrors) console.error('warning: one or more main or subagent log reads failed; totals may be incomplete.');
     return;
   }

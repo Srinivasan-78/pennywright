@@ -40,12 +40,9 @@ Produce the `## Plan` section and nothing else:
   You are the only phase that reads the repo structure, so without that line
   TEST and VERIFY run the whole tree: minutes per phase, repeated on every
   loop-back, testing packages the diff never touched.
-- If the change touches anything a person sees or reads, read the "Must pass"
-  gate in the `penny-design` skill and turn each applicable item into a numbered
-  acceptance criterion. Those four -- contrast, keyboard, 320 px and 200% zoom,
-  no dead controls -- are the ones that break the product for somebody, and a
-  criterion is the only thing VERIFY will check. Added after the fact they are a
-  rewrite.
+- If the change touches anything a person sees or reads, read `## The gate` in
+  the `penny-design` skill and turn every applicable check into a numbered
+  acceptance criterion. Added after the fact they are a rewrite.
 - Risks and open questions.
 
 Do not write tests or implementation code. Do not edit anything but

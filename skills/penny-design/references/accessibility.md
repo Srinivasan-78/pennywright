@@ -45,7 +45,8 @@ Put the mouse away and do the task.
 - Focus is always visible: `:focus-visible { outline: 2px solid; outline-offset: 2px }`.
   Never `outline: none` without a replacement. Sticky bars must not cover it.
 - Escape closes the top layer and focus returns to whatever opened it.
-- Menus, tabs and lists: arrows move inside, Tab leaves.
+- For composite widgets such as menus, tabs and listboxes, use arrow keys within
+  the widget and Tab to leave it. Keep ordinary list links in the Tab order.
 - A "skip to content" link comes first.
 - After in-app navigation, move focus to the new heading and update the title.
 - When something is deleted, focus goes to a neighbour, not to the top.
