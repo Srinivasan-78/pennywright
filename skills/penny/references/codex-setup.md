@@ -240,30 +240,29 @@ or copy the scripts too and point the variable at their new home:
 
 # machine-wide
 mkdir -p ~/.agents
-if mkdir ~/.agents/.pennywright.lock 2>/dev/null; then
-  trap 'rmdir ~/.agents/.pennywright.lock 2>/dev/null || true' EXIT
+(
+  lock=~/.agents/.pennywright.lock
+  mkdir "$lock" 2>/dev/null || { echo "Another setup is running; restart classification." >&2; exit 1; }
+  trap 'rmdir "$lock" 2>/dev/null || true' EXIT
   if [ ! -e ~/.agents/pennywright ] && [ ! -L ~/.agents/pennywright ]; then
     latest_bak=$(ls -dt ~/.agents/pennywright.bak.* 2>/dev/null | head -n 1)
     if [ -n "$latest_bak" ] && [ ! -L "$latest_bak" ] && [ -d "$latest_bak" ]; then
-      mv "$latest_bak" ~/.agents/pennywright || { rmdir ~/.agents/.pennywright.lock 2>/dev/null; echo "Failed to recover $latest_bak" >&2; exit 1; }
+      mv "$latest_bak" ~/.agents/pennywright || { echo "Failed to recover $latest_bak" >&2; exit 1; }
     fi
   fi
-  rmdir ~/.agents/.pennywright.lock 2>/dev/null || true
-else
-  echo "Another setup is running; restart classification." >&2; exit 1
-fi
-mkdir -p ~/.agents/pennywright
-src=$(cd "$AGENT_KIT" && pwd -P); dst=$(cd ~/.agents/pennywright && pwd -P)
-if [ "$src" != "$dst" ]; then
-  case "$src" in "$dst"/*) echo "Refusing source inside destination: $src" >&2; exit 1 ;; esac
-  stage=$(mktemp -d ~/.agents/.pennywright.XXXXXX) &&
-  cp -r "$AGENT_KIT"/{scripts,hooks,reference,skills,codex} "$stage/" &&
-  [ -f "$stage/scripts/context-report.sh" ] && {
-    backup="$dst.bak.$$"
-    mv "$dst" "$backup" &&
-    if mv "$stage" "$dst"; then rm -rf "$backup"; else mv "$backup" "$dst"; rm -rf "$stage"; exit 1; fi
-  } || { rm -rf "$stage"; exit 1; }
-fi
+  mkdir -p ~/.agents/pennywright
+  src=$(cd "$AGENT_KIT" && pwd -P); dst=$(cd ~/.agents/pennywright && pwd -P)
+  if [ "$src" != "$dst" ]; then
+    case "$src" in "$dst"/*) echo "Refusing source inside destination: $src" >&2; exit 1 ;; esac
+    stage=$(mktemp -d ~/.agents/.pennywright.XXXXXX) &&
+    cp -r "$AGENT_KIT"/{scripts,hooks,reference,skills,codex} "$stage/" &&
+    [ -f "$stage/scripts/context-report.sh" ] && {
+      backup="$dst.bak.$$"
+      mv "$dst" "$backup" &&
+      if mv "$stage" "$dst"; then rm -rf "$backup"; else mv "$backup" "$dst"; rm -rf "$stage"; exit 1; fi
+    } || { rm -rf "$stage"; exit 1; }
+  fi
+) || exit 1
 export AGENT_KIT=~/.agents/pennywright     # in your shell profile
 
 # repo-only
@@ -280,32 +279,30 @@ if [ -L "$kit_dst" ]; then
 fi
 mkdir -p "$parent_dir"
 parent_real=$(cd "$parent_dir" && pwd -P)
-if mkdir "$parent_real/.pennywright.lock" 2>/dev/null; then
-  trap 'rmdir "$parent_real/.pennywright.lock" 2>/dev/null || true' EXIT
+(
+  lock="$parent_real/.pennywright.lock"
+  mkdir "$lock" 2>/dev/null || { echo "Another setup is running; restart classification." >&2; exit 1; }
+  trap 'rmdir "$lock" 2>/dev/null || true' EXIT
   if [ ! -e "$kit_dst" ] && [ ! -L "$kit_dst" ]; then
     latest_bak=$(ls -dt "$kit_dst.bak."* 2>/dev/null | head -n 1)
     if [ -n "$latest_bak" ] && [ ! -L "$latest_bak" ] && [ -d "$latest_bak" ]; then
-      mv "$latest_bak" "$kit_dst" || { rmdir "$parent_real/.pennywright.lock" 2>/dev/null; echo "Failed to recover $latest_bak" >&2; exit 1; }
+      mv "$latest_bak" "$kit_dst" || { echo "Failed to recover $latest_bak" >&2; exit 1; }
     fi
   fi
-  rmdir "$parent_real/.pennywright.lock" 2>/dev/null || true
-else
-  echo "Another setup is running; restart classification." >&2; exit 1
-fi
-mkdir -p "$kit_dst"
-src=$(cd "$AGENT_KIT" && pwd -P); dst=$(cd "$kit_dst" && pwd -P)
-case "$dst" in "$repo_real"/*) ;; *) echo "refusing destination outside repo: $dst" >&2; exit 1 ;; esac
-if [ "$src" != "$dst" ]; then
-  case "$src" in "$dst"/*) echo "Refusing source inside destination: $src" >&2; exit 1 ;; esac
-  parent_real=$(cd "$(dirname "$dst")" && pwd -P)
-  stage=$(mktemp -d "$parent_real/.pennywright.XXXXXX") &&
-  cp -r "$AGENT_KIT"/{scripts,hooks,reference,skills,codex} "$stage/" &&
-  [ -f "$stage/scripts/context-report.sh" ] && {
-    backup="$dst.bak.$$"
-    mv "$dst" "$backup" &&
-    if mv "$stage" "$dst"; then rm -rf "$backup"; else mv "$backup" "$dst"; rm -rf "$stage"; exit 1; fi
-  } || { rm -rf "$stage"; exit 1; }
-fi
+  mkdir -p "$kit_dst"
+  src=$(cd "$AGENT_KIT" && pwd -P); dst=$(cd "$kit_dst" && pwd -P)
+  case "$dst" in "$repo_real"/*) ;; *) echo "refusing destination outside repo: $dst" >&2; exit 1 ;; esac
+  if [ "$src" != "$dst" ]; then
+    case "$src" in "$dst"/*) echo "Refusing source inside destination: $src" >&2; exit 1 ;; esac
+    stage=$(mktemp -d "$parent_real/.pennywright.XXXXXX") &&
+    cp -r "$AGENT_KIT"/{scripts,hooks,reference,skills,codex} "$stage/" &&
+    [ -f "$stage/scripts/context-report.sh" ] && {
+      backup="$dst.bak.$$"
+      mv "$dst" "$backup" &&
+      if mv "$stage" "$dst"; then rm -rf "$backup"; else mv "$backup" "$dst"; rm -rf "$stage"; exit 1; fi
+    } || { rm -rf "$stage"; exit 1; }
+  fi
+) || exit 1
 # repo-only: Codex runs each shell tool call in a fresh environment, so a prior
 # `export` does not persist across calls. Resolve AGENT_KIT inline in each
 # command that uses it (for `penny-miser` scripts and the AGENTS.md SETUP lane),
