@@ -12,7 +12,9 @@ for a in "$@"; do
   case "$a" in
     --json) JSON=1 ;;
     --quiet|-q) QUIET=1 ;;
-    --help|-h) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    # 2,7 is the header comment. 2,9 reached past it and printed
+    # `set -uo pipefail` as if it were help text.
+    --help|-h) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   esac
 done
 
