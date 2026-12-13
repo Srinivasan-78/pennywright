@@ -81,7 +81,7 @@ opinion instead of a judgment.
 Four lines, exactly as specified in protocol section 3:
 
 ```
-AGREED: <the one thing all five agree on>
+AGREED: <the one thing all active members agree on>
 SPLIT: <the single live disagreement that matters most>
 BLOCKER: <the missing evidence, or "none">
 ADVISORY: <option> — <8 words>

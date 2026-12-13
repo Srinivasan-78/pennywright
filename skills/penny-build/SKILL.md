@@ -370,9 +370,11 @@ settle that will pick one and sound confident about it.
 When PLAN reports `BLOCKED` on an open decision:
 
 1. Convene `/penny-council` on that decision, as a choice between named options.
-2. Write the council's `## Decision` into `BUILD_STATE.md` under `## Request` as
-   a settled constraint.
-3. Re-spawn PLAN with the decision made. `Iteration` resets to 1.
+2. Route the settled decision through Step 0's locked `Status: BLOCKED` retry
+   transition: acquire `BUILD_STATE.lock`, verify the blocked `PLAN` attempt and
+   pending gate, append the council's `## Decision` to `## Request` as a
+   settled constraint, clear the pending gate, claim a new `Attempt ID` in
+   `Active`, release the lock, and spawn `PLAN` with the decision made.
 
 Do not convene a council for a question of fact — that is what `scout-agent` is
 for — and do not convene one to feel better about a decision already made. The

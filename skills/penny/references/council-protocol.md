@@ -205,7 +205,7 @@ depends on, and the risk it accepts.>
 ### Report back
 
 ```
-AGREED: <the one thing all five agree on, 1 line>
+AGREED: <the one thing all active members agree on, 1 line>
 SPLIT: <the single live disagreement that matters most, 1 line>
 BLOCKER: <the missing evidence, or "none">
 ADVISORY: <option> — <8 words>

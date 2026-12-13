@@ -69,7 +69,17 @@ function listSessions(projectFilter, onError, exact = false) {
   for (const proj of safeReaddir(ROOT, onError)) {
     if (projectFilter && (exact ? proj !== projectFilter : !proj.includes(projectFilter))) continue;
     const dir = path.join(ROOT, proj);
-    if (!isDir(dir, onError, true)) continue;
+    try {
+      const lst = fs.lstatSync(dir);
+      if (lst.isSymbolicLink() || !lst.isDirectory()
+        || (typeof process.getuid === 'function' && lst.uid !== process.getuid())) {
+        if (onError) onError();
+        continue;
+      }
+    } catch {
+      if (onError) onError();
+      continue;
+    }
     for (const f of safeReaddir(dir, onError, true)) {
       if (!f.endsWith('.jsonl')) continue;
       const file = path.join(dir, f);

@@ -239,6 +239,12 @@ or copy the scripts too and point the variable at their new home:
 # overwriting it. Stage, back up the existing directory, swap, and restore on failure:
 
 # machine-wide
+if [ ! -e ~/.agents/pennywright ]; then
+  latest_bak=$(ls -dt ~/.agents/pennywright.bak.* 2>/dev/null | head -n 1)
+  if [ -n "$latest_bak" ] && [ -d "$latest_bak" ]; then
+    mv "$latest_bak" ~/.agents/pennywright || { echo "Failed to recover $latest_bak" >&2; exit 1; }
+  fi
+fi
 mkdir -p ~/.agents/pennywright
 src=$(cd "$AGENT_KIT" && pwd -P); dst=$(cd ~/.agents/pennywright && pwd -P)
 if [ "$src" != "$dst" ]; then
@@ -264,6 +270,12 @@ if [ -e "$parent_dir" ] || [ -L "$parent_dir" ]; then
 fi
 if [ -L "$kit_dst" ]; then
   echo "refusing symlinked destination: $kit_dst" >&2; exit 1
+fi
+if [ ! -e "$kit_dst" ]; then
+  latest_bak=$(ls -dt "$kit_dst.bak."* 2>/dev/null | head -n 1)
+  if [ -n "$latest_bak" ] && [ ! -L "$latest_bak" ] && [ -d "$latest_bak" ]; then
+    mv "$latest_bak" "$kit_dst" || { echo "Failed to recover $latest_bak" >&2; exit 1; }
+  fi
 fi
 mkdir -p "$kit_dst"
 src=$(cd "$AGENT_KIT" && pwd -P); dst=$(cd "$kit_dst" && pwd -P)
