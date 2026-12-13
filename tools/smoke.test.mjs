@@ -590,6 +590,16 @@ test('audit rejects pasted third-party license markers in pillar references', ()
   assert.match(r.stdout, /third-party/);
 });
 
+test('audit catches removal of inline-code prohibition in scout mirror', () => {
+  const r = auditFixture((dir) => {
+    const p = path.join(dir, 'codex', 'agents', 'scout-agent.toml');
+    const txt = fs.readFileSync(p, 'utf8').replace(/Never `cat`/i, 'Avoid reading');
+    fs.writeFileSync(p, txt);
+  });
+  assert.equal(r.status, 1, 'removing Never `cat` from scout mirror must fail the audit');
+  assert.match(r.stdout, /missing prohibition/);
+});
+
 // ----------------------------------------------------------------- teardown
 
 fs.rmSync(tmp, { recursive: true, force: true });

@@ -71,8 +71,11 @@ node "$AGENT_KIT/scripts/miser-bench.mjs" baseline save pre
 
 Two things to get right here, both of which quietly destroy the measurement:
 
-- **On a Codex-only machine, add `--codex`** to the report. Without it the
-  command reads Claude Code's session directory, which is absent, and reports
+- **For Codex measurement, add `--codex`.** Under repo-only scope, first ask
+  for consent to read session usage across projects (since `--codex` scans
+  `$CODEX_HOME/sessions`); if consent is declined, skip the report and mark the
+  measurement unavailable. Without `--codex`, the command reads Claude Code's
+  session directory, which is absent on a Codex-only machine, and reports
   nothing while looking like it worked. `baseline` has no Codex mode at all, so
   say that plainly and skip it rather than saving an empty snapshot.
 - **Never overwrite an existing `pre`.** Setup is safe to re-run, and a second

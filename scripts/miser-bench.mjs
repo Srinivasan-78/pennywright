@@ -585,6 +585,7 @@ function compare() {
     return { ...m, acc: scan(m.file) };
   };
   const A = find(qa), B = find(qb);
+  if (A.acc.readErrors || B.acc.readErrors) fail('cannot compare incomplete session logs');
   const metrics = {
     total: total, effInput: effIn, output: (a) => a.output,
     thinking: (a) => a.thinking, perTurn: perTurn,

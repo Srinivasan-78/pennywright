@@ -84,17 +84,20 @@ def _wrap(pipeline: str) -> str:
     return (
         "__tm_s=''; "
         "if [ -n \"${{ZSH_VERSION:-}}\" ]; then "
-        "__tm_prev=$(trap); "
         "__tm_prev=$(trap | sed -n 's/^trap -- \\(.*\\) EXIT$/\\1/p'); "
         "else "
         "__tm_prev=$(trap -p EXIT); "
         "__tm_prev=${{__tm_prev#trap -- }}; __tm_prev=${{__tm_prev% EXIT}}; "
         "fi; "
-        "trap '__tm_es=$?; "
-        "if [ -z \"$__tm_s\" ]; then __tm_s=${{PIPESTATUS[0]:-${{pipestatus[1]:-$__tm_es}}}}; fi; "
+        "trap '__tm_ps=${{PIPESTATUS[0]:-${{pipestatus[1]}}}} __tm_es=$?; "
+        "if [ -z \"$__tm_s\" ]; then __tm_s=${{__tm_ps:-$__tm_es}}; fi; "
         "if [ -z \"$__tm_s\" ]; then __tm_s=$__tm_es; fi; "
         "echo \"[tokenmiser] exit=$__tm_s, output filtered\"; "
-        "if [ -n \"$__tm_prev\" ]; then ( (exit $__tm_s); eval \"eval $__tm_prev\" ); fi; "
+        "if [ -n \"$__tm_prev\" ]; then "
+        "case $- in *e*) __tm_e=1; set +e ;; *) __tm_e=0 ;; esac; "
+        "( [ \"$__tm_e\" -eq 1 ] && set -e; "
+        "if [ \"$__tm_s\" -eq 0 ]; then eval \"eval $__tm_prev\"; "
+        "else (exit $__tm_s) || eval \"eval $__tm_prev\"; fi ); fi; "
         "exit $__tm_s' EXIT; "
         f"{pipeline}; "
         "__tm_s=${{PIPESTATUS[0]:-${{pipestatus[1]}}}}"
@@ -343,7 +346,7 @@ def selftest() -> int:
         if fail_cmd and pass_cmd:
             fail_wrapped = fail_cmd.replace("git log --oneline", "(exit 7)")
             pass_wrapped = pass_cmd.replace("git log --oneline", "true")
-            checks += 2
+            checks += 3
             r1 = subprocess.run(
                 [sh, "-s"],
                 input=f"trap 's=$?; echo CLEANUP:$s; exit 0' EXIT\n{fail_wrapped}\n".encode("utf-8"),
@@ -362,6 +365,15 @@ def selftest() -> int:
             if r2.returncode != 0 or "CLEANUP" not in out2 or "[tokenmiser] exit=0" not in out2:
                 failures += 1
                 print(f"FAIL {sh} trap-pass: rc={r2.returncode} out={out2!r} err={r2.stderr.decode('utf-8', 'replace')!r}")
+            r3 = subprocess.run(
+                [sh, "-s"],
+                input=f"set -euo pipefail\ntrap 's=$?; echo CLEANUP:$s; exit 0' EXIT\n{fail_wrapped}\n".encode("utf-8"),
+                capture_output=True, timeout=10,
+            )
+            out3 = r3.stdout.decode("utf-8", "replace")
+            if r3.returncode != 7 or "CLEANUP:7" not in out3 or "[tokenmiser] exit=7" not in out3:
+                failures += 1
+                print(f"FAIL {sh} trap-errexit: rc={r3.returncode} out={out3!r} err={r3.stderr.decode('utf-8', 'replace')!r}")
     print(f"\n{checks - failures}/{checks} passed")
     return 1 if failures else 0
 

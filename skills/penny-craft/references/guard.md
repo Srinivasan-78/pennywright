@@ -56,9 +56,12 @@ someone's decision: report it.
   exposed and rotate it, exactly as below.
 
   This is a pre-commit smoke check, not a scanner. For anything you publish,
-  run a real one — `gitleaks git --pre-commit --staged -v --redact` — which
-  carries hundreds of provider-specific patterns and entropy checks this cannot
-  (and reports locations without printing secrets).
+  run a real one over both staged changes and commits on the branch —
+  `gitleaks git --pre-commit --staged -v --redact` and
+  `gitleaks git -v --log-opts="<base>..HEAD" --redact` (replacing `<base>` with
+  the commit the branch diverged from) — which carries hundreds of
+  provider-specific patterns and entropy checks this cannot (and reports
+  locations without printing secrets).
 - Found one committed? Replacing the key is the fix. Removing it from history is
   not, since anyone may already have it. Tell the user.
 

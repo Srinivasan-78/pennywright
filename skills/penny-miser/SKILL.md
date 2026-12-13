@@ -3,9 +3,10 @@ name: penny-miser
 description: >-
   Spend fewer tokens for the same result: find what eats context, measure usage,
   control sessions and caching, read code cheaply, trim tools and MCP, route
-  models, filter noisy output, answer tersely. Use for "why is my context so
-  big", "reduce token usage", "be terse", "should I clear or compact", "which
-  model", "how many tokens", "cut my API bill", "shrink CLAUDE.md".
+  models, filter noisy output, answer tersely. USE WHEN asked "why is my context
+  so big", "reduce token usage", "be terse", "should I clear or compact", "which
+  model", "how many tokens", "cut my API bill", or "shrink CLAUDE.md". NOT FOR
+  installation or health checks; use `/penny-setup` or `/penny-doctor`.
 ---
 
 # penny-miser — same work, fewer tokens

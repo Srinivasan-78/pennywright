@@ -54,12 +54,13 @@ Key points:
   keyboard, 320 px and 200% zoom, no dead controls — are the ones that break the
   product for somebody, and a criterion is the only thing VERIFY will check.
   Added after the fact they are a rewrite.
-- Write only `## Plan`. On `PASS`, commit `Status: TEST` unless TEST is waived
-  for a spike; on `BLOCKED`, commit `Status: BLOCKED` and record the blocking
-  question. In either case, verify `Active` still matches your `Attempt ID`,
-  then commit `Active: none`, `Gate: pending PLAN iter<N> (<attempt-id>)`,
-  and a `## Loop log` line together, then report `PASS` + 3 lines, or `BLOCKED`
-  + the blocking question.
+- Write only `## Plan`. First verify that `Active` matches your phase and
+  `Attempt ID`; otherwise stop without publishing completion. Then, in one
+  completion update, commit `Status: TEST` (unless TEST is waived for a spike)
+  on `PASS` or `Status: BLOCKED` (recording the blocking question) on `BLOCKED`,
+  `Active: none`, `Gate: pending PLAN iter<N> (<attempt-id>)`, and a `## Loop log`
+  line together, then report `PASS` + 3 lines, or `BLOCKED` + the blocking
+  question.
 - Do not write tests or implementation code, do not edit anything except
   `BUILD_STATE.md`, and if blocked by an open decision do not pick one and sound
   confident.

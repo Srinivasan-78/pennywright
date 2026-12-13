@@ -108,10 +108,9 @@
   </div>
 
   <p>Check it yourself:</p>
-<pre><code># Setup exports AGENT_KIT for the agent's session, not for your shell.
-# Resolve it once in a fresh terminal:
-: "${AGENT_KIT:=${MISER:-$HOME/.claude/pennywright}}"
-bash "$AGENT_KIT/scripts/context-report.sh" --quiet</code></pre>
+<pre><code># Obtain the resolved kit path from /penny-doctor, then run:
+export AGENT_KIT="/path/from/penny-doctor"
+test -f "$AGENT_KIT/scripts/context-report.sh" &amp;&amp; bash "$AGENT_KIT/scripts/context-report.sh" --quiet</code></pre>
 <pre class="out"><code>    2270  ESTIMATED ALWAYS-ON TOKENS (excludes the system prompt and built-in tools)</code></pre>
 
   <div class="note">
@@ -119,12 +118,15 @@ bash "$AGENT_KIT/scripts/context-report.sh" --quiet</code></pre>
       <strong>Honest limit.</strong> Skill bodies and references load only when
       read, so they are free until used. But agents cost real money once spawned:
       a council is 11 agent runs. On a small codebase with quiet tests this kit
-      may not pay for itself — save snapshots with
-      <code>node "$AGENT_KIT/scripts/miser-bench.mjs" baseline save pre</code>
-      before the change and
-      <code>node "$AGENT_KIT/scripts/miser-bench.mjs" baseline save post</code>
-      afterward, then compare them with
-      <code>node "$AGENT_KIT/scripts/miser-bench.mjs" baseline diff pre post</code>
+      may not pay for itself — use the baseline label saved by
+      <code>/penny-setup</code> (run
+      <code>node "$AGENT_KIT/scripts/miser-bench.mjs" baseline list</code>
+      first, and create a baseline only if none exists; use distinct labels for
+      separate experiments), save a
+      <code>post</code> snapshot afterward with
+      <code>node "$AGENT_KIT/scripts/miser-bench.mjs" baseline save post</code>,
+      then compare them with
+      <code>node "$AGENT_KIT/scripts/miser-bench.mjs" baseline diff &lt;setup-label&gt; post</code>
       to find out instead of assuming.
     </p>
   </div>

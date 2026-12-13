@@ -196,8 +196,10 @@ scenario. State the count of unresolved `BLOCKING` findings.
 - Run the **full** test suite, not just the phase tests. "Full" means every
   test in scope, where scope is the whole repo — unless `## Plan` recorded a
   `Packages:` line, in which case it is that list reconciled as above, plus
-  whatever the root requires of every package. A monorepo's untouched packages
-  are not evidence about this change, and running them costs minutes per phase.
+  every suite recorded as run by TEST (including suites outside workspace
+  packages), plus whatever the root requires of every package. A monorepo's
+  untouched packages are not evidence about this change, and running them costs
+  minutes per phase.
 - Run lint, typecheck, and the production build, scoped the same way. Keep any
   root-level gate that spans the workspace: those are exactly the checks a
   per-package run would miss, and they are the reason scoping is "those

@@ -119,7 +119,7 @@ test.describe('Performance @example', () => {
     // fast one that happens to beat load makes the test pass for the wrong
     // reason. Waiting for the specific request removes both races.
     await Promise.all([
-      page.waitForResponse((res) => res.url().includes('/api/')),
+      page.waitForEvent('requestfinished', (req) => req.url().includes('/api/')),
       page.goto('https://example.com'),
     ]);
 

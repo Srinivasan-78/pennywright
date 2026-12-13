@@ -111,7 +111,44 @@ PY_BIN=$(command -v python3 || command -v python || true)
 PLUGIN_ROOTS=()
 USE_CACHE_FALLBACK=1
 if [ -n "$PY_BIN" ] && [ -f "$CLAUDE_HOME/plugins/installed_plugins.json" ]; then
-  if REG_OUT=$("$PY_BIN" - "$CLAUDE_HOME/plugins/installed_plugins.json" <<'PY' 2>/dev/null
+  MANAGED_SF="${CLAUDE_CODE_MANAGED_SETTINGS_PATH:-}"
+  if [ -n "$MANAGED_SF" ] && [ -d "$MANAGED_SF" ]; then
+    MANAGED_SF="$MANAGED_SF/managed-settings.json"
+  fi
+  if [ -z "$MANAGED_SF" ]; then
+    case "$(uname -s 2>/dev/null || echo "")" in
+      Darwin) MANAGED_SF="/Library/Application Support/ClaudeCode/managed-settings.json" ;;
+      MINGW*|MSYS*) MANAGED_SF="/c/Program Files/ClaudeCode/managed-settings.json" ;;
+      CYGWIN*) MANAGED_SF="$(cygpath -u 'C:\Program Files\ClaudeCode\managed-settings.json' 2>/dev/null || echo '/cygdrive/c/Program Files/ClaudeCode/managed-settings.json')" ;;
+      *) MANAGED_SF="/etc/claude-code/managed-settings.json" ;;
+    esac
+  fi
+  LOCAL_SF="$PWD/.claude/settings.local.json"
+  case "$(uname -s 2>/dev/null || echo "")" in
+    MINGW*|MSYS*|CYGWIN*) ;;
+    *)
+      if command -v git >/dev/null 2>&1; then
+        GIT_DIR=$(git rev-parse --git-dir 2>/dev/null || echo "")
+        if [ -n "$GIT_DIR" ] && [ -f "$GIT_DIR/commondir" ]; then
+          GIT_COMMON=$(git rev-parse --git-common-dir 2>/dev/null || echo "")
+          MAIN_ROOT=$(dirname "$(cd "$GIT_COMMON" 2>/dev/null && pwd)" 2>/dev/null || echo "")
+        else
+          MAIN_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || echo "")
+        fi
+        if [ -n "$MAIN_ROOT" ]; then
+          REAL_ROOT=$(cd "$MAIN_ROOT" 2>/dev/null && pwd -P 2>/dev/null || echo "$MAIN_ROOT")
+          REAL_HOME=$(cd "$HOME" 2>/dev/null && pwd -P 2>/dev/null || echo "$HOME")
+          if [ "$REAL_ROOT" != "$REAL_HOME" ] \
+            && [ -O "$MAIN_ROOT" ] \
+            && { [ ! -e "$MAIN_ROOT/.git" ] || [ -O "$MAIN_ROOT/.git" ]; } \
+            && { [ ! -e "$MAIN_ROOT/.claude" ] || [ -O "$MAIN_ROOT/.claude" ]; }; then
+            LOCAL_SF="$MAIN_ROOT/.claude/settings.local.json"
+          fi
+        fi
+      fi
+      ;;
+  esac
+  if REG_OUT=$("$PY_BIN" - "$CLAUDE_HOME/plugins/installed_plugins.json" "$CLAUDE_HOME/settings.json" "$PWD/.claude/settings.json" "$PWD/.claude/settings.local.json" "$LOCAL_SF" "$MANAGED_SF" <<'PY' 2>/dev/null
 import json, os, sys
 try:
     raw = json.load(open(sys.argv[1], encoding="utf-8"))
@@ -122,8 +159,21 @@ try:
         sys.exit(2)
 except Exception:
     sys.exit(2)
+enabled = {}
+for sf in sys.argv[2:]:
+    try:
+        sdata = json.load(open(sf, encoding="utf-8"))
+        ep = sdata.get("enabledPlugins") if isinstance(sdata, dict) else None
+        if isinstance(ep, dict):
+            for k, v in ep.items():
+                if isinstance(v, bool):
+                    enabled[k] = v
+    except Exception:
+        continue
 seen = set()
-for entry in data.values():
+for plugin_key, entry in data.items():
+    if enabled.get(plugin_key) is False:
+        continue
     items = entry if isinstance(entry, list) else ([entry] if isinstance(entry, dict) else [])
     for item in items:
         if not isinstance(item, dict):
@@ -133,7 +183,7 @@ for entry in data.values():
         proj = item.get("projectPath")
         if scope in ("project", "local") and (not isinstance(proj, str) or os.path.realpath(proj) != os.path.realpath(os.getcwd())):
             continue
-        if isinstance(p, str) and "\n" not in p and "\r" not in p and os.path.isdir(os.path.join(p, ".claude-plugin")):
+        if isinstance(p, str) and "\n" not in p and "\r" not in p and os.path.isdir(p):
             norm = os.path.realpath(p).replace(os.sep, "/")
             if "\n" not in norm and "\r" not in norm and norm not in seen:
                 seen.add(norm)

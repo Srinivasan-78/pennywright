@@ -67,7 +67,7 @@ Turn it off for one shell: `TOKENMISER_FILTER_OFF=1`.
 Add rules without editing the script — `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/tokenmiser-filter.json`:
 
 ```json
-{ "rules": [["^my-runner\\b", "({cmd}) 2>&1 | awk 'NR<=120'; exit ${{PIPESTATUS[0]}}"], ["^chatty-lint\\b", "({cmd}) | grep -v '^info'; exit ${{PIPESTATUS[0]}}"]] }
+{ "rules": [["^my-runner\\b", "({cmd}) 2>&1 | awk 'NR<=120'; s=${{PIPESTATUS[0]:-${{pipestatus[1]}}}}; exit $s"], ["^chatty-lint\\b", "({cmd}) | grep -v '^info'; s=${{PIPESTATUS[0]:-${{pipestatus[1]}}}}; exit $s"]] }
 ```
 `{cmd}` is the original command, `{args}` everything after the first word. User rules run after the built-ins. Or add a `(regex, template)` pair to `RULES` in the script itself. Rules for your repo:
 - Custom test runner: keep the failure summary block only, and escape `${{PIPESTATUS[0]}}` in JSON templates so `template.format()` preserves `${PIPESTATUS[0]}` for the shell.

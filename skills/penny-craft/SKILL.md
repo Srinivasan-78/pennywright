@@ -3,9 +3,11 @@ name: penny-craft
 description: >-
   Engineering judgment for writing, fixing, reviewing and simplifying code: find
   the smallest complete change, debug from a reproduction, review a diff or a
-  whole repo, test behavior, and avoid destructive mistakes. Use for "simplify
-  this", "is this over-engineered", "review my diff", "audit this repo", "why is
-  this failing", "what could this break", "is this safe to run".
+  whole repo, test behavior, and avoid destructive mistakes. USE WHEN asked to
+  "simplify this", "is this over-engineered", "review my diff", "audit this
+  repo", "why is this failing", "what could this break", or "is this safe to
+  run". NOT FOR interface design or visual/accessibility polish (use
+  `penny-design`).
 ---
 
 # penny-craft — engineering judgment

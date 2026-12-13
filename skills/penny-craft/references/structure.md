@@ -84,9 +84,10 @@ alone:
 1. **Add** the new shape beside the old.
 2. **Write both**, read the old.
 3. **Backfill** and compare existing data.
-4. **Read** the new — switch reads only after all old-only producers have
-   stopped and their queued events have drained, or keep the new reader
-   compatible with old-only events.
+4. **Read** the new — stop old-only producers and drain their queued events,
+   reconcile and compare any writes made since the backfill, and switch reads
+   only after reconciliation succeeds (or keep the new reader compatible with
+   old-only events).
 5. **Remove** the old shape only after all supported callers have migrated and
    all producers have stopped sending it and their queued events have drained.
    Otherwise, retain it in a supported API version.

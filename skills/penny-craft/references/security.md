@@ -28,7 +28,7 @@ retry queue, the second code path into the same handler.
 
 ## The eight passes
 
-Run them in this order. Stop early only if you have hit the finding cap.
+Run all eight passes. Apply the ten-finding cap when preparing the report.
 
 ### 1. Authentication vs authorization
 

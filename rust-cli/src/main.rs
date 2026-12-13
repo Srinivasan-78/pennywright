@@ -158,11 +158,124 @@ fn declared_paths_from(root: &Path, val: &serde_json::Value, sub: &str) -> Vec<P
         .collect()
 }
 
+fn enabled_plugins_map(claude_home: &Path, cwd: &Path) -> std::collections::HashMap<String, bool> {
+    let mut enabled = std::collections::HashMap::new();
+    let managed = env::var("CLAUDE_CODE_MANAGED_SETTINGS_PATH")
+        .ok()
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .map(|p| if p.is_dir() { p.join("managed-settings.json") } else { p })
+        .unwrap_or_else(|| {
+            if cfg!(target_os = "macos") {
+                PathBuf::from("/Library/Application Support/ClaudeCode/managed-settings.json")
+            } else if cfg!(windows) {
+                PathBuf::from(r"C:\Program Files\ClaudeCode\managed-settings.json")
+            } else {
+                PathBuf::from("/etc/claude-code/managed-settings.json")
+            }
+        });
+    let main_root = if cfg!(windows) {
+        cwd.to_path_buf()
+    } else {
+        let home = env::var_os("HOME")
+            .or_else(|| env::var_os("USERPROFILE"))
+            .map(PathBuf::from)
+            .and_then(|h| fs::canonicalize(&h).ok().or(Some(h)));
+        let candidate = cwd
+            .ancestors()
+            .find(|p| p.join(".git").exists())
+            .and_then(|root| {
+                let dot_git = root.join(".git");
+                if dot_git.is_dir() {
+                    return Some(root.to_path_buf());
+                }
+                let raw = fs::read_to_string(&dot_git).ok()?;
+                let gitdir_raw = raw.lines().find_map(|l| l.strip_prefix("gitdir:"))?.trim();
+                let gitdir = if Path::new(gitdir_raw).is_absolute() {
+                    PathBuf::from(gitdir_raw)
+                } else {
+                    root.join(gitdir_raw)
+                };
+                let commondir_file = gitdir.join("commondir");
+                if !commondir_file.is_file() {
+                    return Some(root.to_path_buf());
+                }
+                let c = fs::read_to_string(&commondir_file).ok()?;
+                let t = c.trim();
+                let commondir = if Path::new(t).is_absolute() {
+                    PathBuf::from(t)
+                } else {
+                    gitdir.join(t)
+                };
+                let resolved = fs::canonicalize(&commondir).unwrap_or(commondir);
+                resolved.parent().map(Path::to_path_buf)
+            })
+            .unwrap_or_else(|| cwd.to_path_buf());
+        let real_candidate = fs::canonicalize(&candidate).unwrap_or_else(|_| candidate.clone());
+        let owned_ok = {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::MetadataExt;
+                let euid = std::process::Command::new("id")
+                    .arg("-u")
+                    .output()
+                    .ok()
+                    .and_then(|o| String::from_utf8(o.stdout).ok())
+                    .and_then(|s| s.trim().parse::<u32>().ok());
+                let owned_or_missing = |p: &Path| -> bool {
+                    let Some(uid) = euid else { return true; };
+                    match fs::metadata(p) {
+                        Ok(m) => m.uid() == uid,
+                        Err(e) if e.kind() == std::io::ErrorKind::NotFound => true,
+                        Err(_) => false,
+                    }
+                };
+                owned_or_missing(&candidate)
+                    && owned_or_missing(&candidate.join(".git"))
+                    && owned_or_missing(&candidate.join(".claude"))
+            }
+            #[cfg(not(unix))]
+            {
+                true
+            }
+        };
+        if !owned_ok || home.as_ref().is_some_and(|h| h == &real_candidate) {
+            cwd.to_path_buf()
+        } else {
+            candidate
+        }
+    };
+    let local_sf = main_root.join(".claude").join("settings.local.json");
+    for sf in [
+        claude_home.join("settings.json"),
+        cwd.join(".claude").join("settings.json"),
+        cwd.join(".claude").join("settings.local.json"),
+        local_sf,
+        managed,
+    ] {
+        let Ok(raw) = fs::read_to_string(&sf) else {
+            continue;
+        };
+        let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) else {
+            continue;
+        };
+        if let Some(ep) = val.get("enabledPlugins").and_then(|v| v.as_object()) {
+            for (k, v) in ep {
+                if let Some(b) = v.as_bool() {
+                    enabled.insert(k.clone(), b);
+                }
+            }
+        }
+    }
+    enabled
+}
+
 fn plugin_roots(claude_home: &Path, cwd: &Path) -> Vec<PathBuf> {
     let plugins = claude_home.join("plugins");
     if !plugins.exists() {
         return Vec::new();
     }
+    let enabled = enabled_plugins_map(claude_home, cwd);
     let installed_file = plugins.join("installed_plugins.json");
     if let Ok(raw) = fs::read_to_string(&installed_file) {
         if let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) {
@@ -176,7 +289,10 @@ fn plugin_roots(claude_home: &Path, cwd: &Path) -> Vec<PathBuf> {
                 if let Some(maybe_map) = valid_plugins {
                     let mut roots = Vec::new();
                     if let Some(map) = maybe_map {
-                        for entry in map.values() {
+                        for (plugin_key, entry) in map {
+                            if enabled.get(plugin_key) == Some(&false) {
+                                continue;
+                            }
                             let items: Vec<&serde_json::Value> = match entry {
                                 serde_json::Value::Array(arr) => arr.iter().collect(),
                                 obj @ serde_json::Value::Object(_) => vec![obj],
@@ -197,7 +313,7 @@ fn plugin_roots(claude_home: &Path, cwd: &Path) -> Vec<PathBuf> {
                                 }
                                 if let Some(p) = item.get("installPath").and_then(|s| s.as_str()) {
                                     let pb = PathBuf::from(p);
-                                    if pb.join(".claude-plugin").is_dir() {
+                                    if pb.is_dir() {
                                         if let Ok(canon) = fs::canonicalize(&pb) {
                                             roots.push(canon);
                                         }

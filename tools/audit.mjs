@@ -597,7 +597,7 @@ for (const t of CTOML) {
   // shows up as a missing verb.
   const bans = (s) => {
     const out = new Set();
-    const clean = s.replace(/\*\*/g, '');
+    const clean = s.replace(/\*\*|`/g, '');
     for (const m of clean.matchAll(/\b(?:never|do\s+not|don't)\s+([a-z]+)/gi)) {
       const v = m[1].toLowerCase().replace(/s$/, '');
       // Past-tense / descriptive observations ("never touched", "never tested",

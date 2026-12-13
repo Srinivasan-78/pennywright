@@ -56,14 +56,10 @@ you one word to correct:
 Lane: BUILD — clear change, acceptance criteria recoverable. Running /penny-build.
 ```
 
-To see what the kit costs you before you type anything:
-
-```bash
-# Setup exports AGENT_KIT for the agent's session, not for your shell.
-# Resolve it once in a fresh terminal:
-: "${AGENT_KIT:=${MISER:-$HOME/.claude/pennywright}}"
-bash "$AGENT_KIT/scripts/context-report.sh" --quiet
-```
+To see what the kit costs you before you type anything, run `/penny-miser audit`
+in session (or resolve `AGENT_KIT` via `/penny-doctor` and verify
+`[ -f "$AGENT_KIT/scripts/context-report.sh" ]` before running
+`bash "$AGENT_KIT/scripts/context-report.sh" --quiet`).
 
 ```
     2270  ESTIMATED ALWAYS-ON TOKENS (excludes the system prompt and built-in tools)

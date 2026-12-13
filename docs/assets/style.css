@@ -75,6 +75,9 @@ body {
   top: 0;
   z-index: 10;
 }
+@media (max-width: 40rem) {
+  .site-header { position: static; }
+}
 .site-header .wrap {
   display: flex;
   flex-wrap: wrap;

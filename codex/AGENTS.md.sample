@@ -115,15 +115,27 @@ none, except the phases a `spike` waives — record those as waived:
 agent reads it for input and writes only its own section. Verbose evidence —
 full logs, long diffs — goes there, never into this thread.
 
-Before PLAN: record `Status`, `Iteration: 1`, the scenario (`greenfield` |
-`feature` | `bugfix` | `refactor` | `spike`), and `Baseline:` as the current
-`git rev-parse HEAD`. REVIEW and VERIFY diff against that baseline; if it is not
-recorded up front they have nothing to diff.
+For a fresh run only, before the initial PLAN: record `Status`, `Active: none`,
+`Gate: applied`, `Iteration: 1`, `PlanReentries: 0`, the scenario (`greenfield`
+| `feature` | `bugfix` | `refactor` | `spike`), and `Baseline:` as the current
+`git rev-parse HEAD` (preserve `PlanReentries` and `Baseline` on resume and PLAN
+loop-backs). Before spawning any phase, generate a unique `Attempt ID`, write `Active: <PHASE> (<attempt-id>)`, and
+pass that `Attempt ID` plus the completion protocol (`verify Active matches
+phase and Attempt ID before committing Status, Active: none, Gate: pending
+<PHASE> iter<N> (<attempt-id>), and a ## Loop log line`). REVIEW and VERIFY
+diff against that baseline; if it is not recorded up front they have nothing
+to diff.
 
-Loop-backs: blocking review findings or a failing verify on a code bug go back
-to IMPLEMENT (`Iteration += 1`). A verify failure caused by a wrong requirement
-goes back to PLAN (reset iteration). At iteration 4 without a green verify,
-stop and ask. Append every loop-back to `## Loop log` with a one-line reason.
+Loop-backs: apply `Gate: applied <PHASE> iter<N> (<attempt-id>)` together with
+the `Status`, `Iteration` (`+= 1` on a loop-back to IMPLEMENT), or
+`PlanReentries` (`+= 1` on a loop-back to PLAN, resetting `Iteration: 1`)
+transition and `## Loop log` entry in one `BUILD_STATE.md` update — and on
+resume, do not increment again if that gate is already `applied`. Blocking
+review findings or a failing verify on a code bug go back to IMPLEMENT
+(`Iteration += 1`). A verify failure caused by a wrong requirement goes back
+to PLAN (`PlanReentries += 1`, reset `Iteration: 1`). Before spawning any phase, including on resume with an applied gate, stop and ask
+if `Iteration > 3` or `PlanReentries >= 3`. Append every loop-back to `## Loop log`
+with a one-line reason.
 
 Read only the section each phase wrote, plus the header — not the whole state
 file. It grows every iteration.

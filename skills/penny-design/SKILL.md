@@ -3,9 +3,11 @@ name: penny-design
 description: >-
   Design and build interfaces that look intentional and work for everyone:
   visual direction, layout and responsive behavior, accessibility and contrast,
-  UI copy, motion and page speed. Use when creating, restyling or reviewing any
+  UI copy, motion and page speed. USE WHEN creating, restyling or reviewing any
   page, screen, component, dashboard or form, and for "make it look better",
-  "it looks AI-generated", "fix on mobile", "check contrast", "rewrite this copy".
+  "it looks AI-generated", "fix on mobile", "check contrast", or "rewrite this
+  copy". NOT FOR backend-only implementation, security reviews, or dependency
+  upgrades.
 ---
 
 # penny-design — interfaces on purpose
