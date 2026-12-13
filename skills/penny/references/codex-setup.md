@@ -143,6 +143,20 @@ anyway — a long AGENTS.md does not fail loudly, it gets silently cut.
 
 ## Step 4 — shared skills
 
+**Repo-only scope cannot be fully honoured on this side — say so rather than
+quietly ignoring it.** `~/.agents/skills/` and `~/.codex/agents/` are global by
+design: Codex reads them for every project, so installing there changes
+behaviour everywhere, which is exactly what the user declined. Before running
+this step under repo-only scope, tell them in one line and let them choose:
+
+- **Project-scoped:** `.agents/skills/` and `.codex/agents/` in this repo. Only
+  this project sees them, and nothing in their home directory changes.
+- **Accept the global install:** faster, shared across projects, and you have
+  now said so out loud instead of it being discovered later.
+
+The commands below assume the global answer; swap the destinations for the
+project-scoped one.
+
 ```bash
 mkdir -p ~/.agents/skills
 cp -r "$AGENT_KIT"/skills/penny-{design,craft,miser} ~/.agents/skills/

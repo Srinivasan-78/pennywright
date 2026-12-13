@@ -32,6 +32,16 @@ Ask once: **machine-wide** (`~/.claude`, `~/.codex`) or **this repo only**
 (`.claude/`, `.codex/`)? Default to machine-wide, or repo-scoped when the repo
 already commits a `.claude/settings.json`. State which you chose.
 
+**Then honour it in every step, and say where you could not.** The scope is a
+promise about which other projects you are allowed to affect, so a step that
+writes to a home directory under repo-only scope has broken it whatever the
+report says. Two places need care, both covered in their own guides: the Claude
+hook is harmless on disk but its `PreToolUse` entry must go in the repo's
+settings, and the Codex shared-skills directories are global by design, so
+repo-only scope needs the project-scoped destinations or an explicit "I am
+installing this globally" from the user. List anything you installed outside
+the chosen scope in the report's `skipped:` line.
+
 ### 1.0 Measure first
 
 A setup that cannot show a before and after cannot be defended.

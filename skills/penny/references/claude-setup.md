@@ -83,6 +83,13 @@ Then wire the `PreToolUse` entry from Step 1. Copying the file is not enough on
 its own — a hook on disk that `settings.json` does not reference does nothing,
 and nothing warns you.
 
+**That is also what keeps repo-only scope honest here.** The script lives in
+`~/.claude/hooks/` either way, and an unreferenced script is inert, so copying
+it changes nothing for your other projects. The behaviour comes entirely from
+the `PreToolUse` entry — so on repo-only scope, write that entry to
+`.claude/settings.json` and leave `~/.claude/settings.json` untouched. Putting
+it in the home settings is what would leak the choice.
+
 Verify, in this order — all three, because each catches a different failure:
 
 ```bash
