@@ -32,8 +32,32 @@ const p = (...a) => path.join(ROOT, ...a);
 // instead of the grouped report, which reads as "the audit is broken" rather
 // than "a file the plugin needs is gone", and nothing else is checked after it.
 const missingFiles = [];
+const oversizeFiles = [];
+const readCache = new Map();
+
+// Nothing this repo ships is remotely this big. The cap exists because CI runs
+// the audit on pull-request content, so the input is attacker-controlled: a
+// fork PR adding one 500 MB .md would otherwise be read in full by each of the
+// six check sections that scan it, exhausting the runner or tripping the job
+// timeout. A capped file is reported, not silently skipped.
+const MAX_FILE_MB = 2;
+const MAX_FILE_BYTES = MAX_FILE_MB * 1024 * 1024;
+
 const read = (f) => {
+  if (readCache.has(f)) return readCache.get(f);
+  const src = readUncached(f);
+  readCache.set(f, src);
+  return src;
+};
+
+const readUncached = (f) => {
   try {
+    // Check the size before pulling the bytes into a string.
+    const { size } = fs.statSync(f);
+    if (size > MAX_FILE_BYTES) {
+      oversizeFiles.push(`${path.relative(ROOT, f).replace(/\\/g, '/')} (${Math.round(size / 1e6)} MB)`);
+      return '';
+    }
     return fs.readFileSync(f, 'utf8');
   } catch {
     // Report and return '' rather than throwing or returning null. Throwing
@@ -643,6 +667,9 @@ for (const d of SKILLS) {
 // ---------------------------------------------------------------- report
 for (const f of [...new Set(missingFiles)]) {
   add('missing', `${f} does not exist — the plugin ships it and the audit checks it`);
+}
+for (const f of [...new Set(oversizeFiles)]) {
+  add('oversize', `${f} is over the ${MAX_FILE_MB} MB scan cap and was not checked — nothing this plugin ships should be that size`);
 }
 
 const head = `scanned ${ALL.length} files | skills ${SKILLS.length} `
