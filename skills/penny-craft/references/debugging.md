@@ -18,8 +18,10 @@ Try the cheapest that reaches the bug:
 - A headless browser script, for UI. See the Playwright guide in `penny-build`.
 - A captured request, payload or log, replayed.
 - Two versions or configs on the same input, outputs compared.
-- Initialize `git bisect` with known bad and good revisions, run
-  `git bisect run <command>`, then run `git bisect reset` before making the fix.
+- Initialize `git bisect` with known bad and good revisions. Use a command that
+  returns `0` for good, a nonzero status for the reproduced bug, and `125` when
+  setup prevents testing, run `git bisect run <command>`, then run
+  `git bisect reset` before making the fix.
 
 Check that it fails for the reason the user reported. A nearby but different
 failure leads to a correct fix for someone else's bug.

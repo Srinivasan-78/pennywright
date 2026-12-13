@@ -48,7 +48,7 @@ CONFIG_PATH = os.path.join(
 # `#` because anything appended after it is commented out, so the rewrite is
 # inert while the hook reports having filtered. `(` and `)` because a subshell
 # or a glob group changes where the appended pipe attaches.
-SHELL_OPS = ("|", "&", ";", ">", "<", "$(", "`", "\n", "#", "(", ")")
+SHELL_OPS = ("|", "&", ";", ">", "<", "$(", "`", "\n", "#", "(", ")", "$?", "${?")
 
 # Commands that must never be rewritten even though they match a rule prefix.
 SKIP_IF = {
@@ -358,7 +358,7 @@ def selftest() -> int:
         if fail_cmd and pass_cmd:
             fail_wrapped = fail_cmd.replace("git log --oneline", "(exit 7)").replace("git log;", "(exit 7);")
             pass_wrapped = pass_cmd.replace("git log --oneline", "true").replace("git log;", "true;")
-            checks += 5
+            checks += 6
             r_ok = subprocess.run(
                 [sh, "-s"],
                 input=f"{pass_wrapped}\n".encode("utf-8"),
@@ -377,6 +377,15 @@ def selftest() -> int:
             if r_fail.returncode != 7 or "[tokenmiser] exit=7, output filtered" not in out_fail:
                 failures += 1
                 print(f"FAIL {sh} notrap-fail: rc={r_fail.returncode} out={out_fail!r}")
+            r_errexit = subprocess.run(
+                [sh, "-s"],
+                input=f"set -euo pipefail\n{fail_wrapped}\n".encode("utf-8"),
+                capture_output=True, timeout=10,
+            )
+            out_errexit = r_errexit.stdout.decode("utf-8", "replace")
+            if r_errexit.returncode != 7 or "[tokenmiser] exit=7, output filtered" not in out_errexit:
+                failures += 1
+                print(f"FAIL {sh} notrap-errexit: rc={r_errexit.returncode} out={out_errexit!r}")
             r1 = subprocess.run(
                 [sh, "-s"],
                 input=f"trap 's=$?; echo CLEANUP:$s' EXIT\n{fail_wrapped}\n".encode("utf-8"),

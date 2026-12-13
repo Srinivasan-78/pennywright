@@ -114,8 +114,12 @@ evaluating terminal status branches (`DONE`, `BLOCKED`). Then branch on
    because `BUILD_STATE.lock` exists, read `BUILD_STATE.lock/owner` — only
    after confirming that the recorded owner process is dead (and never while
    a live owner exists) remove the abandoned lock and retry; if `Active` changed
-   before the write, report the current `Active` owner and stop without spawning
-   a worker. Pass `<attempt-id>` in the phase brief. The phase verifies `Active` still
+   If the lock exists without readable owner metadata, stop and ask the user
+   to confirm that no invocation is active; after that confirmation, remove the
+   abandoned lock and retry (do not infer that missing metadata means the lock
+   is unused). Otherwise, if `Active` changed before the write, report the
+   current `Active` owner and stop without spawning a worker. Pass `<attempt-id>`
+   in the phase brief. The phase verifies `Active` still
    matches its `<attempt-id>` before committing `Active: none` and
    `Gate: pending <PHASE> iter<N> (<attempt-id>)` together in one header update alongside its
    `## Loop log` line (late completions from a superseded `<attempt-id>` are
@@ -214,19 +218,20 @@ Wait for the subagent to finish. Then:
 
 - Read **only** the relevant section of `BUILD_STATE.md` (not the whole file if
   it has grown large).
-- If the phase sets `Status: BLOCKED`, preserve its pending gate and resolve or
-  report the blocker. Otherwise, apply the phase gate, including when REVIEW or
-  VERIFY reports `BLOCKED`.
-- If the gate passes, commit `Status` (the next phase) and
-  `Gate: applied <PHASE> iter<N> -> <NEXT_STATUS>` together in one header update
-  and continue.
-- If the gate fails, follow the loop-back rules and commit `Status`, any
-  `Iteration` / `PlanReentries` update, and
-  `Gate: applied <PHASE> iter<N> -> <NEXT_STATUS>` together in one header update.
+- Acquire `BUILD_STATE.lock`, re-read the header, and apply the gate only if
+  `Gate` still matches this phase, iteration, and attempt ID (`pending <PHASE>
+  iter<N> (<attempt-id>)`): commit `Status`, any `Iteration` / `PlanReentries`
+  update, and `Gate: applied <PHASE> iter<N> -> <NEXT_STATUS>` together in one
+  header update before releasing the lock. Otherwise, release the lock without
+  changing them.
+  - If the phase sets `Status: BLOCKED`, preserve its pending gate and resolve or
+    report the blocker without applying the gate.
+  - Otherwise, apply the phase gate (including when REVIEW or VERIFY reports
+    `BLOCKED`).
 
 **Who owns what.** The orchestrator owns `Iteration`, `PlanReentries`, and
 `Gate: applied ...`, and is the final authority on `Status`. A subagent commits
-`Active: none`, `Gate: pending <PHASE> iter<N>`, and its proposed `Status` per
+`Active: none`, `Gate: pending <PHASE> iter<N> (<attempt-id>)`, and its proposed `Status` per
 its contract; if that disagrees with the gate you just applied, your decision
 wins — correct the header before spawning the next phase. On every loop-back you
 increment `Iteration` (a loop-back to PLAN resets it to `1` and increments

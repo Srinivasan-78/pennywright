@@ -62,6 +62,8 @@ or ask the user for the kit path if none resolves:
 
 ```bash
 bash "$AGENT_KIT/scripts/context-report.sh"
+# Under repo-only scope, restrict Claude logs to this repo with --project .
+# (or ask for consent before running without --project . across all projects):
 node "$AGENT_KIT/scripts/miser-bench.mjs" report --since 7d
 # Machine-wide Claude setup only (skip under repo-only scope unless the user
 # explicitly consents to saving a machine-wide snapshot in ~/.claude/tokenmiser/):
@@ -191,9 +193,9 @@ Not sure? Use `/penny`. Choosing is its job.
 
 ### What it costs
 
-About **2,300 tokens every session, before you type anything.** Counted from
+About **2,434 tokens every session, before you type anything.** Counted from
 the real files rather than guessed, but still an estimate — frontmatter bytes
-divided by four, plus a flat 15 tokens per command: 539 for the 5 skill
+divided by four, plus a flat 15 tokens per command: 703 for the 5 skill
 descriptions, 1,566 for the 14 agent descriptions, 165 for the 11 command
 listings. The agents are the bulk of it,
 and they are the part you cannot avoid paying for — a description has to be

@@ -33,9 +33,9 @@ you stop there.
    to drain, make the old column accept omitted values and verify inserts succeed
    (preserving the required rollback path), then **deploy a version that writes
    only the new shape and verify it is the only one running.** Drain all queued
-   and in-flight dual writes, and only then drop the old column: dropping it
-   while any instance still dual-writes or a queued dual-write job remains
-   pending makes those writes fail.
+   and in-flight reads and writes that use the old shape, and only then drop the
+   old column: dropping it while any instance still uses it or a queued job
+   remains pending makes those operations fail.
 
    **The rollback window closes at the new-only-write deploy, not at the drop.**
    From the moment a write touches only the new column, rolling back to a

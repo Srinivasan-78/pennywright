@@ -85,8 +85,11 @@ already lost.
 ### The ledger (`debt` mode)
 
 ```bash
-{ git grep -n "shortcut:" 2>/dev/null; rg -n --hidden "shortcut:" --glob '!.git' --glob '!node_modules' --glob '!dist' .; } | sed 's|^\./||' | sort -u
+{ git grep -n "shortcut:" 2>/dev/null; rg -n --hidden "shortcut:" --glob '!.git' --glob '!node_modules' --glob '!dist' .; } | cut -d: -f1,2 | sed 's|^\./||' | sort -u
 ```
+
+Inspect reported locations only through a redacted tool — never print matched
+line contents (an untracked config line may contain credentials).
 
 | Where | Skipped | Revisit when | Status |
 |-------|---------|--------------|--------|

@@ -63,11 +63,11 @@ function parseSince(s) {
   return Date.now() - Number(m[1]) * mult;
 }
 
-function listSessions(projectFilter, onError) {
+function listSessions(projectFilter, onError, exact = false) {
   if (!fs.existsSync(ROOT)) fail(`no session logs at ${ROOT}. Is Claude Code installed?`);
   const out = [];
   for (const proj of safeReaddir(ROOT, onError)) {
-    if (projectFilter && !proj.includes(projectFilter)) continue;
+    if (projectFilter && (exact ? proj !== projectFilter : !proj.includes(projectFilter))) continue;
     const dir = path.join(ROOT, proj);
     if (!isDir(dir)) continue;
     for (const f of safeReaddir(dir, onError)) {
@@ -241,6 +241,13 @@ function listCodexSessions(onError, sub = 'sessions') {
   return out;
 }
 
+let codexParentIndexCache = null;
+function getCodexParentIndex() {
+  if (codexParentIndexCache) return codexParentIndexCache;
+  codexParentIndexCache = [...listCodexSessions(null, 'sessions'), ...listCodexSessions(null, 'archived_sessions')];
+  return codexParentIndexCache;
+}
+
 function scanCodex(file) {
   const acc = emptyAcc();
   let raw = '';
@@ -266,7 +273,7 @@ function scanCodex(file) {
   let parentSnapshots = null, parentMissing = false, sawCopiedMeta = false, inheritedDone = false;
   const loadParentSnapshots = (parentId, boundaryTs) => {
     if (!parentId) return { snaps: null, missing: false };
-    const candidates = [...listCodexSessions(null, 'sessions'), ...listCodexSessions(null, 'archived_sessions')];
+    const candidates = getCodexParentIndex();
     const match = candidates.find((s) => s.id === parentId || s.id.endsWith(parentId));
     if (!match) return { snaps: null, missing: true };
     let praw;
@@ -558,7 +565,8 @@ function printRatios(a) {
 
 function report() {
   let proj = flag('project');
-  if (proj === '.') proj = slugForCwd();
+  const exactProj = proj === '.';
+  if (exactProj) proj = slugForCwd();
   const since = parseSince(flag('since'));
   const top = num('top', 10);
   const mainOnly = has('main-only');
@@ -571,7 +579,7 @@ function report() {
   if (codex && hasProjectFlag) fail('--project is not supported with --codex: Codex logs are not grouped by project');
   if (codex && mainOnly) fail('--main-only is not supported with --codex: Codex rollouts do not separate subagent turns');
   let discoveryErrors = 0;
-  const scanned = (codex ? listCodexSessions(() => { discoveryErrors++; }) : listSessions(proj, () => { discoveryErrors++; }))
+  const scanned = (codex ? listCodexSessions(() => { discoveryErrors++; }) : listSessions(proj, () => { discoveryErrors++; }, exactProj))
     .filter((s) => !since || s.mtime >= since)          // cheap pre-filter on mtime
     .map((s) => ({ ...s, acc: codex ? scanCodex(s.file) : scan(s.file, { mainOnly }) }));
   const hasReadErrors = discoveryErrors > 0 || scanned.some((r) => r.acc.readErrors > 0);
@@ -698,8 +706,12 @@ function baseline() {
     if (discoveryErrors > 0) fail('failed to list one or more project session directories; aborting baseline save.');
     fs.writeFileSync(file(lbl), JSON.stringify({ at: Date.now(), label: lbl, rows }, null, 2));
     const agg = sumAcc(rows);
-    console.log(`saved ${rows.length} sessions to ${file(lbl)}`);
-    console.log(HEAD); console.log(fmtRow(lbl, agg));
+    const partialCount = rows.filter((r) => (r.readErrors || 0) > 0).length;
+    console.log(`saved ${rows.length} sessions to ${file(lbl)}${partialCount ? ` (partial: ${partialCount} session(s) had readErrors)` : ''}`);
+    console.log(HEAD); console.log(fmtRow(partialCount ? `${lbl} (partial)` : lbl, agg));
+    if (partialCount) {
+      console.error(`warning: baseline "${lbl}" is partial (${partialCount} session(s) had unreadable logs and will be excluded from diff).`);
+    }
     return;
   }
   if (sub === 'list') {

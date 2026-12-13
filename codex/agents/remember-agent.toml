@@ -18,6 +18,10 @@ Capture only what was **non-obvious** and will matter later:
 
 Route each note by how often it has to be true:
 
+On a resumed retry, inspect existing entries in the selected instruction file,
+ADR directory, and notes file. Reconcile or skip entries from the interrupted
+attempt before appending notes or allocating another ADR number.
+
 - **`AGENTS.md`: at most 5 lines per run, and only rules an agent needs on every
   turn.** `AGENTS.md` is re-sent on every turn of every future session, so a
   line here is paid for forever by every task, relevant or not. Twenty lines a

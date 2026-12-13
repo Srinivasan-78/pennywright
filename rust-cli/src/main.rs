@@ -392,6 +392,13 @@ fn plugin_roots_with_source(claude_home: &Path, cwd: &Path) -> (Vec<PathBuf>, bo
     {
         if entry.file_type().is_dir() && entry.file_name() == ".claude-plugin" {
             if let Some(root) = entry.path().parent() {
+                if root.file_name().is_some_and(|n| n == "tokenmiser")
+                    && root
+                        .parent()
+                        .is_some_and(|p| p.join(".claude-plugin").join("plugin.json").is_file())
+                {
+                    continue;
+                }
                 if let Ok(canon) = fs::canonicalize(root) {
                     roots.push(canon);
                 }
@@ -401,10 +408,6 @@ fn plugin_roots_with_source(claude_home: &Path, cwd: &Path) -> (Vec<PathBuf>, bo
     roots.sort();
     roots.dedup();
     (roots, true)
-}
-
-fn plugin_roots(claude_home: &Path, cwd: &Path) -> Vec<PathBuf> {
-    plugin_roots_with_source(claude_home, cwd).0
 }
 
 fn push_default_dir_or_root_skill(
@@ -431,25 +434,25 @@ fn push_default_dir_or_root_skill(
     }
 }
 
-fn plugin_dirs(claude_home: &Path, cwd: &Path, sub: &str) -> Vec<PathBuf> {
+fn plugin_dirs_for(roots: &[PathBuf], sub: &str) -> Vec<PathBuf> {
     let mut out = Vec::new();
-    for root in plugin_roots(claude_home, cwd) {
-        match read_plugin_manifest(&root) {
+    for root in roots {
+        match read_plugin_manifest(root) {
             ManifestState::Rejected => continue,
             ManifestState::Absent => {
-                push_default_dir_or_root_skill(&mut out, &root, sub, false);
+                push_default_dir_or_root_skill(&mut out, root, sub, false);
             }
             ManifestState::Valid(val) => {
                 let has_key = !val.get(sub).is_none_or(|v| v.is_null());
                 if !has_key {
-                    push_default_dir_or_root_skill(&mut out, &root, sub, false);
+                    push_default_dir_or_root_skill(&mut out, root, sub, false);
                 } else {
                     // For skills, manifest paths add to the default `skills/` directory;
                     // for agents and commands, manifest keys replace the default scan.
                     if sub == "skills" {
-                        push_default_dir_or_root_skill(&mut out, &root, sub, true);
+                        push_default_dir_or_root_skill(&mut out, root, sub, true);
                     }
-                    out.extend(declared_paths_from(&root, &val, sub));
+                    out.extend(declared_paths_from(root, &val, sub));
                 }
             }
         }
@@ -459,13 +462,13 @@ fn plugin_dirs(claude_home: &Path, cwd: &Path, sub: &str) -> Vec<PathBuf> {
     out
 }
 
-fn inline_commands(claude_home: &Path, cwd: &Path) -> usize {
+fn inline_commands_for(roots: &[PathBuf]) -> usize {
     let mut count = 0usize;
-    for root in plugin_roots(claude_home, cwd) {
-        let ManifestState::Valid(val) = read_plugin_manifest(&root) else {
+    for root in roots {
+        let ManifestState::Valid(val) = read_plugin_manifest(root) else {
             continue;
         };
-        let Ok(root_real) = fs::canonicalize(&root) else {
+        let Ok(root_real) = fs::canonicalize(root) else {
             continue;
         };
         if let Some(map) = val.get("commands").and_then(|v| v.as_object()) {
@@ -683,11 +686,12 @@ fn build_report(
         }
     }
 
+    let (plugin_roots_list, is_fallback) = plugin_roots_with_source(claude_home, cwd);
     let mut skill_dirs = vec![
         claude_home.join("skills"),
         cwd.join(".claude").join("skills"),
     ];
-    skill_dirs.extend(plugin_dirs(claude_home, cwd, "skills"));
+    skill_dirs.extend(plugin_dirs_for(&plugin_roots_list, "skills"));
     let (sk_n, sk_t) = count_frontmatter(&skill_dirs, Some("SKILL.md"), false);
     if sk_n > 0 {
         add(
@@ -701,7 +705,7 @@ fn build_report(
         claude_home.join("agents"),
         cwd.join(".claude").join("agents"),
     ];
-    agent_dirs.extend(plugin_dirs(claude_home, cwd, "agents"));
+    agent_dirs.extend(plugin_dirs_for(&plugin_roots_list, "agents"));
     let (ag_n, ag_t) = count_frontmatter(&agent_dirs, None, false);
     if ag_n > 0 {
         add(
@@ -715,9 +719,9 @@ fn build_report(
         claude_home.join("commands"),
         cwd.join(".claude").join("commands"),
     ];
-    cmd_dirs.extend(plugin_dirs(claude_home, cwd, "commands"));
+    cmd_dirs.extend(plugin_dirs_for(&plugin_roots_list, "commands"));
     let (file_cmd_n, _) = count_frontmatter(&cmd_dirs, None, true);
-    let cmd_n = file_cmd_n + inline_commands(claude_home, cwd);
+    let cmd_n = file_cmd_n + inline_commands_for(&plugin_roots_list);
     if cmd_n > 0 {
         add(
             cmd_n * 15,
@@ -726,7 +730,6 @@ fn build_report(
         );
     }
 
-    let (_, is_fallback) = plugin_roots_with_source(claude_home, cwd);
     let mcp = count_mcp_servers(&[claude_json_path.into(), cwd.join(".mcp.json")]);
     ContextReport {
         estimated_always_on_tokens: total,

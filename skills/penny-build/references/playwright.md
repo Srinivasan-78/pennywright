@@ -153,9 +153,14 @@ EOF
 printf 'import { defineConfig } from "@playwright/test";\nexport default defineConfig({});\n' > "$TMP_CFG"
 rc=0
 npx playwright test "$(basename "$TMP_SPEC")" --config="$TMP_CFG" --output="$TMP_DIR/results" || rc=$?
-rm -rf "$TMP_DIR/results"
-rm -f "$TMP_SPEC" "$TMP_CFG"
-rmdir "$TMP_DIR"
+clean_rc=0
+rm -rf "$TMP_DIR/results" || clean_rc=$?
+rm -f "$TMP_SPEC" "$TMP_CFG" || clean_rc=$?
+rmdir "$TMP_DIR" || clean_rc=$?
+if [ "$clean_rc" -ne 0 ]; then
+  echo "Playwright smoke cleanup failed; remaining temp path: $TMP_DIR" >&2
+  [ "$rc" -eq 0 ] && rc=$clean_rc
+fi
 (exit "$rc")
 ```
 

@@ -82,12 +82,14 @@ For anything with existing data or outside callers, go in steps that each work
 alone:
 
 1. **Add** the new shape beside the old.
-2. **Write both**, read the old.
+2. **Write both representations atomically, or use a durable recovery and
+   reconciliation mechanism that prevents partial writes from being accepted**,
+   while reading the old.
 3. **Backfill** and compare existing data.
-4. **Read** the new — stop old-only producers and drain their queued events,
-   reconcile and compare any writes made since the backfill, and switch reads
-   only after reconciliation succeeds (or keep the new reader compatible with
-   old-only events).
+4. **Read** the new — stop old-only producers and drain their queued and
+   in-flight writes. Reconcile and compare after they finish. Switch reads only
+   after reconciliation succeeds (or keep the new reader compatible with old-only
+   events).
 5. **Remove** the old shape only after all supported callers have migrated and
    all producers have stopped sending it and their queued events have drained.
    Otherwise, retain it in a supported API version.

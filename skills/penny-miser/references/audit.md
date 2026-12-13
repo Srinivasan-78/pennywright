@@ -46,7 +46,10 @@ Find the fattest tool results directly:
 ```bash
 python3 - <<'PY'
 import json,glob,os
-f=max(glob.glob(os.path.join(os.environ.get('CLAUDE_CONFIG_DIR') or os.path.expanduser('~/.claude'),'projects','*','*.jsonl')),key=os.path.getmtime)
+f=max(glob.glob(os.path.join(os.environ.get('CLAUDE_CONFIG_DIR') or os.path.expanduser('~/.claude'),'projects','*','*.jsonl')),key=os.path.getmtime,default=None)
+if f is None:
+    print('No session logs in the active Claude config; tool-result usage is unavailable.')
+    raise SystemExit(0)
 rows=[]
 for line in open(f, encoding='utf-8', errors='replace'):
     try: o=json.loads(line)

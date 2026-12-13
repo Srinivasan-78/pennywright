@@ -441,6 +441,9 @@ function buildContextFixture(root) {
   write(path.join(custom, 'node_modules', 'shared', 'reviewer.md'), agent('nm-reviewer'));
   write(path.join(custom, 'custom', 'ok.md'), agent('ok-agent'));
   write(path.join(custom, 'elsewhere', 'cmds', 'do.md'), '---\ndescription: fixture command\n---\n\nbody\n');
+  // Invalid UTF-8 agent file must be skipped by both shell and rust.
+  fs.mkdirSync(path.join(ch, 'agents'), { recursive: true });
+  fs.writeFileSync(path.join(ch, 'agents', 'bad-utf8.md'), Buffer.from('---\nname: \xff\n---\n', 'latin1'));
 
   // A plugin with an inline command (no file on disk) must still count.
   const inlinePlug = path.join(ch, 'plugins', 'cache', 'mkt', 'inline', '1.0.0');

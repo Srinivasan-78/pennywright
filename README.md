@@ -62,7 +62,7 @@ in session (or resolve `AGENT_KIT` via `/penny-doctor` and verify
 `bash "$AGENT_KIT/scripts/context-report.sh" --quiet`).
 
 ```
-    2270  ESTIMATED ALWAYS-ON TOKENS (excludes the system prompt and built-in tools)
+    2434  ESTIMATED ALWAYS-ON TOKENS (excludes the system prompt and built-in tools)
 ```
 
 That figure is the kit alone, measured on a clean install. On your machine it
@@ -168,17 +168,17 @@ reasoning, and the Codex tiers, are in
 
 ## What it costs
 
-**About 2,270 tokens every session, before you type anything.** Counted from
+**About 2,434 tokens every session, before you type anything.** Counted from
 the real files rather than guessed, but still an estimate: frontmatter bytes
 divided by four, plus a flat 15 tokens per command listing. Good enough to rank
 what to cut; cross-check with `/context` in session.
 
 | | Tokens |
 |---|---|
-| 5 skill descriptions | 539 |
+| 5 skill descriptions | 703 |
 | 14 agent descriptions | 1,566 |
 | 11 command listings | 165 |
-| **Total** | **2,270** |
+| **Total** | **2,434** |
 
 Skill bodies and references load only when read. Agents cost nothing beyond their
 listing until spawned, and then they cost real money: a council is 11 agent runs.

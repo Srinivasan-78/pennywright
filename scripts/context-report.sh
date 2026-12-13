@@ -398,6 +398,11 @@ count_frontmatter() { # [--by-path] pattern dir... -> "count<TAB>tokens"
       real=$(fileid "$f")
     fi
     case "$seen" in *$'\n'"$real"$'\n'*) continue ;; esac
+    if [ -n "$PY_BIN" ]; then
+      "$PY_BIN" -c 'import sys; open(sys.argv[1], encoding="utf-8").read()' "$f" 2>/dev/null || continue
+    elif command -v iconv >/dev/null 2>&1; then
+      iconv -f UTF-8 -t UTF-8 "$f" >/dev/null 2>&1 || continue
+    fi
     fm_chars=$(set -o pipefail; awk '{sub(/\r$/, "")} /^---[[:space:]]*$/{n++; next} n==1' "$f" 2>/dev/null | wc -c) || continue
     seen+="$real"$'\n'
     count=$(( count + 1 ))

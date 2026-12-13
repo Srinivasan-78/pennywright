@@ -96,11 +96,11 @@ repo_root=$(git rev-parse --show-toplevel 2>/dev/null || pwd -P)
 repo_real=$(cd "$repo_root" && pwd -P)
 case "$(dirname .claude/hooks)" in /*|..|../*|*/..|*/../*) echo "Refusing to write outside repo" >&2; exit 1 ;; esac
 if [ -e .claude ] || [ -L .claude ]; then
-  claude_real=$(cd .claude 2>/dev/null && pwd -P) || { echo "Invalid .claude directory" >&2; exit 1 ;; }
+  claude_real=$(cd .claude 2>/dev/null && pwd -P) || { echo "Invalid .claude directory" >&2; exit 1; }
   case "$claude_real" in "$repo_real"|"$repo_real"/*) ;; *) echo "Refusing symlink outside repo: $claude_real" >&2; exit 1 ;; esac
 fi
 if [ -e .claude/hooks ] || [ -L .claude/hooks ]; then
-  hooks_real=$(cd .claude/hooks 2>/dev/null && pwd -P) || { echo "Invalid .claude/hooks directory" >&2; exit 1 ;; }
+  hooks_real=$(cd .claude/hooks 2>/dev/null && pwd -P) || { echo "Invalid .claude/hooks directory" >&2; exit 1; }
   case "$hooks_real" in "$repo_real"|"$repo_real"/*) ;; *) echo "Refusing symlink outside repo: $hooks_real" >&2; exit 1 ;; esac
 fi
 mkdir -p .claude/hooks
