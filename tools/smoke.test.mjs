@@ -243,7 +243,7 @@ test('baseline diff counts only what each session added since A', () => {
     ...over,
   });
   const write = (lbl, rows) =>
-    fs.writeFileSync(path.join(state, `baseline-${lbl}.json`), JSON.stringify({ at: 0, label: lbl, rows }));
+    fs.writeFileSync(path.join(state, `baseline-${lbl}.json`), JSON.stringify({ version: 2, at: 0, label: lbl, rows }));
   write('a', [row('shared')]);
   write('b', [
     // shared grew by 10 turns / 1000 input / 100 output
@@ -259,6 +259,13 @@ test('baseline diff counts only what each session added since A', () => {
   // Counting B raw would read 40 turns and 4.6k total.
   assert.match(bRow, /\s2\.2k\s/, 'added total must exclude what baseline A already counted');
   assert.match(bRow, /\s20\s/, 'added turns must be the delta, not B raw');
+
+  // Legacy snapshots (without version >= 2) must not subtract as if complete.
+  fs.writeFileSync(path.join(state, 'baseline-legA.json'), JSON.stringify({ at: 0, label: 'legA', rows: [row('shared')] }));
+  const rLeg = bench('baseline', 'diff', 'legA', 'b');
+  assert.equal(rLeg.status, 0, rLeg.stderr);
+  assert.match(rLeg.stdout, /legacy snapshot/);
+  assert.equal(rLeg.stdout.split('\n').find((l) => l.startsWith('b (added since legA)')), undefined);
   fs.rmSync(state, { recursive: true, force: true });
 });
 

@@ -221,11 +221,14 @@ for plugin_key, entry in data.items():
             eff_enabled = enabled.get(plugin_key)
             if eff_enabled is None:
                 try:
-                    mpath = os.path.join(norm, ".claude-plugin", "plugin.json")
-                    if os.path.isfile(mpath):
-                        mdata = json.load(open(mpath, encoding="utf-8"))
-                        if isinstance(mdata, dict) and isinstance(mdata.get("defaultEnabled"), bool):
-                            eff_enabled = mdata["defaultEnabled"]
+                    norm_real = os.path.realpath(norm)
+                    mpath = os.path.join(norm_real, ".claude-plugin", "plugin.json")
+                    if not os.path.islink(mpath) and os.path.isfile(mpath):
+                        mpath_real = os.path.realpath(mpath)
+                        if os.path.commonpath([norm_real, mpath_real]) == norm_real:
+                            mdata = json.load(open(mpath_real, encoding="utf-8"))
+                            if isinstance(mdata, dict) and isinstance(mdata.get("defaultEnabled"), bool):
+                                eff_enabled = mdata["defaultEnabled"]
                 except Exception:
                     pass
             if eff_enabled is False:
@@ -516,7 +519,15 @@ INSTALLED_SKILL_DIRS=("$CLAUDE_HOME/skills" "$PWD/.claude/skills")
 for _sd in "$CLAUDE_HOME/skills" "$PWD/.claude/skills"; do
   [ -d "$_sd" ] || continue
   for _se in "$_sd"/*; do
-    [ -L "$_se" ] && [ -f "$_se/SKILL.md" ] && INSTALLED_SKILL_DIRS+=("$_se/SKILL.md")
+    [ -e "$_se/SKILL.md" ] || continue
+    if [ -L "$_se" ] || [ -L "$_se/SKILL.md" ]; then
+      if [ -n "$PY_BIN" ]; then
+        _resolved=$("$PY_BIN" -c 'import os, sys; p = os.path.realpath(sys.argv[1]); print(p) if os.path.isfile(p) else None' "$_se/SKILL.md" 2>/dev/null || true)
+      else
+        _resolved=$(readlink -f "$_se/SKILL.md" 2>/dev/null || true)
+      fi
+      [ -n "$_resolved" ] && [ -f "$_resolved" ] && [ ! -L "$_resolved" ] && INSTALLED_SKILL_DIRS+=("$_resolved")
+    fi
   done
 done
 read -r SK_N SK_T < <(count_frontmatter "SKILL.md" "${INSTALLED_SKILL_DIRS[@]}" ${PLUGIN_SKILL_DIRS[@]+"${PLUGIN_SKILL_DIRS[@]}"})

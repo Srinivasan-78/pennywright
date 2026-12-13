@@ -26,7 +26,8 @@ Produce the `## Plan` section and nothing else:
   to mock, how to run the suite, what "fails for the right reason" looks like.
 - On a monorepo, a `Packages:` line naming the workspace packages the change
   touches **and everything that depends on them**, with the command that runs
-  each one's suite. A change inside `shared` breaks `app` without editing a line
+  each one's suite. If you cannot determine the transitive dependents, omit
+  `Packages:` and run the whole suite. A change inside `shared` breaks `app` without editing a line
   of `app`, and a root lint gate does not run `app`'s tests. Walk the graph
   transitively, not one level: if `app` depends on `adapter` and `adapter` on
   the changed `shared`, stopping at `adapter` leaves `app` untested. The

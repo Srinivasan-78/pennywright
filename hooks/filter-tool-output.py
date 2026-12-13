@@ -91,7 +91,9 @@ def _wrap(pipeline: str) -> str:
         "else "
         "__tm_tf=$(mktemp 2>/dev/null || true); "
         "if [ -n \"$__tm_tf\" ]; then trap > \"$__tm_tf\"; "
-        "if grep -qE '^trap -- .* EXIT$' \"$__tm_tf\"; then __tm_prev='EXIT'; fi; "
+        "if grep -qE '^trap -- .* EXIT$' \"$__tm_tf\"; then __tm_prev='EXIT'; "
+        "else __tm_gs=$?; "
+        "if [ \"$__tm_gs\" -ne 1 ]; then __tm_prev='UNKNOWN'; fi; fi; "
         "rm -f \"$__tm_tf\"; "
         "else __tm_prev='UNKNOWN'; fi; "
         "fi; "
@@ -427,6 +429,16 @@ def selftest() -> int:
                 if r4.returncode != 7 or "CLEANUP:7" not in out4:
                     failures += 1
                     print(f"FAIL {sh} trapexit-fn: rc={r4.returncode} out={out4!r} err={r4.stderr.decode('utf-8', 'replace')!r}")
+            checks += 1
+            r5 = subprocess.run(
+                [sh, "-s"],
+                input=f"ZSH_VERSION=1\ngrep() {{ return 2; }}\ntrap 'echo CLEANUP' EXIT\n{pass_wrapped}\n".encode("utf-8"),
+                capture_output=True, timeout=10,
+            )
+            out5 = r5.stdout.decode("utf-8", "replace")
+            if r5.returncode != 0 or "CLEANUP" not in out5:
+                failures += 1
+                print(f"FAIL {sh} trap-inspect-err: rc={r5.returncode} out={out5!r} err={r5.stderr.decode('utf-8', 'replace')!r}")
     print(f"\n{checks - failures}/{checks} passed")
     return 1 if failures else 0
 

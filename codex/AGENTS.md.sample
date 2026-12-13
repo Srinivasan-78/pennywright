@@ -129,7 +129,11 @@ missing, stop and ask the user to confirm that no invocation is active before
 removing the lock and retrying. On normal release, remove `BUILD_STATE.lock/owner`
 before `rmdir BUILD_STATE.lock`. Inside the lock, re-read the full header,
 resolve pending gates, enforce both stop limits (`Iteration > MaxIterations`
-and `PlanReentries >= MaxPlanReentries`, defaulting each to `3`), and select
+and `PlanReentries >= MaxPlanReentries`, defaulting each to `3` — if either
+limit is reached, remove `BUILD_STATE.lock/owner` and release `BUILD_STATE.lock`
+before asking the user; if the user approves continuing, reacquire the lock,
+re-read the header, and re-check ownership before recording the approved limit
+and selecting the phase), and select
 the phase from that refreshed header before checking and assigning `Active`.
 If `Active` no longer equals the expected unowned or confirmed-dead value,
 report the current owner, remove `BUILD_STATE.lock/owner`, release the lock
@@ -149,9 +153,11 @@ transition and `## Loop log` entry in one `BUILD_STATE.md` update — and on
 resume, do not increment again if that gate is already `applied`. Blocking
 review findings or a failing verify on a code bug go back to IMPLEMENT
 (`Iteration += 1`). A verify failure caused by a wrong requirement goes back
-to PLAN (`PlanReentries += 1`, reset `Iteration: 1`). Before spawning any phase, including on resume with an applied gate, stop and ask
+to PLAN (`PlanReentries += 1`, reset `Iteration: 1`). Before spawning any phase, including on resume with an applied gate, stop
+(after releasing `BUILD_STATE.lock` if held) and ask
 if `Iteration > MaxIterations` (default `3`) or `PlanReentries >= MaxPlanReentries` (default `3`);
-if the user approves continuing, record the new `MaxIterations` / `MaxPlanReentries` limit in the
+if the user approves continuing, reacquire `BUILD_STATE.lock`, re-read the header,
+and re-check ownership before recording the new `MaxIterations` / `MaxPlanReentries` limit in the
 header without modifying `Gate` so later resumes enforce the approved limit. Append every loop-back to `## Loop log`
 with a one-line reason.
 

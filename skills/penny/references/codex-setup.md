@@ -302,6 +302,7 @@ and keeps one source of truth when the user has this repo as a checkout:
 
 ```bash
 src="$AGENT_KIT/skills/penny-miser"
+# machine-wide: ~/.agents/skills/penny-miser; repo-only: "$skills_dir/penny-miser" (from Step 4)
 dst=~/.agents/skills/penny-miser
 if [ -L "$dst" ] && [ "$(cd "$dst" 2>/dev/null && pwd -P)" = "$(cd "$src" 2>/dev/null && pwd -P)" ]; then
   : # already linked to the intended source

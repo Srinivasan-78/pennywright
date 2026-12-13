@@ -97,16 +97,27 @@ can be the attack. Before installing:
    contents):
    ```bash
    python3 - <<'PY'
-   import re, subprocess
-   out = subprocess.run(
+   import re, subprocess, sys
+   proc = subprocess.Popen(
        ["rg", "-n0", "--text", "--no-heading", "--hidden", "--no-ignore", "--glob", "!.git/**",
         r"eval|exec|spawn|subprocess|child_process|curl|wget|Invoke-|https?://|base64|atob", "."],
-       capture_output=True).stdout
-   for rec in out.splitlines():
+       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+   shown = 0
+   cap = 200
+   for rec in proc.stdout:
        if b"\x00" not in rec: continue
        path, rest = rec.split(b"\x00", 1)
        m = re.match(rb"(\d+)[:\x00]", rest)
-       if m: print(f"{path.decode('utf-8', 'replace')}:{int(m.group(1))}")
+       if m:
+           if shown < cap:
+               print(f"{path.decode('utf-8', 'replace')}:{int(m.group(1))}")
+           shown += 1
+   rc = proc.wait()
+   if shown > cap:
+       print(f"... {shown - cap} more match(es) omitted; narrow the path to inspect")
+   if rc > 1:
+       print(f"error: rg exited with status {rc}; scan may be incomplete", file=sys.stderr)
+       sys.exit(rc)
    PY
    ```
    For each hit ask what it runs and what leaves the machine.

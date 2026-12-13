@@ -31,7 +31,7 @@ Phases, in order:
 | # | Phase | Subagent | Gate to pass |
 |---|-------|----------|--------------|
 | 1 | PLAN | `plan-agent` | Plan has file-level tasks + acceptance criteria + test strategy |
-| 2 | TEST | `test-agent` | Tests exist, run, and fail for the stated reason |
+| 2 | TEST | `test-agent` | Tests cover the acceptance criteria. Tests for absent or incorrect behavior fail for the stated reason. Already-working criteria and characterization tests pass and are recorded separately |
 | 3 | IMPLEMENT | `implement-agent` | All phase tests pass locally |
 | 4 | REVIEW | `review-agent` | Zero unresolved blocking findings |
 | 5 | VERIFY | `verify-agent` | Full suite + lint + typecheck + build + smoke all green; acceptance criteria met |
@@ -53,8 +53,9 @@ evaluating terminal status branches (`DONE`, `BLOCKED`). Then branch on
 - **`Status: BLOCKED` and the user has answered what blocked it** → the run is
   not over, it is waiting. Acquire `BUILD_STATE.lock` using the lock procedure
   at lines 105–124, re-read the header inside the lock, and confirm that
-  `Status` (`BLOCKED`), `Active`, and the last `## Loop log` line still identify
-  the blocked phase and attempt. If they match, publish the transition together
+  `Status: BLOCKED`, `Active: none`, and that the pending `Gate` and last
+  `## Loop log` entry identify the blocked phase and attempt. If they match,
+  publish the transition together
   as one recoverable update: append the user's answer (naming the blocked phase
   and attempt) to `## Request` and instruct the retried phase to read that answer
   before starting, set `Status` to the phase that blocked, set `Active` to that
@@ -90,15 +91,16 @@ evaluating terminal status branches (`DONE`, `BLOCKED`). Then branch on
   whether to archive the active run and start fresh. Do not spawn a phase or
   apply a gate until that choice is clear.
 - **Legacy `BUILD_STATE.md` (missing `Active`, `Gate`, or `PlanReentries` in
-  the header)** → preserve the existing `Baseline` (never re-record it).
-  Initialize only absent fields: preserve any existing `Active` and `Gate`
+  the header)** → acquire `BUILD_STATE.lock` first, re-read the header inside
+  the lock, preserve the existing `Baseline` (never re-record it), and
+  initialize only fields still absent: preserve any existing `Active` and `Gate`
   values (defaulting `Active: none` and `Gate: applied` only when absent), and
   if `PlanReentries` is missing, read `## Loop log` once, reconstruct the
-  number of completed loop-backs to `PLAN`, and persist only that count (or
-  stop and ask the user if it cannot be recovered) before applying header-only
-  resume rules. Revalidate from a known phase (if `Status` is `REMEMBER`,
-  `IMPROVE`, or `DONE`, re-run `VERIFY` first so no unverified handoff is
-  trusted).
+  number of completed loop-backs to `PLAN`, and persist the normalized header
+  (or stop and ask the user after releasing the lock if it cannot be recovered)
+  before selecting a phase or applying header-only resume rules. Revalidate from
+  a known phase (if `Status` is `REMEMBER`, `IMPROVE`, or `DONE`, re-run
+  `VERIFY` first so no unverified handoff is trusted).
 
 1. **Read only the header**, the first ~10 lines: `Status`, `Active`, `Gate`,
    `Iteration`, `PlanReentries`, `Baseline`. Nothing else. The state file grows every iteration

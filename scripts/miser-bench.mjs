@@ -220,14 +220,15 @@ const CODEX_HOME = process.env.CODEX_HOME
 
 function listCodexSessions(onError, sub = 'sessions') {
   const out = [];
-  const seenDirs = new Set();
+  const seenDirs = new Map();
   const seenFiles = new Set();
   const walk = (dir, depth = 0) => {
     if (depth > 6) return;
     let realDir;
     try { realDir = fs.realpathSync(dir); } catch { realDir = path.resolve(dir); }
-    if (seenDirs.has(realDir)) return;
-    seenDirs.add(realDir);
+    const prevDepth = seenDirs.get(realDir);
+    if (prevDepth !== undefined && prevDepth <= depth) return;
+    seenDirs.set(realDir, depth);
     for (const e of safeReaddir(dir, onError)) {
       const f = path.join(dir, e);
       if (isDir(f, onError)) walk(f, depth + 1);
@@ -422,8 +423,8 @@ function validRate(p) {
     p && typeof p === 'object'
     && typeof p.input === 'number' && Number.isFinite(p.input) && p.input >= 0
     && typeof p.output === 'number' && Number.isFinite(p.output) && p.output >= 0
-    && (p.cacheRead === undefined || (typeof p.cacheRead === 'number' && Number.isFinite(p.cacheRead) && p.cacheRead >= 0))
-    && (p.cacheWrite === undefined || (typeof p.cacheWrite === 'number' && Number.isFinite(p.cacheWrite) && p.cacheWrite >= 0))
+    && (p.cacheRead == null || (typeof p.cacheRead === 'number' && Number.isFinite(p.cacheRead) && p.cacheRead >= 0))
+    && (p.cacheWrite == null || (typeof p.cacheWrite === 'number' && Number.isFinite(p.cacheWrite) && p.cacheWrite >= 0))
   );
 }
 function allModelsPriced(a) {
@@ -736,7 +737,7 @@ function baseline() {
     let discoveryErrors = 0;
     const rows = listSessions(null, () => { discoveryErrors++; }).map((s) => ({ project: s.project, id: s.id, ...scan(s.file) })).filter((r) => r.turns > 0 || r.readErrors > 0);
     if (discoveryErrors > 0) fail('failed to list one or more project session directories; aborting baseline save.');
-    fs.writeFileSync(file(lbl), JSON.stringify({ at: Date.now(), label: lbl, rows }, null, 2));
+    fs.writeFileSync(file(lbl), JSON.stringify({ version: 2, at: Date.now(), label: lbl, rows }, null, 2));
     const agg = sumAcc(rows);
     const partialCount = rows.filter((r) => (r.readErrors || 0) > 0).length;
     console.log(`saved ${rows.length} sessions to ${file(lbl)}${partialCount ? ` (partial: ${partialCount} session(s) had readErrors)` : ''}`);
@@ -764,6 +765,14 @@ function baseline() {
     const A = load(la), B = load(lb);
     if (typeof A.at === 'number' && typeof B.at === 'number' && B.at < A.at) {
       fail(`baseline "${lb}" is older than "${la}" — pass the earlier snapshot first: baseline diff ${lb} ${la}`);
+    }
+    const hasCompleteness = (s) => (s.version || 1) >= 2;
+    if (!hasCompleteness(A) || !hasCompleteness(B)) {
+      console.log(HEAD);
+      console.log(fmtRow(`${la} (legacy)`, sumAcc(A.rows || [])));
+      console.log(fmtRow(`${lb} (legacy)`, sumAcc(B.rows || [])));
+      console.log(`\nwarning: legacy snapshot (${!hasCompleteness(A) ? la : lb}) lacks completeness tracking; interval subtraction skipped (re-save with "baseline save" for diff).`);
+      return;
     }
     const key = (r) => `${r.project}/${r.id}`;
     const incomplete = new Set([...A.rows, ...B.rows].filter((r) => (r.readErrors || 0) > 0).map(key));

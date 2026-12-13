@@ -44,17 +44,13 @@ spawn working. Flagging the 4 Hands-tier agents would be 4 false fails out of
 A7 and A8 together:
 
 ```bash
-# Find the plugin by its .claude-plugin/ marker, not by a path pattern. The
-# cache layout is an implementation detail that has changed before, which is
-# why context-report.sh and rust-cli key off the marker too. A glob on
-# cache/*/pennywright/*/ reports "not installed" the day that layout moves,
-# and then the duplicate-install warning below silently stops firing.
-find ~/.claude/plugins -maxdepth 6 -type d -name '.claude-plugin' \
-  -not -path '*/marketplaces/*' 2>/dev/null |
-  while read -r m; do
-    d=$(dirname "$m")
-    [ -d "$d/skills/penny" ] && echo "plugin install: $d"
-  done
+# Check effective plugin installs from installed_plugins.json and enabledPlugins
+# (matching scripts/context-report.sh) rather than treating a .claude-plugin
+# marker in cache as proof that a plugin is enabled.
+bash "$AGENT_KIT/scripts/context-report.sh" --json | node -e "
+  const d = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+  console.log('pluginSource:', d.pluginSource, 'incomplete:', d.incomplete);
+"
 for copy in ~/.claude/skills/penny .claude/skills/penny; do
   [ -d "$copy" ] || continue
   marker="$(dirname "$(dirname "$copy")")/.pennywright-version"
@@ -106,7 +102,7 @@ setting the user cannot fix.
 | B9 | `MAX_THINKING_TOKENS` | **absent.** If present, warn: it is ignored on adaptive-reasoning models, so it reads as a cap while doing nothing. Offer removal. |
 | B10 | Agents present | 14 in `agents/`, each with `model:` and a `tools:` allowlist |
 | B11 | Skills present | 5 (`penny`, `penny-build`, `penny-design`, `penny-craft`, `penny-miser`) |
-| B12 | Hook selftest | the detected interpreter (see below) runs the hook script resolved from the effective `PreToolUse` entry (`--selftest`) and exits 0 |
+| B12 | Hook selftest | the detected interpreter (see below) runs the hook script resolved from the effective `PreToolUse` entry (`--selftest`) with `CLAUDE_CONFIG_DIR` unset/isolated so custom rules do not conflict with built-in expectations, and exits 0 (report custom-rule conflicts separately) |
 | B12a | Interpreter match | the interpreter in the `PreToolUse` command in settings.json is the one that actually works. Fail if settings says `python3` and only `python` or `py -3` resolves: the hook then silently never runs |
 | B13 | Project `CLAUDE.md` size | under 200 lines and ~2.5k tokens. Warn above either: it is re-sent on every turn of every session, so it is the one file whose size multiplies by your whole workload. Offer `/penny-miser compress`, and check whether a build loop has been appending to it — REMEMBER is capped at 5 lines a run for this reason |
 

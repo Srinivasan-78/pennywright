@@ -47,19 +47,23 @@ Score each candidate `tokens x sessions_hit` and sort:
 | subagents | `/usage` attribution | bounded contracts (`references/delegate.md`) |
 
 Find the fattest tool results directly (for repo-only audits, pass the verified
-`"$SESSION_LOG"` from the current project as an argument; if no in-scope log
-was verified, report tool-result usage as unavailable — use the wildcard scan
-only for machine-wide audits or after explicit consent):
+`"$SESSION_LOG"` from the current project as an argument; if `SESSION_LOG` is
+unset or empty, report tool-result usage as unavailable. For machine-wide audits
+after explicit consent, pass `--machine-wide` explicitly):
 
 ```bash
-python3 - "$SESSION_LOG" <<'PY'
+python3 - "${SESSION_LOG:-}" <<'PY'
 import json,glob,os,sys
-f = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] else None
-if f is None:
+arg = sys.argv[1] if len(sys.argv) > 1 else ""
+if arg == "--machine-wide":
     config_dir = os.environ.get('CLAUDE_CONFIG_DIR') or os.path.expanduser('~/.claude')
     f=max(glob.glob(os.path.join(glob.escape(config_dir),'projects','*','*.jsonl')),key=os.path.getmtime,default=None)
+elif arg:
+    f = arg
+else:
+    f = None
 if f is None or not os.path.isfile(f):
-    print('No session logs available; tool-result usage is unavailable.')
+    print('No in-scope session log; tool-result usage is unavailable.')
     raise SystemExit(0)
 rows=[]
 for line in open(f, encoding='utf-8', errors='replace'):

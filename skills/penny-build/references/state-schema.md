@@ -66,16 +66,16 @@ resume:
    The verbose evidence is in this file exactly so it stays out of the
    orchestrator's context; reading it to find your place defeats the design.
 2. Check `Active` (only after confirming the user wants to resume the existing
-   request rather than replace it, and after normalizing any legacy header:
-   initialize only absent fields, preserving any existing `Active` and `Gate`
-   values and defaulting `Active: none` and `Gate: applied` only when absent; if
-   `PlanReentries` is missing, read `## Loop log` once to reconstruct the number
-   of completed loop-backs to `PLAN` and persist only that count before applying
-   header-only resume rules — if the count cannot be recovered, stop and ask
-   the user; revalidate `REMEMBER`/`IMPROVE`/`DONE` via `VERIFY`). Acquire
+   request rather than replace it). Acquire
    `BUILD_STATE.lock` (`mkdir BUILD_STATE.lock`, recording `BUILD_STATE.lock/owner`
    and never removing a live owner's lock); inside the lock, re-read the full
-   header, resolve any pending gates (this is the single place on resume that
+   header, normalize any legacy header before selecting a phase (initialize
+   only fields still absent, preserving any existing `Active` and `Gate` values
+   and defaulting `Active: none` and `Gate: applied` only when absent; if
+   `PlanReentries` is missing, read `## Loop log` once to reconstruct the number
+   of completed loop-backs to `PLAN` and persist the normalized header — if the
+   count cannot be recovered, release the lock, stop, and ask the user;
+   revalidate `REMEMBER`/`IMPROVE`/`DONE` via `VERIFY`), resolve any pending gates (this is the single place on resume that
    resolves pending gates while `BUILD_STATE.lock` is held — Step 3 below must
    not acquire `BUILD_STATE.lock` again), enforce both caps (`Iteration > MaxIterations`
    and `PlanReentries >= MaxPlanReentries`, defaulting each cap to `3` when absent),

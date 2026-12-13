@@ -274,6 +274,12 @@ const CODEX_TIERS = (() => {
 })();
 if (!Object.keys(CODEX_TIERS).length) {
   add('tier', 'model-policy.md: could not parse the Codex tier table — every Codex pin is unchecked');
+} else {
+  for (const tier of new Set(Object.values(TIER_OF))) {
+    if (!CODEX_TIERS[tier]) {
+      add('tier', `model-policy.md: Codex tier table is missing row for "${tier}"`);
+    }
+  }
 }
 for (const t of CTOML) {
   const src = read(p('codex', 'agents', t));
@@ -561,8 +567,14 @@ for (const t of CTOML) {
 {
   const hintModes = (cmd) => {
     const f = fm(read(p('commands', cmd)));
-    const m = /\[([a-z0-9|-]+)\]/.exec(f?.['argument-hint'] || '');
-    return m ? m[1].split('|') : [];
+    const bracket = /\[([^\]]+)\]/.exec(f?.['argument-hint'] || '');
+    if (!bracket) return [];
+    const modes = bracket[1].split('|').map((s) => s.trim());
+    if (modes.some((s) => !/^[a-z0-9-]+$/.test(s))) {
+      add('mode', `/${cmd.replace(/\.md$/, '')} hint has malformed mode list "${bracket[0]}"`);
+      return [];
+    }
+    return modes;
   };
   // penny-miser: one reference file per topic.
   for (const mode of hintModes('penny-miser.md')) {

@@ -60,8 +60,8 @@ command is not found, the hook emits nothing, and the tool output enters
 context unfiltered with no warning. `/penny-doctor` B12a checks for exactly
 this mismatch.
 
-Before starting Claude, run `unset TOKENMISER_FILTER_OFF` in that shell so
-filtering stays active (the opt-out is in `claude-setup.md`).
+If the user wants filtering enabled, run `unset TOKENMISER_FILTER_OFF` before
+starting Claude (the opt-out is in `claude-setup.md`); otherwise leave their setting unchanged.
 
 ## Extend it
 
@@ -72,7 +72,7 @@ Add rules without editing the script — `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/to
 ```
 `{cmd}` is the original command, `{args}` everything after the first word. User rules run after the built-ins. Or add a `(regex, template)` pair to `RULES` in the script itself. Rules for your repo:
 - Custom test runner: keep the failure summary block only, and escape `${{PIPESTATUS[0]}}` in JSON templates so `template.format()` preserves `${PIPESTATUS[0]}` for the shell.
-- Chatty linter: `| grep -v '^info'`.
+- Chatty linter: use the status-preserving `chatty-lint` template above.
 - Data files: `head -5` plus `wc -l` instead of the file.
 
 Keep every rewrite semantically identical to what the agent asked for — filtering output is fine, changing which command runs is not.

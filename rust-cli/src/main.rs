@@ -177,13 +177,22 @@ fn resolve_git_root(cwd: &Path, follow_worktree_commondir: bool) -> PathBuf {
         .or_else(|| env::var_os("USERPROFILE"))
         .map(PathBuf::from)
         .and_then(|h| fs::canonicalize(&h).ok().or(Some(h)));
-    let candidate = cwd
-        .ancestors()
-        .find(|p| p.join(".git").exists())
+    let candidate = std::process::Command::new("git")
+        .args(["rev-parse", "--show-toplevel"])
+        .current_dir(cwd)
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .and_then(|o| String::from_utf8(o.stdout).ok())
+        .map(|s| PathBuf::from(s.trim()))
+        .filter(|p| !p.as_os_str().is_empty())
         .and_then(|root| {
+            if !follow_worktree_commondir {
+                return Some(root);
+            }
             let dot_git = root.join(".git");
             if dot_git.is_dir() {
-                return Some(root.to_path_buf());
+                return Some(root);
             }
             if !dot_git.is_file() {
                 return None;
@@ -201,12 +210,9 @@ fn resolve_git_root(cwd: &Path, follow_worktree_commondir: bool) -> PathBuf {
             if !gitdir.is_dir() {
                 return None;
             }
-            if !follow_worktree_commondir {
-                return Some(root.to_path_buf());
-            }
             let commondir_file = gitdir.join("commondir");
             if !commondir_file.is_file() {
-                return Some(root.to_path_buf());
+                return Some(root);
             }
             let c = fs::read_to_string(&commondir_file).ok()?;
             let t = c.trim();
@@ -444,10 +450,10 @@ fn push_default_dir_or_root_skill(
     }
 }
 
-fn plugin_dirs_for(roots: &[PathBuf], sub: &str) -> Vec<PathBuf> {
+fn plugin_dirs_for(manifests: &[(PathBuf, ManifestState)], sub: &str) -> Vec<PathBuf> {
     let mut out = Vec::new();
-    for root in roots {
-        match read_plugin_manifest(root) {
+    for (root, state) in manifests {
+        match state {
             ManifestState::Rejected => continue,
             ManifestState::Absent => {
                 push_default_dir_or_root_skill(&mut out, root, sub, false);
@@ -462,7 +468,7 @@ fn plugin_dirs_for(roots: &[PathBuf], sub: &str) -> Vec<PathBuf> {
                     if sub == "skills" {
                         push_default_dir_or_root_skill(&mut out, root, sub, true);
                     }
-                    out.extend(declared_paths_from(root, &val, sub));
+                    out.extend(declared_paths_from(root, val, sub));
                 }
             }
         }
@@ -472,10 +478,10 @@ fn plugin_dirs_for(roots: &[PathBuf], sub: &str) -> Vec<PathBuf> {
     out
 }
 
-fn inline_commands_for(roots: &[PathBuf]) -> usize {
+fn inline_commands_for(manifests: &[(PathBuf, ManifestState)]) -> usize {
     let mut count = 0usize;
-    for root in roots {
-        let ManifestState::Valid(val) = read_plugin_manifest(root) else {
+    for (root, state) in manifests {
+        let ManifestState::Valid(val) = state else {
             continue;
         };
         let Ok(root_real) = fs::canonicalize(root) else {
@@ -697,9 +703,13 @@ fn build_report(
     }
 
     let (plugin_roots_list, is_fallback) = plugin_roots_with_source(claude_home, cwd);
-    let manifest_incomplete = plugin_roots_list
+    let plugin_manifests: Vec<(PathBuf, ManifestState)> = plugin_roots_list
         .iter()
-        .any(|r| matches!(read_plugin_manifest(r), ManifestState::Rejected));
+        .map(|r| (r.clone(), read_plugin_manifest(r)))
+        .collect();
+    let manifest_incomplete = plugin_manifests
+        .iter()
+        .any(|(_, st)| matches!(st, ManifestState::Rejected));
     let mut skill_dirs = vec![
         claude_home.join("skills"),
         cwd.join(".claude").join("skills"),
@@ -710,18 +720,21 @@ fn build_report(
     ] {
         if let Ok(entries) = fs::read_dir(&base) {
             for entry in entries.flatten() {
-                if entry.file_type().is_ok_and(|ft| ft.is_symlink()) {
-                    if let Ok(resolved) = fs::canonicalize(entry.path()) {
-                        let skill_md = resolved.join("SKILL.md");
-                        if skill_md.is_file() {
-                            skill_dirs.push(skill_md);
+                let skill_candidate = entry.path().join("SKILL.md");
+                let dir_is_link = entry.file_type().is_ok_and(|ft| ft.is_symlink());
+                let file_is_link = fs::symlink_metadata(&skill_candidate)
+                    .is_ok_and(|m| m.file_type().is_symlink());
+                if dir_is_link || file_is_link {
+                    if let Ok(resolved) = fs::canonicalize(&skill_candidate) {
+                        if resolved.is_file() {
+                            skill_dirs.push(resolved);
                         }
                     }
                 }
             }
         }
     }
-    skill_dirs.extend(plugin_dirs_for(&plugin_roots_list, "skills"));
+    skill_dirs.extend(plugin_dirs_for(&plugin_manifests, "skills"));
     let (sk_n, sk_t) = count_frontmatter(&skill_dirs, Some("SKILL.md"), false);
     if sk_n > 0 {
         add(
@@ -735,7 +748,7 @@ fn build_report(
         claude_home.join("agents"),
         cwd.join(".claude").join("agents"),
     ];
-    agent_dirs.extend(plugin_dirs_for(&plugin_roots_list, "agents"));
+    agent_dirs.extend(plugin_dirs_for(&plugin_manifests, "agents"));
     let (ag_n, ag_t) = count_frontmatter(&agent_dirs, None, false);
     if ag_n > 0 {
         add(
@@ -749,9 +762,9 @@ fn build_report(
         claude_home.join("commands"),
         cwd.join(".claude").join("commands"),
     ];
-    cmd_dirs.extend(plugin_dirs_for(&plugin_roots_list, "commands"));
+    cmd_dirs.extend(plugin_dirs_for(&plugin_manifests, "commands"));
     let (file_cmd_n, _) = count_frontmatter(&cmd_dirs, None, true);
-    let cmd_n = file_cmd_n + inline_commands_for(&plugin_roots_list);
+    let cmd_n = file_cmd_n + inline_commands_for(&plugin_manifests);
     if cmd_n > 0 {
         add(
             cmd_n * 15,

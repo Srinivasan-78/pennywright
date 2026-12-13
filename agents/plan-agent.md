@@ -33,8 +33,8 @@ Key points:
   one level: if `app` depends on `adapter` and `adapter` on the changed
   `shared`, stopping at `adapter` still leaves `app` untested. Identify the
   planned packages, then compute their transitive dependents (for example with
-  `pnpm --filter '...<package>' list --depth -1` or `cargo tree -i <package>`). If you
-  cannot determine them, omit `Packages:` and run the whole suite.
+  `pnpm --filter '...<package>' list --depth -1` or `cargo tree --workspace --all-features -i <package>`). If you
+  cannot determine them (or the required feature combinations), omit `Packages:` and run the whole suite.
   A changed shared file outside a workspace package, at any path — a shared
   tsconfig, jest preset, lint config or CI script — has no dependents to walk,
   so list every package that loads it and all of those packages' transitive

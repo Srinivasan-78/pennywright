@@ -278,7 +278,7 @@ A day of real work later (machine-wide scope; under repo-only scope, skip
 
 ```bash
 node "$AGENT_KIT/scripts/miser-bench.mjs" baseline save post
-node "$AGENT_KIT/scripts/miser-bench.mjs" baseline diff <pre-label> post   # use the baseline label selected during setup (default: pre)
+node "$AGENT_KIT/scripts/miser-bench.mjs" baseline diff pre post   # replace pre if you chose a different label during setup
 ```
 
 Compare **per-turn** numbers, never totals — a bigger task legitimately costs
