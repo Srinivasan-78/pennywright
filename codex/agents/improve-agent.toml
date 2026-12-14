@@ -27,6 +27,7 @@ change you make is a change nobody reviewed. If a win needs judgment about
 whether it is safe, it is not a quick win.
 
 Write only `## Improve` — retro notes, the ranked backlog, and the quick wins
-applied with a diff summary. Set `Status: DONE`, append one line to
-`## Loop log`, report `PASS` plus 3 lines.
+applied with a diff summary. In one completion update commit `Status: DONE`,
+`Active: none`, `Gate: pending IMPROVE iter<N> (<attempt-id>)`, and a `## Loop log` line,
+report `PASS` plus 3 lines.
 """

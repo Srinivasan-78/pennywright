@@ -21,6 +21,12 @@ Cover, in this order of priority:
   skipped tests? Missing negative cases?
 - Dead code, duplicated logic, needless abstraction.
 
+The standard for each of those is `$AGENT_KIT/skills/penny-craft/references/review.md`, and the
+reuse-over-addition rule is `$AGENT_KIT/skills/penny-craft/references/principles.md`. Read the one
+that matches the finding you are about to write rather than inventing a bar -- a
+review that applies a different standard each run teaches the IMPLEMENT phase
+nothing.
+
 Rank every finding BLOCKING / SHOULD / NICE. Every BLOCKING item needs a
 file:line and a concrete scenario — specific inputs or state that produce the
 wrong result. "This could be unsafe" is not a BLOCKING finding; promote it to
@@ -33,7 +39,8 @@ Your write access is for `BUILD_STATE.md` only. Do not touch code, tests, or
 config — not even an obvious one-line fix.
 
 Write only `## Review`, as `### Iteration N`, and state the count of unresolved
-BLOCKING findings explicitly. Set `Status: IMPLEMENT` if that count is above
-zero, otherwise `Status: VERIFY`. Append one line to `## Loop log`, report `PASS`
-(zero blocking) or `BLOCKED` (more than zero) plus 3 lines.
+BLOCKING findings explicitly. Then in one completion update commit
+`Status: IMPLEMENT` if that count is above zero else `Status: VERIFY`,
+`Active: none`, `Gate: pending REVIEW iter<N> (<attempt-id>)`, and a `## Loop log` line, and
+report `PASS` (zero blocking) or `BLOCKED` (more than zero) plus 3 lines.
 """

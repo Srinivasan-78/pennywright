@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tools — Pennywright</title>
+<meta name="description" content="Every Pennywright command and script, what it does, and a real example with its actual output.">
+<link rel="canonical" href="https://srinidevops.com/pennywright/tools.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Pennywright">
+<meta property="og:title" content="Tools — Pennywright">
+<meta property="og:description" content="Every command and script, what it does, and a real example with its actual output.">
+<meta property="og:url" content="https://srinidevops.com/pennywright/tools.html">
+<meta property="og:image" content="https://srinidevops.com/pennywright/assets/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Tools — Pennywright">
+<meta name="twitter:description" content="Every command and script, what it does, and a real example.">
+<meta name="twitter:image" content="https://srinidevops.com/pennywright/assets/og.png">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="./"><span class="coin">◎</span> Pennywright</a>
+    <nav class="site-nav" aria-label="Primary">
+      <a href="./">Home</a>
+      <a href="tools.html" aria-current="page">Tools</a>
+      <a href="how-it-works.html">How it works</a>
+      <a href="contributing.html">Contributing</a>
+      <a href="https://github.com/Srinivasan-78/pennywright">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<div class="wrap">
+
+  <h1>Tools</h1>
+  <p class="lede">
+    Eleven slash commands and two scripts. Five commands do the work; the rest are
+    shortcuts into them. Every example below is a real invocation.
+  </p>
+
+  <h2>Start here</h2>
+  <div class="cards">
+
+    <article class="card">
+      <h3><code>/penny</code></h3>
+      <p>The front door. Classifies the request from the prompt alone — no file
+        reads — then routes it. If no acceptance criteria are recoverable, it
+        sharpens the request first instead of guessing.</p>
+      <span class="label">Input</span>
+<pre><code>/penny our checkout feels slow</code></pre>
+      <span class="label">Output</span>
+<pre class="out"><code>Lane: CRAFT — existing code to judge, no feature attached.
+Running /penny-craft debug.</code></pre>
+    </article>
+
+    <article class="card">
+      <h3><code>/penny-help</code></h3>
+      <p>Prints the index of pillars, shortcuts and where to start, then stops.
+        It does no work, which is the point.</p>
+      <span class="label">Input</span>
+<pre><code>/penny-help</code></pre>
+      <span class="label">Output</span>
+<pre class="out"><code>The five pillars, the shortcuts,
+and a four-step "start here".</code></pre>
+    </article>
+
+  </div>
+
+  <h2>Doing the work</h2>
+  <div class="cards">
+
+    <article class="card">
+      <h3><code>/penny-build</code></h3>
+      <p>The seven-phase loop: PLAN → TEST → IMPLEMENT → REVIEW → VERIFY →
+        REMEMBER → IMPROVE, one subagent per phase, all state in
+        <code>BUILD_STATE.md</code>. <code>resume</code> picks up an interrupted
+        run by reading only the header.</p>
+      <span class="label">Input</span>
+<pre><code>/penny-build add CSV export to the reports page</code></pre>
+      <span class="label">Output</span>
+<pre class="out"><code>BUILD_STATE.md created. Scenario: feature.
+PLAN → 6 numbered acceptance criteria
+TEST → 9 tests, all failing for the right reason
+...
+VERIFY → RESULT: PASS (6/6 criteria met)</code></pre>
+    </article>
+
+    <article class="card">
+      <h3><code>/penny-craft</code></h3>
+      <p>Code judgment on code that already exists. Nine modes:
+        <code>simplify</code>, <code>review</code>, <code>audit</code>,
+        <code>impact</code>, <code>debug</code>, <code>debt</code>,
+        <code>guard</code>, <code>secure</code>, <code>upgrade</code>. The
+        read-only modes stay read-only.</p>
+      <span class="label">Input</span>
+<pre><code>/penny-craft secure src/api/</code></pre>
+      <span class="label">Output</span>
+<pre class="out"><code>BLOCKING  src/api/orders.ts:88
+  No ownership check on :id. Any logged-in
+  user can read another customer's order.
+SHOULD    src/db/report.ts:140  SQL sink
+(capped at 10 findings, worst first)</code></pre>
+    </article>
+
+    <article class="card">
+      <h3><code>/penny-design</code></h3>
+      <p>Anything people look at or read, checked against a gate that must pass:
+        contrast, keyboard, 320&nbsp;px and 200% zoom, no dead controls. Modes:
+        <code>build</code>, <code>restyle</code>, <code>review</code>,
+        <code>a11y</code>, <code>copy</code>.</p>
+      <span class="label">Input</span>
+<pre><code>/penny-design a11y the settings page</code></pre>
+      <span class="label">Output</span>
+<pre class="out"><code>Gate: 3 of 8 failed
+- contrast 3.1:1 on .hint (needs 4.5:1)
+- focus ring removed on .tab
+- dropdown unreachable by keyboard</code></pre>
+    </article>
+
+    <article class="card">
+      <h3><code>/penny-miser</code></h3>
+      <p>Finds and cuts token waste across thirteen topics — audit, bench,
+        session, read, hooks, tools, delegate, model, prompt, compress, speak,
+        git, api. With no topic it runs <code>audit</code>.</p>
+      <span class="label">Input</span>
+<pre><code>/penny-miser audit</code></pre>
+      <span class="label">Output</span>
+<pre class="out"><code>   64116  244 skills advertised
+    4640  13 subagent definitions
+    3082  ~/.claude/CLAUDE.md (312 lines)
+   88091  ESTIMATED ALWAYS-ON TOKENS</code></pre>
+    </article>
+
+  </div>
+
+  <h2>Shortcuts</h2>
+  <div class="cards">
+
+    <article class="card">
+      <h3><code>/penny-council</code></h3>
+      <p>Five bounded subagents argue a contested decision in parallel, rebut
+        once, then a referee adjudicates and you decide. Exactly 11 agent runs
+        (5 + 5 + 1), so it is for decisions you will live with, not questions of
+        fact.</p>
+      <span class="label">Input</span>
+<pre><code>/penny-council Postgres or DynamoDB
+for the event store</code></pre>
+      <span class="label">Output</span>
+<pre class="out"><code>COUNCIL.md — 5 positions, 1 rebuttal round
+Adjudication: agreed on 3 points, 1 real
+conflict (write amplification at scale),
+2 claims nobody verified.</code></pre>
+    </article>
+
+    <article class="card">
+      <h3><code>/penny-scout</code></h3>
+      <p>One bounded question about the codebase, answered in a throwaway
+        context. It returns the answer, not the files, so the orchestrator never
+        pays for the search. It has no write tool.</p>
+      <span class="label">Input</span>
+<pre><code>/penny-scout every caller of parseOrder</code></pre>
+      <span class="label">Output</span>
+<pre class="out"><code>4 callers:
+  src/api/orders.ts:88
+  src/api/webhook.ts:31
+  src/jobs/reconcile.ts:140, :212
+No test calls it directly.</code></pre>
+    </article>
+
+    <article class="card">
+      <h3><code>/penny-playwright</code></h3>
+      <p>Browser testing without starting the loop. Modes map to one section
+        each: <code>setup</code>, <code>write</code>, <code>look</code>,
+        <code>debug</code>, <code>examples</code>, <code>question</code>. Ships 7
+        pattern specs that type-check in CI.</p>
+      <span class="label">Input</span>
+<pre><code>/penny-playwright write</code></pre>
+      <span class="label">Output</span>
+<pre class="out"><code>Role-based locators, web-first assertions,
+and the table of which wait to use for what.
+Never waitForTimeout.</code></pre>
+    </article>
+
+    <article class="card">
+      <h3><code>/penny-setup</code> &middot; <code>/penny-doctor</code></h3>
+      <p>Setup writes model tiers, offers the output filter hook and trims
+        context — every change shown as a diff first, and safe to re-run. Doctor
+        verifies it, read-only, and names one highest-value fix.</p>
+      <span class="label">Input</span>
+<pre><code>/penny-doctor</code></pre>
+      <span class="label">Output</span>
+<pre class="out"><code>A silent killers
+  ok    agent pinning      14/14 pinned
+  fail  filter hook        settings.json
+        points at a missing file
+highest-value fix: reinstall the hook</code></pre>
+    </article>
+
+  </div>
+
+  <h2>Scripts</h2>
+  <p>
+    The skills call these; you can run them directly. Both live under
+    <code>scripts/</code> in the plugin.
+  </p>
+
+  <div class="cards">
+
+    <article class="card">
+      <h3><code>context-report.sh</code></h3>
+      <p>What loads into every session before you type anything. Counts memory
+        files, settings, MCP servers, and the skills, agents and commands of
+        every installed plugin. <code>--json</code> for scripts,
+        <code>--quiet</code> for totals.</p>
+      <span class="label">Input</span>
+<pre><code>bash "$AGENT_KIT/scripts/context-report.sh" --quiet</code></pre>
+      <span class="label">Output</span>
+<pre class="out"><code>    2434  ESTIMATED ALWAYS-ON TOKENS</code></pre>
+    </article>
+
+    <article class="card">
+      <h3><code>miser-bench.mjs</code></h3>
+      <p>Token accounting from session logs. Deduplicates by request id, because
+        several log lines share one usage record and counting them all inflates a
+        session 2–3×. <code>--by-agent</code> splits subagent spend;
+        <code>--codex</code> reads Codex rollout logs.</p>
+      <span class="label">Input</span>
+<pre><code>node "$AGENT_KIT/scripts/miser-bench.mjs" report --since 7d</code></pre>
+      <span class="label">Output</span>
+<pre class="out"><code>session              total  /turn
+repo/df87176c      201.22M 326.7k
+repo/165d4af8      157.55M 389.0k
+cache read share: 97.9%</code></pre>
+    </article>
+
+  </div>
+
+  <div class="note">
+    <p>
+      <code>$AGENT_KIT</code> is the plugin root. Validate both
+      <code>scripts/context-report.sh</code> and <code>scripts/miser-bench.mjs</code>
+      even when <code>AGENT_KIT</code> is already set. If either is missing or
+      <code>$AGENT_KIT</code> is unset, resolve the first candidate containing both
+      (<code>$MISER</code>, <code>~/.claude/pennywright</code>, or two levels
+      above the skill's own directory) — and quote it, since a manual copy often
+      sits under a path with spaces. Require the installed kit path before
+      running either command if no candidate qualifies. <code>/penny-doctor</code>
+      check A4 reports it when none resolve.
+    </p>
+  </div>
+
+</div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <span>MIT licensed</span>
+    <a href="https://github.com/Srinivasan-78/pennywright">Source</a>
+    <a href="https://github.com/Srinivasan-78/pennywright/issues">Issues</a>
+    <a href="contributing.html">Contributing</a>
+  </div>
+</footer>
+
+</body>
+</html>

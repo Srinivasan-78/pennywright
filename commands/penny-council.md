@@ -3,11 +3,11 @@ description: Decide a contested question with five bounded subagents, a rebuttal
 argument-hint: <the decision, ideally as a choice between named options>
 ---
 
-Invoke the `penny-council` skill to decide this:
+Invoke the `penny` skill and follow its `references/council.md` directly for the arguments below. Do not reclassify the request or invoke `/penny-council` again:
 
 $ARGUMENTS
 
-Follow its SKILL.md. You are the chair: frame the question as a choice between
+Follow `references/council.md` from the `penny` skill directly (do not re-invoke `/penny-council`). You are the chair: frame the question as a choice between
 named options with ranked criteria, set up `.council/`, spawn all five members in
 one message for round 1, run exactly one rebuttal round from a capped digest,
 then the referee, then make the call yourself.

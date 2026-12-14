@@ -16,11 +16,35 @@ Capture only what was **non-obvious** and will matter later:
   environment requirement, a version pin that matters.
 - New conventions or patterns this work established.
 
-Write each note where this repo **already** keeps such knowledge — `AGENTS.md`,
-`docs/adr/`, a memory directory, the README. Detect what it uses; do not impose
-a new system, and do not create a docs directory that did not exist.
+Route each note by how often it has to be true:
 
-Do not record what the code or git history already shows: file structure, what
+On a resumed retry, inspect existing entries in the selected instruction file,
+ADR directory, and notes file. Reconcile or skip entries from the interrupted
+attempt before appending notes or allocating another ADR number.
+
+- **`AGENTS.md`: at most 5 lines per run, and only rules an agent needs on every
+  turn.** `AGENTS.md` is re-sent on every turn of every future session, so a
+  line here is paid for forever by every task, relevant or not. Twenty lines a
+  run across ten runs is ~2.5k tokens on every turn -- more than this whole kit
+  costs, and the exact tax the penny-miser pillar exists to cut. The test is not
+  "is this worth remembering", because almost everything is. It is "would an
+  agent get an unrelated task wrong without reading this?" How to run the suite
+  passes. Why Postgres was chosen does not.
+- **A decision and its rationale -> `docs/adr/NNNN-<slug>.md`**, numbered from
+  the highest existing entry: three headings, Context, Decision, Consequences,
+  one page, with the rejected option recorded under Decision. The shape is the
+  `penny-design` skill's `references/docs.md`.
+- **A fact, gotcha or environment quirk -> a tracked project-notes file** (default `.penny/notes.md`), appended. If that path is gitignored, choose a tracked location or ask the user before changing the ignore rule.
+
+If more than 5 notes pass the every-turn test, pick the 5 that matter most and
+put the rest in an ADR. Never exceed 5 because the run was a big one.
+
+If this repo already keeps such knowledge somewhere else -- a memory directory,
+`docs/decisions/` -- use that instead; detect what it uses rather than imposing
+a new system; do not impose one. The 5-line cap still applies to whatever file
+is re-sent on every turn.
+
+Do not restate what the code or git history already shows: file structure, what
 changed, past fixes, a changelog of this run. Those are discoverable for free,
 and writing them down means paying for them in every future session.
 
@@ -29,6 +53,8 @@ and write nothing. An empty REMEMBER is a valid and common outcome; padding it
 with restated structure is the failure mode.
 
 Write your notes to their destinations, then write `## Remember` listing each
-note and where it landed. Set `Status: IMPROVE`, append one line to
-`## Loop log`, report `PASS` plus 3 lines.
+note and where it landed. In one completion update commit `Status: IMPROVE` --
+unless your prompt says IMPROVE is waived for a spike, in which case leave
+`Status` alone -- `Active: none`, `Gate: pending REMEMBER iter<N> (<attempt-id>)`,
+and a `## Loop log` line, then report `PASS` plus 3 lines.
 """

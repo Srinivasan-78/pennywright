@@ -41,6 +41,23 @@ guess. **Do not interview a thin-but-recoverable request.**
 
 Already sharp. Needs deciding, not refining.
 
+### DESIGN — something people see or read
+
+- "Make the pricing page look less generic."
+- "The settings screen is unusable on a phone."
+- "Rewrite these error messages."
+
+New behavior behind the screen makes it BUILD, with `penny-design` alongside.
+
+### CRAFT — code to judge or improve
+
+- "Review my diff."
+- "This module is over-engineered."
+- "Checkout fails about one time in twenty and I don't know why."
+
+Nothing new is being added. Once the cause or the cut is known, the change itself
+may be DO or BUILD.
+
 ### FIND — a fact about the code
 
 - "Where is the retry logic?"

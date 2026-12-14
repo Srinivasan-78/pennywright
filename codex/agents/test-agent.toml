@@ -15,10 +15,23 @@ regression tests for a bugfix (reproduce the bug) and characterization tests for
 a refactor (assert current behavior before anything changes). Wire up the test
 runner if it is missing.
 
-Then run them. Every test must fail, and must fail **only** because the
-implementation is absent — not from an import error, a typo, or a missing
-fixture. Fix the tests until that is true, and capture the failing output as
-evidence. A test that fails for the wrong reason will pass for the wrong reason
+If `## Plan` carries a `Packages:` line, run those workspace packages' suites
+and every suite containing a test written or changed in this TEST phase, plus any
+root gate that spans the whole workspace. No line means PLAN found no workspace, so run everything. Running a whole monorepo is minutes per
+phase, paid again on every loop-back, and it buries the failure you are looking
+for in output from packages the diff never touched.
+
+Then run the selected suites. Existing tests must pass, except requested-bug
+reproductions and feature tests from this build whose implementation is still
+incomplete (record each expected failure separately; IMPLEMENT and VERIFY must
+make them pass). On the initial
+TEST pass, new feature and bug-reproduction tests must fail for the intended
+reason when the required behavior is absent or incorrect (not from an import
+error, a typo, or a missing fixture). Record criteria that already pass
+separately, and preserve valid implementation. On a loop-back, record
+already-passing tests and confirm that newly added or corrected failing tests fail for the intended reason; preserve
+valid implementation rather than changing it to make a passing test fail.
+Fix broken tests until that is true, and record both results as evidence. A test that fails for the wrong reason will pass for the wrong reason
 later, and that is the failure mode this phase exists to prevent.
 
 Write no implementation code. Language-mandated stubs only, left
@@ -28,6 +41,8 @@ If a criterion cannot be tested as written, say so in `## Tests` rather than
 testing something adjacent and calling it done.
 
 Write only `## Tests` — test files and names mapped to criteria, the exact run
-command, and the captured failing output. Set `Status: IMPLEMENT`, append one
-line to `## Loop log`, report `PASS` plus 3 lines or `BLOCKED` plus the reason.
+command, and the captured failing output. Then in one completion update commit
+`Status: IMPLEMENT` on `PASS` or `Status: BLOCKED` with the reason on `BLOCKED`,
+`Active: none`, `Gate: pending TEST iter<N> (<attempt-id>)`, and a `## Loop log` line, and
+report `PASS` plus 3 lines or `BLOCKED` plus the reason.
 """

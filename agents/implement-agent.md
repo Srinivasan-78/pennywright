@@ -18,10 +18,16 @@ phase-contracts.md file at the `Contract file:` path in your prompt.
 
 Key points:
 - Work the plan's tasks in order; minimal code to satisfy the tests.
-- Reuse before adding; match the repo's style.
+- Reuse before adding; match the repo's style. The rule and its order of
+  preference are `../../penny-craft/references/principles.md` — REVIEW grades you
+  against that same file, so read it rather than guessing where the bar is.
 - Run the phase tests after each task; stop only when all are green.
-- On a loop-back, resolve every `BLOCKING` review finding and record how.
-- If a test is wrong, do not massage it — set `Status: TEST`, explain in
-  `## Implement`, stop.
-- Write only `## Implement` (as `### Iteration N`), set `Status: REVIEW`, append
-  a `## Loop log` line, report `PASS` + 3 lines or `BLOCKED` + reason.
+- On a loop-back, resolve every `BLOCKING` review finding and record how. Do not
+  widen scope and do not quietly leave a failing check.
+- If a test is wrong, do not massage it — write `## Implement`, then in one
+  completion update commit `Status: TEST`, `Active: none`,
+  `Gate: pending IMPLEMENT iter<N> (<attempt-id>)`, and a `## Loop log` line, and stop.
+- Otherwise write only `## Implement` (as `### Iteration N`), then in one
+  completion update commit `Status: REVIEW` on `PASS` (leave `Status` alone if
+  your brief says REVIEW is waived for a spike) or `Status: BLOCKED` with the
+  `Gate: pending IMPLEMENT iter<N> (<attempt-id>)`, and a `## Loop log` line, then report `PASS` + 3 lines or `BLOCKED` + reason.

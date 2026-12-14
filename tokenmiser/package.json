@@ -27,7 +27,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "test": "node test/smoke.test.mjs"
+    "test": "node -e \"const fs=require('fs'),path=require('path'),cp=require('child_process'); const inPenny=path.basename(process.cwd())==='tokenmiser'&&fs.existsSync('../.claude-plugin/plugin.json')&&fs.existsSync('../tools/smoke.test.mjs'); if(!inPenny){console.error('Run tests from the Pennywright checkout: node --test tools/smoke.test.mjs'); process.exit(1);} cp.execFileSync(process.execPath,['--test','../tools/smoke.test.mjs'],{stdio:'inherit'})\""
   },
   "keywords": [
     "claude",

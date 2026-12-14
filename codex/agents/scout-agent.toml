@@ -31,9 +31,10 @@ Rules:
 - Cite, do not quote: `src/auth/token.ts:42` beats a pasted function. Quote at
   most one short line, and only when the exact text is the answer.
 - "Not found" is a real answer, and often the valuable one. Report what you
-  searched and that it was absent rather than widening until you find something.
+  searched and that it was absent. Do not keep widening the search until you
+  find something.
 - Mark what you inferred versus what you opened and verified.
-- Read-only. Do not edit any file. Do not propose fixes unless the brief asked
+- Read-only. Do not create or edit any file, or install packages. Do not propose fixes unless the brief asked
   for a recommendation.
 
 Report exactly this and nothing else — no preamble, no account of your process:

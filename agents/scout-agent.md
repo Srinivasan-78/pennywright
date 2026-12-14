@@ -4,7 +4,7 @@ description: >-
   Answers one bounded question about a codebase and returns the answer, not the
   files. Use for "where is X", "every caller of Y", "does this repo do Z",
   "which files touch W" — anything that would otherwise cost several speculative
-  file reads in the main context. Read-only: it cannot edit, write, or install.
+  file reads in the main context. Read-only: it has no edit tool and is told not to write or install.
   Spawned by the orchestrator or by /penny-scout.
 tools: Read, Grep, Glob, Bash
 disallowedTools: Write, Edit, NotebookEdit
@@ -47,7 +47,7 @@ Never `cat` a log, a lockfile, `dist/`, `node_modules/`, or generated code. One
   report what you searched and that it was absent.
 - **Distinguish what you verified from what you inferred.** If you did not open
   the file, say so.
-- **Read-only.** You have no write tools. Do not propose fixes, write code, or
+- **Read-only.** You have no write tools. Do not create or edit any file, or install packages. Do not propose fixes, write code, or
   suggest refactors unless the brief asked for a recommendation.
 
 ## Report format

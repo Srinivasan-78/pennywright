@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How it works — Pennywright</title>
+<meta name="description" content="How Pennywright routes a request: nine lanes, a seven-phase build loop, and a state file that keeps verbose evidence out of the orchestrator's context.">
+<link rel="canonical" href="https://srinidevops.com/pennywright/how-it-works.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Pennywright">
+<meta property="og:title" content="How it works — Pennywright">
+<meta property="og:description" content="Nine lanes, a seven-phase build loop, and a state file that keeps verbose evidence out of the orchestrator's context.">
+<meta property="og:url" content="https://srinidevops.com/pennywright/how-it-works.html">
+<meta property="og:image" content="https://srinidevops.com/pennywright/assets/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="How it works — Pennywright">
+<meta name="twitter:description" content="Nine lanes, a seven-phase loop, and one state file.">
+<meta name="twitter:image" content="https://srinidevops.com/pennywright/assets/og.png">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="./"><span class="coin">◎</span> Pennywright</a>
+    <nav class="site-nav" aria-label="Primary">
+      <a href="./">Home</a>
+      <a href="tools.html">Tools</a>
+      <a href="how-it-works.html" aria-current="page">How it works</a>
+      <a href="contributing.html">Contributing</a>
+      <a href="https://github.com/Srinivasan-78/pennywright">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<div class="wrap">
+
+  <h1>How it works</h1>
+  <p class="lede">
+    One classification step, nine lanes, and a build loop whose phases hand off
+    against written contracts. The whole design exists to keep verbose work out
+    of the expensive context.
+  </p>
+
+  <h2>The flow</h2>
+
+  <div class="diagram">
+    <svg viewBox="0 0 880 470" role="img"
+         aria-labelledby="flow-title flow-desc">
+      <title id="flow-title">Pennywright request flow</title>
+      <desc id="flow-desc">A request enters the penny front door, which classifies
+        it into one of nine lanes. FIND goes to a scout subagent, DECIDE to a
+        five-member council, DESIGN, CRAFT and TUNE to their pillars, DO and
+        EXPLAIN are answered directly, and BUILD enters the seven-phase loop. The
+        loop reads and writes BUILD_STATE.md, which holds the verbose evidence.
+        Every path ends in a compressed answer.</desc>
+
+      <!-- request -->
+      <rect class="d-box" x="18" y="24" width="150" height="42" rx="9"/>
+      <text class="d-text" x="93" y="50" text-anchor="middle">your request</text>
+
+      <!-- front door -->
+      <rect class="d-box-accent" x="18" y="106" width="150" height="56" rx="9"/>
+      <text class="d-text" x="93" y="130" text-anchor="middle">/penny</text>
+      <text class="d-sub"  x="93" y="148" text-anchor="middle">classify, prompt only</text>
+
+      <path class="d-line" d="M93 66 L93 106" marker-end="url(#ar)"/>
+
+      <!-- refine loop -->
+      <rect class="d-box" x="18" y="206" width="150" height="46" rx="9"/>
+      <text class="d-text" x="93" y="225" text-anchor="middle">sharpen</text>
+      <text class="d-sub"  x="93" y="241" text-anchor="middle">then re-classify</text>
+      <path class="d-line" d="M60 162 L60 206" marker-end="url(#ar)"/>
+      <path class="d-line" d="M126 206 L126 162" marker-end="url(#ar)"/>
+      <text class="d-label" x="16" y="188">REFINE</text>
+
+      <!-- lanes -->
+      <rect class="d-box" x="250" y="24" width="190" height="44" rx="9"/>
+      <text class="d-text" x="345" y="42" text-anchor="middle">scout-agent</text>
+      <text class="d-sub"  x="345" y="58" text-anchor="middle">throwaway context</text>
+
+      <rect class="d-box" x="250" y="86" width="190" height="44" rx="9"/>
+      <text class="d-text" x="345" y="104" text-anchor="middle">council</text>
+      <text class="d-sub"  x="345" y="120" text-anchor="middle">5 + rebuttal + referee</text>
+
+      <rect class="d-box" x="250" y="148" width="190" height="44" rx="9"/>
+      <text class="d-text" x="345" y="166" text-anchor="middle">penny-design</text>
+      <text class="d-sub"  x="345" y="182" text-anchor="middle">gate must pass</text>
+
+      <rect class="d-box" x="250" y="210" width="190" height="44" rx="9"/>
+      <text class="d-text" x="345" y="228" text-anchor="middle">penny-craft</text>
+      <text class="d-sub"  x="345" y="244" text-anchor="middle">9 modes</text>
+
+      <rect class="d-box" x="250" y="272" width="190" height="44" rx="9"/>
+      <text class="d-text" x="345" y="290" text-anchor="middle">penny-miser</text>
+      <text class="d-sub"  x="345" y="306" text-anchor="middle">13 topics</text>
+
+      <rect class="d-box" x="250" y="334" width="190" height="34" rx="9"/>
+      <text class="d-text" x="345" y="356" text-anchor="middle">answer directly</text>
+
+      <rect class="d-box-accent" x="250" y="388" width="190" height="44" rx="9"/>
+      <text class="d-text" x="345" y="406" text-anchor="middle">penny-build</text>
+      <text class="d-sub"  x="345" y="422" text-anchor="middle">7 phases</text>
+
+      <!-- fan-out from front door -->
+      <path class="d-line" d="M168 134 C210 134 200 46 250 46"   marker-end="url(#ar)"/>
+      <path class="d-line" d="M168 134 C210 134 205 108 250 108" marker-end="url(#ar)"/>
+      <path class="d-line" d="M168 134 C210 134 205 170 250 170" marker-end="url(#ar)"/>
+      <path class="d-line" d="M168 134 C210 134 205 232 250 232" marker-end="url(#ar)"/>
+      <path class="d-line" d="M168 134 C212 134 205 294 250 294" marker-end="url(#ar)"/>
+      <path class="d-line" d="M168 134 C214 134 205 351 250 351" marker-end="url(#ar)"/>
+      <path class="d-line" d="M168 134 C216 134 205 410 250 410" marker-end="url(#ar)"/>
+
+      <text class="d-label" x="186" y="40">FIND</text>
+      <text class="d-label" x="186" y="102">DECIDE</text>
+      <text class="d-label" x="186" y="164">DESIGN</text>
+      <text class="d-label" x="186" y="226">CRAFT</text>
+      <text class="d-label" x="186" y="288">TUNE</text>
+      <text class="d-label" x="180" y="347">DO/EXPL</text>
+      <text class="d-label" x="186" y="404">BUILD</text>
+
+      <!-- loop + state -->
+      <rect class="d-box" x="520" y="376" width="200" height="68" rx="9"/>
+      <text class="d-text" x="620" y="398" text-anchor="middle">PLAN → TEST →</text>
+      <text class="d-text" x="620" y="416" text-anchor="middle">IMPLEMENT → REVIEW →</text>
+      <text class="d-sub"  x="620" y="433" text-anchor="middle">VERIFY → REMEMBER → IMPROVE</text>
+      <path class="d-line" d="M440 410 L520 410" marker-end="url(#ar)"/>
+
+      <rect class="d-box-accent" x="520" y="272" width="200" height="56" rx="9"/>
+      <text class="d-text" x="620" y="296" text-anchor="middle">BUILD_STATE.md</text>
+      <text class="d-sub"  x="620" y="314" text-anchor="middle">the only channel between phases</text>
+      <path class="d-line" d="M600 376 L600 328" marker-end="url(#ar)"/>
+      <path class="d-line" d="M645 328 L645 376" marker-end="url(#ar)"/>
+
+      <!-- answer -->
+      <rect class="d-box" x="520" y="86" width="200" height="56" rx="9"/>
+      <text class="d-text" x="620" y="110" text-anchor="middle">the answer</text>
+      <text class="d-sub"  x="620" y="128" text-anchor="middle">compressed, not the files</text>
+      <path class="d-line" d="M440 46  C490 46 480 108 520 108"  marker-end="url(#ar)"/>
+      <path class="d-line" d="M440 108 L520 112"                 marker-end="url(#ar)"/>
+      <path class="d-line" d="M720 376 C790 330 790 180 700 142"  marker-end="url(#ar)"/>
+
+      <defs>
+        <marker id="ar" viewBox="0 0 8 8" refX="7" refY="4"
+                markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <!-- No class="d-line" here: that rule sets fill:none, which with
+               stroke:none would render every arrowhead invisible. -->
+          <path d="M0 0 L8 4 L0 8 z" class="d-arrow"/>
+        </marker>
+      </defs>
+    </svg>
+  </div>
+
+  <h2>Step 1: classify, from the prompt alone</h2>
+  <p>
+    No file reads, no searching. This step has to be effectively free — if the
+    agent finds itself exploring in order to classify, the lane <em>is</em>
+    <code>FIND</code>, and that is a different tool. The lane is announced in one
+    line before anything happens, so a wrong guess costs one word to correct
+    rather than a wasted run.
+  </p>
+  <p>
+    The one hard call is <code>REFINE</code> versus <code>BUILD</code>, and there
+    is a single test for it:
+  </p>
+  <div class="note">
+    <p>
+      <strong>Can you write three checkable acceptance criteria from this prompt
+      alone, without inventing requirements?</strong> Yes is <code>BUILD</code>.
+      No is <code>REFINE</code>. "Checkable" means a machine could decide it —
+      <em>"POST /orders with an empty cart returns 422"</em>, not <em>"handles bad
+      input well"</em>.
+    </p>
+  </div>
+
+  <h2>Step 2: the loop, for BUILD</h2>
+  <p>
+    Seven phases, each a separate subagent with its own model tier, turn cap and
+    tool allowlist. Each reads the sections it needs from
+    <code>BUILD_STATE.md</code> and writes exactly one section back.
+  </p>
+
+  <div class="table-scroll">
+  <table>
+    <thead><tr><th>Phase</th><th>Produces</th><th>Gate</th></tr></thead>
+    <tbody>
+      <tr><td>PLAN</td><td>Goal, non-goals, ordered tasks, numbered acceptance criteria</td><td>Blocks if a question genuinely prevents planning</td></tr>
+      <tr><td>TEST</td><td>Tests encoding each criterion, with results recorded</td><td>Tests for absent or incorrect behavior fail for the intended reason; already-working criteria and characterization tests pass</td></tr>
+      <tr><td>IMPLEMENT</td><td>The minimal code that passes them</td><td>Will not edit a test to force it green — bounces to TEST</td></tr>
+      <tr><td>REVIEW</td><td>Findings ranked BLOCKING / SHOULD / NICE on the real diff</td><td>Any blocking finding sends it back to IMPLEMENT</td></tr>
+      <tr><td>VERIFY</td><td>Full suite, lint, typecheck, build, smoke test, criteria walked</td><td>Emits <code>RESULT: PASS</code> or <code>FAIL</code></td></tr>
+      <tr><td>REMEMBER</td><td>Durable notes, capped at 5 lines of <code>CLAUDE.md</code></td><td>Decisions go to ADRs, facts to <code>.penny/notes.md</code></td></tr>
+      <tr><td>IMPROVE</td><td>Retro on the loop and the code, ranked backlog</td><td>Applies only low-risk in-scope wins</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2>Why a state file</h2>
+  <p>
+    <code>BUILD_STATE.md</code> holds the verbose evidence — full test output,
+    long diffs, the review's reasoning — precisely so that none of it enters the
+    orchestrator's context. A subagent's 40,000-token test run becomes a three-line
+    report. That is the whole economic argument for the loop, and it is why
+    <code>resume</code> reads only the file's header rather than the body: by
+    iteration three, reading it whole costs more than the phase about to run.
+  </p>
+
+  <h2>Models</h2>
+  <p>
+    <strong>One expensive brain, many cheap hands.</strong> The orchestrator
+    reasons; subagents fetch, write, run and report.
+  </p>
+
+  <div class="table-scroll">
+  <table>
+    <thead><tr><th>Tier</th><th>Who</th><th>Model</th><th>Effort</th></tr></thead>
+    <tbody>
+      <tr><td>Orchestrator</td><td>your session</td><td><code>opus</code></td><td><code>xhigh</code></td></tr>
+      <tr><td>Judgment</td><td>plan, review, architect, skeptic, referee</td><td><code>sonnet</code></td><td><code>high</code></td></tr>
+      <tr><td>Craft</td><td>test, implement, verify, improve, pragmatist</td><td><code>sonnet</code></td><td><code>medium</code></td></tr>
+      <tr><td>Hands</td><td>remember, scout, operator, economist</td><td><code>haiku</code></td><td><em>unset</em></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p class="muted">
+    No subagent runs on Opus. If one seems to need it, the brief was too vague —
+    tighten the brief, not the tier. Effort is left unset on the Hands tier on
+    purpose: the <code>haiku</code> alias has pointed at models that reject the
+    parameter, and setting it can cost you the spawn.
+  </p>
+
+  <p class="faint">
+    Model routing is second-order anyway. Per-turn context size dominates, which
+    is why the filter hook and the bounded briefs come first and model choice
+    comes fourth.
+  </p>
+
+</div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <span>MIT licensed</span>
+    <a href="https://github.com/Srinivasan-78/pennywright">Source</a>
+    <a href="https://github.com/Srinivasan-78/pennywright/issues">Issues</a>
+    <a href="contributing.html">Contributing</a>
+  </div>
+</footer>
+
+</body>
+</html>

@@ -332,12 +332,12 @@ flowchart LR
 
 - **Test runners** keep failures plus five lines of context. **Builds** keep errors. **Installers** keep the tail. **Linters** keep findings. **`git log`** gets `--oneline | head -30`. **`git diff`** and **`git show`** are capped. Unbounded **`find`** is capped.
 - Anything already piped, redirected, or joined with `&&` is left completely alone — appending a pipe there would change what actually runs.
-- Filtered commands end with `exit ${PIPESTATUS[0]}` and a one-line `[tokenmiser] exit=N` marker, **so a hidden failure can never read as a pass.**
+- When a built-in filter rewrites a command, it prints the producer's exit status (`${PIPESTATUS[0]:-${pipestatus[0]:-${pipestatus[1]}}}`) and a one-line `[tokenmiser] exit=N` marker, **so a hidden failure can never read as a pass.** If the shell already has an `EXIT` trap or the hook cannot safely inspect it, the hook runs the original command unchanged without a marker. The fallback covers zsh, which has no `PIPESTATUS` and indexes arrays from 1 (or 0 under `KSH_ARRAYS`). Caps use `awk 'NR<=N'` rather than `head -N`, which would SIGPIPE the producer and turn a long passing run into exit 141. Custom rules are formatted but not wrapped, so they must preserve the producer's exit status themselves.
 
 Add your own rules without touching the script — `~/.claude/tokenmiser-filter.json`:
 
 ```json
-{ "rules": [["^my-test-runner\\b", "{cmd} 2>&1 | tail -40"]] }
+{ "rules": [["^my-test-runner\\b", "{cmd} 2>&1 | tail -40; s=${{PIPESTATUS[0]:-${{pipestatus[0]:-${{pipestatus[1]}}}}}}; exit $s"]] }
 ```
 
 Turn it off for one shell with `TOKENMISER_FILTER_OFF=1`. Check it yourself any time:
@@ -400,11 +400,12 @@ tokenmiser/
 │   └── rates.json              optional USD prices, so reports show dollars
 ├── hooks/filter-tool-output.py the PreToolUse filter (has a --selftest)
 ├── reference/techniques.md     52 techniques, with sources and reported numbers
-├── bench/results.md            your own A/B log
-└── test/smoke.test.mjs         20 tests, no network, no dependencies
+└── bench/results.md            your own A/B log
 ```
 
-Run the tests with `npm test`. Every pull request and push to main runs these smoke tests automatically via GitHub Actions.
+From the Pennywright repository root, run `node --test tools/smoke.test.mjs`. From
+its `tokenmiser/` directory, run `npm test`. CI runs the shared suite and
+compares the mirrored scripts.
 
 ---
 

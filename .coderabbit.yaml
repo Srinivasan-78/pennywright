@@ -39,7 +39,7 @@ reviews:
     drafts: false
     auto_incremental_review: true
     base_branches: [main]
-    ignore_title_keywords: ["[skip review]", "wip"]
+    ignore_title_keywords: ["[skip review]", "[wip]"]
     ignore_usernames: ["dependabot[bot]"]
   path_filters:
     - "!**/target/**"
@@ -59,7 +59,8 @@ reviews:
         neither; flag a file setting only one. Tiers must match model-policy.md.
     - path: "skills/**/SKILL.md"
       instructions: >-
-        Skill frontmatter: name matches the directory, description states USE WHEN and NOT FOR.
+        Skill frontmatter: name matches the directory and the description states when to use
+        the skill. Check exclusions in the skill body and the Penny lane table.
         Instructions must be unambiguous to an agent: flag steps that reference files or
         scripts that do not exist in the repo, contradict AGENTS.md, or leave a decision
         implicit. The table in AGENTS.md must still be accurate.
@@ -97,9 +98,11 @@ reviews:
     custom_checks:
       - name: agent-mirror-sync
         mode: error
+        uses_linked_issues: false
         instructions: If any agents/*.md changed, the matching codex/agents/*.toml changed too, and vice versa.
       - name: audit-covers-new-invariant
         mode: warning
+        uses_linked_issues: false
         instructions: A new hard rule in AGENTS.md has a matching check in tools/audit.mjs.
   finishing_touches:
     docstrings:

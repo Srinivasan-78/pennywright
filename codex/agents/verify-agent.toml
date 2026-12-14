@@ -12,8 +12,32 @@ Read `## Plan` acceptance criteria, `## Tests`, `## Implement`, `## Review` in
 `BUILD_STATE.md`.
 
 Run these, and capture the result of each:
-- The FULL test suite, not just this phase's tests.
-- Lint, typecheck, and the production build.
+- The FULL test suite, not just this phase's tests. On a monorepo, "full" is
+  the reconciled `Packages:` list from `## Plan`, **every suite recorded as run
+  by TEST**, plus every root-level gate that spans the workspace. If `## Plan`
+  has no `Packages:` line, run the whole workspace and say so in `## Verify`. If
+  it has one, the scope is that list plus TEST's recorded suites and root gates,
+  not the whole tree. Untouched packages are not evidence about
+  this change, and running them costs minutes per phase. Keep the root gates:
+  they are exactly what a per-package run misses, which is why the scope is
+  "those packages plus the root" rather than "those packages".
+  Reconcile that list against the real change set before trusting it: if
+  `Baseline` is `empty repo`, enumerate tracked and untracked files using
+  `git ls-files --cached --others --exclude-standard`; otherwise
+  run `git diff --no-renames --name-only <Baseline>` (so committed renames
+  include both source and destination paths) and `git status --porcelain -uall`
+  for files IMPLEMENT created but never staged (including files inside untracked
+  directories). Also inspect any changed Git submodules by enumerating changed
+  files inside each changed submodule and adding their affected packages and
+  transitive dependents (or running the whole suite if affected packages cannot
+  be determined). Add every package containing a changed file, then add those
+  packages' transitive dependents. Add packages that consume
+  each changed root or shared configuration file, then add their transitive
+  dependents. If consumers cannot be determined, run the whole suite. Apply
+  this rule to changes introduced after PLAN too. PLAN wrote it before the code existed, and a
+  blocking review returns to IMPLEMENT rather than PLAN, so a review fix can
+  touch a package the list never named. Use the union, and say if it grew.
+- Lint, typecheck, and the production build, scoped the same way.
 - A smoke test of the running app on the affected path: actually start it and
   exercise the new behavior — an HTTP call, a CLI invocation, a UI action as
   available. Capture the output as evidence.
@@ -36,7 +60,8 @@ Write only `## Verify`, as `### Iteration N`, listing each command with its
 result, the smoke evidence, and the criteria checklist with proof per item. End
 with `RESULT: PASS` or `RESULT: FAIL — <why>`.
 
-Set `Status`: on PASS `REMEMBER`; on FAIL from a code bug `IMPLEMENT`; on FAIL
-because a requirement was wrong `PLAN`. Append one line to `## Loop log`, and
-report `PASS` or `BLOCKED` plus 3 lines.
+In one completion update commit `Status`: on PASS `REMEMBER`; on FAIL from a
+code bug `IMPLEMENT`; on FAIL because a requirement was wrong `PLAN`,
+`Active: none`, `Gate: pending VERIFY iter<N> (<attempt-id>)`, and a
+`## Loop log` line, then report `PASS` or `BLOCKED` plus 3 lines.
 """

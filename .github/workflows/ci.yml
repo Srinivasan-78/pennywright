@@ -26,16 +26,19 @@ jobs:
         os: ['ubuntu-latest', 'windows-latest']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: '22'
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: '3.12'
-      - name: Run tokenmiser smoke tests
-        run: node --test tokenmiser/test/smoke.test.mjs
-      # The smoke tests run the tokenmiser/ copies, so they only cover what the
-      # plugin ships while the two trees are byte-identical.
+      - name: Run smoke tests
+        run: node --test tools/smoke.test.mjs
+      # The smoke tests run the shipped copies under scripts/ and hooks/, so they
+      # only cover the tokenmiser/ tree while the two are byte-identical. The
+      # diff step below is what keeps that true.
       - name: Check shipped scripts match the tokenmiser copies
         run: |
           for f in hooks/filter-tool-output.py scripts/context-report.sh scripts/miser-bench.mjs scripts/rates.json; do
@@ -45,6 +48,44 @@ jobs:
         run: node tools/audit.mjs
       - name: Run filter-tool-output selftest
         run: python hooks/filter-tool-output.py --selftest
+      - name: Run contrast selftest
+        run: python skills/penny-design/scripts/contrast.py --selftest
+
+  # The 7 example specs are the first code a user copies, and three of them
+  # shipped calls that did not exist (response.timing(), devices['iPad Pro']).
+  # Only a type checker with the real Playwright types catches that class.
+  #
+  # Installed into a temp directory on purpose: the plugin ships no build and no
+  # dependencies, so a package.json or node_modules must never land in the repo.
+  # Costs about 45-60 s of CI, almost all of it the npm install.
+  #
+  # To bump the pins: change the two versions below. Dependabot does not see
+  # them, because by design there is no manifest here for it to read.
+  playwright-examples-typecheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: '22'
+      - name: Type-check skills/penny-build/examples/*.spec.ts
+        run: |
+          WORK="$(mktemp -d)"
+          cp skills/penny-build/examples/*.spec.ts "$WORK/"
+          cd "$WORK"
+          # Its own package root, or npm walks up and installs nothing.
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund \
+            @playwright/test@1.66.0 typescript@7.0.2
+          ./node_modules/.bin/tsc --noEmit --strict \
+            --module nodenext --moduleResolution nodenext --skipLibCheck \
+            ./*.spec.ts
 
   rust-cli:
     runs-on: ubuntu-latest
@@ -54,9 +95,23 @@ jobs:
         working-directory: rust-cli
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
       - name: Check formatting
         run: cargo fmt --check
       - name: Run clippy
         run: cargo clippy --all-targets -- -D warnings
       - name: Run cargo test
         run: cargo test
+      # scripts/context-report.sh and rust-cli are two implementations of one
+      # number, and they have drifted silently before. This builds the binary
+      # and asserts both agree on one fixture HOME. PENNYWRIGHT_REQUIRE_RUST
+      # makes a missing binary a failure instead of the local skip, so this
+      # leg can never pass by not running.
+      - name: Build the context binary
+        run: cargo build --release
+      - name: Check rust-cli agrees with context-report.sh
+        working-directory: .
+        env:
+          PENNYWRIGHT_REQUIRE_RUST: '1'
+        run: node --test tools/smoke.test.mjs

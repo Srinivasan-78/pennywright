@@ -1,5 +1,5 @@
 name = "council_architect"
-description = "Council member 1 of 5. Argues the structural case: boundaries, coupling, what the choice forecloses, and what it costs to reverse."
+description = "Council member 1 of 5. Argues the structural case: boundaries, coupling, what the choice forecloses, and what it costs to reverse. Spawned by the council chair, not directly."
 model = "gpt-6.2-sol"
 model_reasoning_effort = "high"
 

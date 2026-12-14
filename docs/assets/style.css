@@ -1,0 +1,329 @@
+/* Pennywright docs — one stylesheet, no build step.
+   Every colour is a custom property so the palette can be repointed at another
+   site without touching a rule. Change the :root block and nothing else. */
+
+:root {
+  color-scheme: light dark;
+
+  /* Palette — light */
+  --bg:        #fbfaf9;
+  --bg-raised: #ffffff;
+  --bg-sunken: #f2f0ee;
+  --fg:        #1a1817;
+  --fg-muted:  #5c5651;
+  --fg-faint:  #767068;
+  --border:    #e2ded9;
+  --accent:    #6f4cf0;
+  --accent-fg: #ffffff;
+  --accent-bg: #f0ecfe;
+  --code-bg:   #f2f0ee;
+
+  /* Scale */
+  --measure: 68ch;
+  --radius: 10px;
+  --gap: 1.25rem;
+  --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+          "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+          "Liberation Mono", monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg:        #121113;
+    --bg-raised: #1b1a1d;
+    --bg-sunken: #0d0c0e;
+    --fg:        #ece9e6;
+    --fg-muted:  #a8a19b;
+    --fg-faint:  #968f89;
+    --border:    #2e2c31;
+    --accent:    #a78bfa;
+    --accent-fg: #17141f;
+    --accent-bg: #231d38;
+    --code-bg:   #1b1a1d;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  -webkit-text-size-adjust: 100%;
+  /* Keep fragment targets below the sticky header even when the nav wraps. */
+  scroll-padding-top: 6rem;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font);
+  font-size: 1rem;
+  line-height: 1.65;
+  /* No grey flash on tap; every interactive element defines its own :active. */
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wrap { max-width: 72rem; margin: 0 auto; padding: 0 1.25rem; }
+.prose { max-width: var(--measure); }
+
+/* ---------------------------------------------------------------- header */
+
+.site-header {
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+@media (max-width: 40rem) {
+  .site-header { position: static; }
+}
+.site-header .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  align-items: center;
+  padding-block: 0.75rem;
+}
+.brand {
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  color: var(--fg);
+  text-decoration: none;
+  margin-right: auto;
+}
+.brand .coin { color: var(--accent); }
+
+/* min-width: 0 everywhere a flex or grid child holds text or a <pre>.
+   The default is min-width: auto, which refuses to shrink below the content's
+   min-content width — so one long code line or a five-item nav pushes the whole
+   page wider than the viewport and the body scrolls sideways at 320px. The
+   overflow-x: auto on <pre> cannot help until its ancestors are allowed to
+   shrink. */
+.site-header .wrap > *,
+.cards > *,
+.card > *,
+.site-footer .wrap > * { min-width: 0; }
+
+.site-nav { display: flex; flex-wrap: wrap; gap: 0.25rem; flex: 1 1 auto; }
+.site-nav a {
+  color: var(--fg-muted);
+  text-decoration: none;
+  padding: 0.4rem 0.6rem;
+  border-radius: 8px;
+  font-size: 0.95rem;
+}
+.site-nav a[aria-current="page"] { color: var(--fg); background: var(--bg-sunken); }
+.site-nav a:active { background: var(--accent-bg); color: var(--accent); }
+
+/* --------------------------------------------------------------- content */
+
+main { padding-block: 2.5rem 4rem; }
+
+h1, h2, h3 { line-height: 1.2; letter-spacing: -0.02em; }
+h1 { font-size: clamp(1.9rem, 1.3rem + 2.4vw, 2.9rem); margin: 0 0 0.75rem; }
+h2 { font-size: 1.45rem; margin: 3rem 0 0.75rem; }
+h3 { font-size: 1.1rem; margin: 2rem 0 0.5rem; }
+
+p { margin: 0 0 1rem; }
+.lede { font-size: 1.15rem; color: var(--fg-muted); max-width: var(--measure); }
+.muted { color: var(--fg-muted); }
+.faint { color: var(--fg-faint); font-size: 0.9rem; }
+
+a { color: var(--accent); text-underline-offset: 2px; }
+a:active { text-decoration-thickness: 2px; }
+
+hr { border: 0; border-top: 1px solid var(--border); margin: 3rem 0; }
+
+/* ------------------------------------------------------------------ code */
+
+code {
+  font-family: var(--mono);
+  font-size: 0.875em;
+  background: var(--code-bg);
+  padding: 0.15em 0.4em;
+  border-radius: 5px;
+}
+pre {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.9rem 1rem;
+  /* Wide output scrolls inside its own box; the page body never scrolls sideways. */
+  overflow-x: auto;
+  margin: 0 0 1rem;
+}
+pre code { background: none; padding: 0; font-size: 0.85rem; line-height: 1.55; }
+pre.out { color: var(--fg-muted); }
+
+/* ----------------------------------------------------------------- lists */
+
+.features { list-style: none; padding: 0; margin: 0 0 1.5rem; max-width: var(--measure); }
+.features li { padding-left: 1.4rem; position: relative; margin-bottom: 0.6rem; }
+.features li::before {
+  content: "";
+  position: absolute;
+  left: 0; top: 0.62em;
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* ----------------------------------------------------------------- cards */
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
+  gap: var(--gap);
+  margin: 1.5rem 0;
+}
+.card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.1rem 1.2rem 1.2rem;
+}
+.card h3 { margin-top: 0; }
+.card h3 code { background: var(--accent-bg); color: var(--accent); }
+.card p:last-child { margin-bottom: 0; }
+.card .label {
+  display: block;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--fg-faint);
+  margin: 0.9rem 0 0.3rem;
+}
+
+/* --------------------------------------------------------------- buttons */
+
+.btn-row { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 1.5rem 0 0; }
+.btn {
+  display: inline-block;
+  padding: 0.6rem 1.1rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-raised);
+  color: var(--fg);
+  text-decoration: none;
+  font-weight: 550;
+  font-size: 0.95rem;
+  /* Removes the 300ms double-tap-to-zoom delay on touch. */
+  touch-action: manipulation;
+}
+.btn-primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.btn:active { transform: translateY(1px); }
+
+/* ---------------------------------------------------------------- tables */
+
+.table-scroll { overflow-x: auto; margin: 1.5rem 0; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 0.6rem 0.8rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { color: var(--fg-muted); font-weight: 600; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; }
+tbody tr:last-child td { border-bottom: 0; }
+
+/* -------------------------------------------------------------- callouts */
+
+.note {
+  border-left: 3px solid var(--accent);
+  background: var(--accent-bg);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  padding: 0.85rem 1rem;
+  margin: 1.5rem 0;
+  max-width: var(--measure);
+}
+.note p:last-child { margin-bottom: 0; }
+
+/* --------------------------------------------------------------- diagram */
+
+.diagram { overflow-x: auto; margin: 1.5rem 0; }
+.diagram svg { display: block; min-width: 660px; height: auto; max-width: 100%; }
+.diagram .d-box { fill: var(--bg-raised); stroke: var(--border); }
+.diagram .d-box-accent { fill: var(--accent-bg); stroke: var(--accent); }
+.diagram .d-text { fill: var(--fg); font-family: var(--font); font-size: 13px; }
+.diagram .d-sub { fill: var(--fg-muted); font-family: var(--font); font-size: 11px; }
+.diagram .d-line { stroke: var(--fg-faint); fill: none; }
+/* Arrowheads are filled, not stroked. They must not inherit .d-line's
+   fill: none, or they vanish entirely in both themes. */
+.diagram .d-arrow { fill: var(--fg-faint); stroke: none; }
+.diagram .d-label { fill: var(--fg-faint); font-family: var(--mono); font-size: 10.5px; }
+
+/* ------------------------------------------------------- forms (mobile) */
+
+/* 16px minimum: anything smaller makes iOS Safari zoom the viewport on focus. */
+input, select, textarea {
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--fg);
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.55rem 0.7rem;
+  width: 100%;
+  max-width: 24rem;
+}
+input:focus-visible, select:focus-visible, textarea:focus-visible,
+a:focus-visible, .btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Sheets and popovers keep their scroll to themselves. */
+.sheet, [popover] { overscroll-behavior: contain; }
+
+/* ------------------------------------------------------------- carousels */
+
+.carousel {
+  display: flex;
+  gap: var(--gap);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  padding-bottom: 0.5rem;
+}
+.carousel > * {
+  scroll-snap-align: start;
+  flex: 0 0 min(100%, 21rem);
+}
+
+/* ---------------------------------------------------------------- footer */
+
+.site-footer {
+  border-top: 1px solid var(--border);
+  padding-block: 1.5rem 2.5rem;
+  color: var(--fg-muted);
+  font-size: 0.9rem;
+}
+.site-footer .wrap { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
+.site-footer a { color: var(--fg-muted); }
+
+/* -------------------------------------------------------------- a11y/hover */
+
+.skip {
+  position: absolute;
+  left: -9999px;
+}
+.skip:focus {
+  left: 1rem; top: 0.5rem;
+  z-index: 20;
+  background: var(--accent);
+  color: var(--accent-fg);
+  padding: 0.5rem 0.9rem;
+  border-radius: 8px;
+}
+
+/* Hover effects only where a real pointer exists. On touch these would stick
+   after a tap and read as a stuck selection. */
+@media (hover: hover) {
+  .site-nav a:hover { background: var(--bg-sunken); color: var(--fg); }
+  .btn:hover { border-color: var(--accent); }
+  .btn-primary:hover { filter: brightness(1.08); }
+  .card:hover { border-color: var(--fg-faint); }
+  a:hover { text-decoration-thickness: 2px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .btn:active { transform: none; }
+}

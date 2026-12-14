@@ -1,7 +1,7 @@
 {
   "name": "pennywright",
-  "description": "The utility belt for coding agents. One front door that sharpens any request and routes it: a 7-phase build loop, a 5-member council, bounded scouts, tokenmiser savings, Ponytail minimalist coding/reviews, and Anti-Slop UI/a11y/copy filters — with an Opus/xhigh orchestrator driving Haiku/Sonnet subagents. Mirrors onto Codex.",
-  "version": "1.0.0",
+  "description": "Five skills for coding agents: penny routes any request, penny-build runs a 7-phase build loop, penny-design makes interfaces, penny-craft reviews, simplifies and debugs code, and penny-miser cuts token use. Claude Code, with a Codex mirror.",
+  "version": "2.0.0",
   "author": { "name": "Srinivasan Vijayaraghavan", "email": "srinivasan.shyam2000@gmail.com", "url": "https://github.com/Srinivasan-78" },
-  "keywords": ["agents", "orchestration", "subagents", "workflow", "tdd", "code-review", "tokens", "cost", "context", "codex", "ponytail", "antislop", "accessibility"]
+  "keywords": ["agents", "orchestration", "subagents", "design", "accessibility", "code-review", "debugging", "tdd", "tokens", "context", "codex"]
 }

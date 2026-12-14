@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contributing — Pennywright</title>
+<meta name="description" content="How to work on Pennywright: the audit gate, the hard rules, manual install, updating and uninstalling.">
+<link rel="canonical" href="https://srinidevops.com/pennywright/contributing.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Pennywright">
+<meta property="og:title" content="Contributing — Pennywright">
+<meta property="og:description" content="The audit gate, the hard rules, and what changes when the product is prose another agent must act on.">
+<meta property="og:url" content="https://srinidevops.com/pennywright/contributing.html">
+<meta property="og:image" content="https://srinidevops.com/pennywright/assets/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Contributing — Pennywright">
+<meta name="twitter:description" content="The audit gate, the hard rules, and the install paths.">
+<meta name="twitter:image" content="https://srinidevops.com/pennywright/assets/og.png">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="./"><span class="coin">◎</span> Pennywright</a>
+    <nav class="site-nav" aria-label="Primary">
+      <a href="./">Home</a>
+      <a href="tools.html">Tools</a>
+      <a href="how-it-works.html">How it works</a>
+      <a href="contributing.html" aria-current="page">Contributing</a>
+      <a href="https://github.com/Srinivasan-78/pennywright">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<div class="wrap">
+
+  <h1>Contributing</h1>
+  <p class="lede">
+    Almost every file in this repo is an instruction another model will read and
+    act on, not code that runs. That changes what "correct" means, so read
+    <a href="https://github.com/Srinivasan-78/pennywright/blob/main/AGENTS.md"><code>AGENTS.md</code></a>
+    before editing anything.
+  </p>
+
+  <h2>The checks</h2>
+  <p>Run all of these before opening a pull request. CI runs the same set.</p>
+
+<pre><code>node tools/audit.mjs
+node --test tools/smoke.test.mjs
+python3 hooks/filter-tool-output.py --selftest
+python3 skills/penny-design/scripts/contrast.py --selftest
+cd rust-cli &amp;&amp; cargo fmt --check &amp;&amp; cargo clippy --all-targets -- -D warnings &amp;&amp; cargo test</code></pre>
+
+  <p>
+    <code>tools/audit.mjs</code> is the real gate. It exits 0 when clean and 1
+    with a grouped report otherwise, and it checks the things that are invisible
+    at a glance and make the kit quietly worse rather than loudly broken:
+    frontmatter validity, model and effort pins against the single source of
+    truth, Codex mirror parity, every reference path and every documented count.
+  </p>
+
+  <div class="note">
+    <p>
+      <strong>A reference path that does not resolve is the worst failure in this
+      design.</strong> The subagent spawns anyway and runs with no contract at
+      all. That is why the audit checks every quoted path, and why it reports a
+      missing file rather than crashing on it.
+    </p>
+  </div>
+
+  <h2>Hard rules</h2>
+  <ul class="features">
+    <li><strong>Five pillars, and no sixth.</strong> A skill's description is
+      loaded every session whether or not it fires. New knowledge becomes a file
+      in a pillar's <code>references/</code>, plus one row in that pillar's
+      SKILL.md table.</li>
+    <li><strong><code>model-policy.md</code> is the only source for models and
+      effort.</strong> Do not write a model or effort value anywhere else without
+      reading it first, and do not invent a tier.</li>
+    <li><strong>No subagent runs on Opus.</strong> If one seems to need it, the
+      brief was too vague — tighten the brief, not the tier.</li>
+    <li><strong>A Codex agent sets <code>model</code> and
+      <code>model_reasoning_effort</code> together, or neither.</strong> Codex
+      resolves them independently, so setting only one leaves a cheap agent
+      inheriting the orchestrator's <code>xhigh</code>.</li>
+    <li><strong>Never put a header or watermark in
+      <code>skills/*/templates/</code>.</strong> Those files are copied verbatim
+      into the user's own repo.</li>
+    <li><strong>No build and no dependencies</strong> in what the plugin loads.</li>
+  </ul>
+
+  <h2>Writing instructions for agents</h2>
+  <p>The product is prose another model has to act on, so:</p>
+  <ul class="features">
+    <li><strong>Say why, not just what.</strong> An agent that knows the reason
+      for a rule applies it correctly in a case the rule did not anticipate. An
+      agent given a bare rule games it.</li>
+    <li><strong>Name the failure mode.</strong> "Do not read the whole state file"
+      is weak. "It grows every iteration, so by iteration 3 reading it whole costs
+      more than the phase did" is followed.</li>
+    <li><strong>Keep the caps numeric.</strong> "Be concise" is not a cap.</li>
+    <li><strong>Be honest about cost.</strong> A council is 11 agent runs. If a
+      lever does not pay on a small repo, say so. Overselling this kit is the one
+      failure the tests cannot catch.</li>
+    <li><strong>Verify platform facts before writing them down.</strong> Model
+      names, config keys and effort levels all move. A confidently wrong config
+      key is worse than an omission, because it looks installed and does nothing.</li>
+  </ul>
+
+  <h2>Manual install</h2>
+  <p>
+    <code>/penny-setup</code> is the supported path. If you would rather copy
+    files:
+  </p>
+
+<pre><code>mkdir -p ~/.claude/{skills,agents,commands}
+cp -r skills/*    ~/.claude/skills/
+cp agents/*.md    ~/.claude/agents/
+cp commands/*.md  ~/.claude/commands/
+export AGENT_KIT="/path/to/pennywright"     # in your shell profile
+node -e "console.log(require('./.claude-plugin/plugin.json').version)" \
+  &gt; ~/.claude/.pennywright-version</code></pre>
+
+  <p>
+    For the hook, see Steps 1 and 2 of
+    <a href="https://github.com/Srinivasan-78/pennywright/blob/main/skills/penny/references/claude-setup.md"><code>skills/penny/references/claude-setup.md</code></a>:
+    copy the hook, merge its <code>PreToolUse</code> entry into
+    <code>settings.json</code> (preserving existing settings), and use the
+    detected Python 3 interpreter (<code>python3</code> is absent on a standard
+    Windows install, and a missing interpreter fails <em>silently</em>).
+  </p>
+
+  <h2>Updating and uninstalling</h2>
+  <p>
+    Plugin install: run <code>claude plugin update pennywright</code> in your
+    terminal, or <code>/plugin uninstall pennywright</code> in session. Plugin
+    uninstall removes the plugin; undo setup changes separately for each
+    configured runtime.
+  </p>
+  <p>
+    Codex cleanup (if <code>/penny-setup</code> installed Codex files — delete
+    by name in <code>~/.codex/agents/</code> and <code>~/.agents/skills/</code>,
+    or their project-scoped equivalents <code>.codex/agents/</code> and
+    <code>.agents/skills/</code>, and remove only Pennywright's entries from
+    <code>config.toml</code> and <code>AGENTS.md</code> so unrelated user
+    content stays intact):
+  </p>
+
+<pre><code>rm -f  ~/.codex/agents/{plan,test,implement,review,verify,remember,improve,scout}-agent.toml
+rm -f  ~/.codex/agents/council-{architect,skeptic,pragmatist,operator,economist,referee}.toml
+rm -rf ~/.agents/skills/penny-{craft,design,miser}</code></pre>
+  <p>
+    Manual copy: re-run the copy commands to update. <strong>Copying does not
+    delete anything that was removed upstream</strong>, so an upgrade from an
+    older layout leaves the retired <code>penny-kit</code> skill and the old
+    standalone <code>miser-*</code> skills installed, each still advertising
+    itself every session. Run the uninstall below first, then copy.
+  </p>
+  <p>
+    To remove, delete by name rather than by wildcard so nothing of yours is
+    caught:
+  </p>
+
+<pre><code>rm -rf ~/.claude/skills/penny ~/.claude/skills/penny-{build,craft,design,miser}
+rm -rf ~/.claude/skills/penny-{council,kit,playwright}
+rm -rf ~/.claude/skills/miser-{api,audit,bench,compress,delegate,git,help,hooks,model,prompt,read,session,speak,tools}
+rm -rf ~/.claude/skills/ponytail{,-audit,-debt,-gain,-help,-review}
+rm -rf ~/.claude/skills/antislop{,-code,-copywriting,-human,-layoutmobile,-ui}
+rm -f  ~/.claude/agents/{plan,test,implement,review,verify,remember,improve,scout}-agent.md
+rm -f  ~/.claude/agents/council-{architect,skeptic,pragmatist,operator,economist,referee}.md
+rm -f  ~/.claude/commands/penny{,-build,-council,-craft,-design,-doctor}.md
+rm -f  ~/.claude/commands/penny{-help,-miser,-playwright,-scout,-setup}.md
+rm -f  ~/.claude/commands/ponytail{,-audit,-debt,-gain,-help,-review}.md
+rm -f  ~/.claude/commands/antislop.md
+rm -f  ~/.claude/.pennywright-version</code></pre>
+  <p>
+    (Only the previously shipped command names are listed above so user-authored
+    commands in <code>~/.claude/commands/</code> are not touched.)
+  </p>
+
+  <p>
+    Then remove the <code>PreToolUse</code> entry from <code>settings.json</code>
+    and <code>AGENT_KIT</code> from your shell profile.
+  </p>
+
+  <div class="note">
+    <p>
+      <strong>Do not run both installs at once.</strong> A plugin install and a
+      manual copy advertise every skill, agent and command twice — about 2,434
+      wasted tokens a session — and the two can be different versions, so you
+      cannot tell which instructions an agent actually followed.
+      <code>/penny-doctor</code> checks A7 and A8 for exactly this.
+    </p>
+  </div>
+
+  <h2>Reporting a vulnerability</h2>
+  <p>
+    Privately, please — see
+    <a href="https://github.com/Srinivasan-78/pennywright/blob/main/SECURITY.md"><code>SECURITY.md</code></a>.
+    Do not open a public issue for a security problem.
+  </p>
+
+</div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <span>MIT licensed</span>
+    <a href="https://github.com/Srinivasan-78/pennywright">Source</a>
+    <a href="https://github.com/Srinivasan-78/pennywright/issues">Issues</a>
+    <a href="./">Home</a>
+  </div>
+</footer>
+
+</body>
+</html>

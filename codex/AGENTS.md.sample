@@ -24,8 +24,12 @@ then act. Do not write a paragraph justifying it.
 |------|--------------------|-----|
 | REFINE | An idea, not a request. No acceptance criteria are recoverable | Sharpen it first — see below |
 | BUILD | A clear change: a feature, a bug with a repro, a refactor with a goal | Run the build loop |
+| DESIGN | Visual-only work; for a BUILD with a UI, run BUILD and use `penny-design` in PLAN and IMPLEMENT | Use the `penny-design` skill |
+| CRAFT | Review, simplify, or debug without a repro; a bug with a repro is BUILD | Use the `penny-craft` skill |
 | DECIDE | A choice with real trade-offs, two or more defensible options | Convene the council |
 | FIND | A question of fact about the code | Delegate to `scout_agent` |
+| TUNE | About the agent, not the product: tokens, cost, context, "why is this expensive" | Use the `penny-miser` skill |
+| SETUP | Installing or configuring the kit itself | Follow `$AGENT_KIT/skills/penny/references/kit.md`. `penny-miser` has no setup topic and would run an audit instead |
 | DO | Small, clear, mechanical — a rename, a one-line fix, a config change | Just do it, no ceremony |
 | EXPLAIN | "How does X work", "why is this like this" | Answer directly |
 
@@ -100,7 +104,7 @@ none, except the phases a `spike` waives — record those as waived:
 | # | Phase | Agent | Gate |
 |---|-------|-------|------|
 | 1 | PLAN | `plan_agent` | file-level tasks + numbered acceptance criteria + test strategy |
-| 2 | TEST | `test_agent` | tests exist, run, and fail for the stated reason |
+| 2 | TEST | `test_agent` | tests cover acceptance criteria; tests for absent/incorrect behavior fail for the stated reason; already-working criteria and characterization tests pass and are recorded separately |
 | 3 | IMPLEMENT | `implement_agent` | all phase tests pass |
 | 4 | REVIEW | `review_agent` | zero unresolved blocking findings |
 | 5 | VERIFY | `verify_agent` | full suite + lint + typecheck + build + smoke green; criteria met |
@@ -111,15 +115,67 @@ none, except the phases a `spike` waives — record those as waived:
 agent reads it for input and writes only its own section. Verbose evidence —
 full logs, long diffs — goes there, never into this thread.
 
-Before PLAN: record `Status`, `Iteration: 1`, the scenario (`greenfield` |
-`feature` | `bugfix` | `refactor` | `spike`), and `Baseline:` as the current
-`git rev-parse HEAD`. REVIEW and VERIFY diff against that baseline; if it is not
-recorded up front they have nothing to diff.
+For a fresh run only, before the initial PLAN: acquire `BUILD_STATE.lock` (using
+the owner-checked lock procedure below) before classifying or initializing the
+run, re-read `BUILD_STATE.md` inside the lock, and initialize the fresh header
+only if `BUILD_STATE.md` is still absent (recording `Status`, `Active: none`,
+`Gate: applied`, `Iteration: 1`, `PlanReentries: 0`, the scenario (`greenfield`
+| `feature` | `bugfix` | `refactor` | `spike`), and `Baseline:` as the current
+`git rev-parse HEAD`); if `BUILD_STATE.md` already exists, check if the run is
+terminal (`Status: DONE` or `BLOCKED` with no pending user answer) and the user
+has supplied a genuinely new request — if so, resolve any pending final gate,
+archive the terminal run under `BUILD_STATE.lock` (using the owner and
+run-identity checks), and initialize a fresh header with a new `Baseline`;
+otherwise preserve its header and follow the resume procedure (never
+re-recording `PlanReentries` or `Baseline`). Before spawning any phase, confirm that no live worker owns
+`Active` — if a worker is live, wait for it without changing `Active`.
+If this invocation already holds `BUILD_STATE.lock` from initialization,
+continue under that lock; otherwise, acquire `BUILD_STATE.lock` with
+`mkdir BUILD_STATE.lock` (if it exists, wait and retry without changing `Active`). After acquiring the lock,
+write `BUILD_STATE.lock/owner` with PID, host, and timestamp. Remove an
+abandoned lock only after confirming that owner is dead; if owner metadata is
+missing, stop and ask the user to confirm that no invocation is active before
+removing the lock and retrying. On normal release, remove `BUILD_STATE.lock/owner`
+before `rmdir BUILD_STATE.lock`. Inside the lock, re-read the full header. If
+`Status` is `BLOCKED` and no user answer is available, preserve `Status`,
+`Active`, and `Gate`, remove `BUILD_STATE.lock/owner`, release
+`BUILD_STATE.lock`, report the blocker, and stop. Once the user answers,
+if this invocation does not already hold `BUILD_STATE.lock`, acquire it
+(otherwise reuse the held lock); re-read the header, verify the blocked phase and
+attempt, append the answer to `## Request`, clear that attempt's pending gate,
+and retry the blocked phase with a new `Attempt ID` (preserving `Baseline`,
+`Iteration`, and `PlanReentries`). Otherwise, resolve pending gates, enforce both stop limits (`Iteration > MaxIterations`
+and `PlanReentries >= MaxPlanReentries`, defaulting each to `3` — if either
+limit is reached, remove `BUILD_STATE.lock/owner` and release `BUILD_STATE.lock`
+before asking the user; if the user approves continuing, reacquire the lock,
+re-read the header, and re-check ownership before recording the approved limit
+and selecting the phase), and select
+the phase from that refreshed header before checking and assigning `Active`.
+If `Active` no longer equals the expected unowned or confirmed-dead value,
+report the current owner, remove `BUILD_STATE.lock/owner`, release the lock
+with `rmdir BUILD_STATE.lock`, and stop without spawning. Otherwise, generate a
+unique `Attempt ID`, write `Active: <PHASE> (<attempt-id>; launcher <pid>@<host>)`,
+remove `BUILD_STATE.lock/owner`, release the lock with `rmdir BUILD_STATE.lock`, and
+pass that `Attempt ID` plus the completion protocol (`verify Active matches
+phase and Attempt ID before committing Status, Active: none, Gate: pending
+<PHASE> iter<N> (<attempt-id>), and a ## Loop log line`). REVIEW and VERIFY
+diff against that baseline; if it is not recorded up front they have nothing
+to diff.
 
-Loop-backs: blocking review findings or a failing verify on a code bug go back
-to IMPLEMENT (`Iteration += 1`). A verify failure caused by a wrong requirement
-goes back to PLAN (reset iteration). At iteration 4 without a green verify,
-stop and ask. Append every loop-back to `## Loop log` with a one-line reason.
+Loop-backs: apply `Gate: applied <PHASE> iter<N> (<attempt-id>)` together with
+the `Status`, `Iteration` (`+= 1` on a loop-back to IMPLEMENT), or
+`PlanReentries` (`+= 1` on a loop-back to PLAN, resetting `Iteration: 1`)
+transition and `## Loop log` entry in one `BUILD_STATE.md` update — and on
+resume, do not increment again if that gate is already `applied`. Blocking
+review findings or a failing verify on a code bug go back to IMPLEMENT
+(`Iteration += 1`). A verify failure caused by a wrong requirement goes back
+to PLAN (`PlanReentries += 1`, reset `Iteration: 1`). Before spawning any phase, including on resume with an applied gate, stop
+(after releasing `BUILD_STATE.lock` if held) and ask
+if `Iteration > MaxIterations` (default `3`) or `PlanReentries >= MaxPlanReentries` (default `3`);
+if the user approves continuing, reacquire `BUILD_STATE.lock`, re-read the header,
+and re-check ownership before recording the new `MaxIterations` / `MaxPlanReentries` limit in the
+header without modifying `Gate` so later resumes enforce the approved limit. Append every loop-back to `## Loop log`
+with a one-line reason.
 
 Read only the section each phase wrote, plus the header — not the whole state
 file. It grows every iteration.
@@ -137,7 +193,7 @@ seriously:
    `.council/NN-role.md` — **its own file, never a shared one**. Five agents
    writing one file in parallel corrupts it. Cap each at 250 words. Every
    member and referee brief must give the absolute path of
-   `$AGENT_KIT/skills/penny-council/references/council-protocol.md` and the
+   `$AGENT_KIT/skills/penny/references/council-protocol.md` and the
    round it is running — the agents take their contract from that file, and
    without the path they run with none.
 3. Wait for all five. Build a digest of ~40 lines — one sentence per member plus

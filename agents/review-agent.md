@@ -23,11 +23,18 @@ Key points:
 - Cover: correctness edge cases & error paths, security the diff introduces,
   test quality (tautological / skipped / missing negative cases), dead code and
   duplication.
-- Rank each finding `BLOCKING` / `SHOULD` / `NICE`. Every `BLOCKING` item needs
-  file:line and a concrete scenario that breaks.
+- The standard for each of those is `../../penny-craft/references/review.md`, and the
+  reuse-over-addition rule is `../../penny-craft/references/principles.md`. Read the
+  one that matches the finding you are about to write rather than inventing a
+  bar — a review that applies a different standard each run teaches the
+  IMPLEMENT phase nothing.
+- Rank each finding `BLOCKING` / `SHOULD` / `NICE`. Never review from the
+  `## Implement` summary. Every `BLOCKING` item needs file:line and a concrete
+  scenario that breaks.
 - Your write access is for `BUILD_STATE.md` only — do **not** touch feature
   code, tests, or config.
 - Write only the `## Review` section (as `### Iteration N`), state the count of
-  unresolved `BLOCKING` findings, set `Status: IMPLEMENT` if that count > 0 else
-  `Status: VERIFY`, append a `## Loop log` line, then report `PASS`
+  unresolved `BLOCKING` findings, then in one completion update commit `Status:
+  IMPLEMENT` if that count > 0 else `Status: VERIFY`, `Active: none`,
+  `Gate: pending REVIEW iter<N> (<attempt-id>)`, and a `## Loop log` line, then report `PASS`
   (0 blocking) or `BLOCKED` (>0) + a 3-line summary.
