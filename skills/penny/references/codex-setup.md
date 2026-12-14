@@ -242,7 +242,7 @@ or copy the scripts too and point the variable at their new home:
 mkdir -p ~/.agents
 (
   lock=~/.agents/.pennywright.lock
-  mkdir "$lock" 2>/dev/null || { echo "Another setup is running; restart classification." >&2; exit 1; }
+  mkdir "$lock" 2>/dev/null || { echo "Setup lock $lock exists — ask the user to confirm no setup is running, remove $lock, and retry recovery." >&2; exit 1; }
   trap 'rmdir "$lock" 2>/dev/null || true' EXIT
   if [ ! -e ~/.agents/pennywright ] && [ ! -L ~/.agents/pennywright ]; then
     latest_bak=$(ls -dt ~/.agents/pennywright.bak.* 2>/dev/null | head -n 1)
@@ -281,7 +281,7 @@ mkdir -p "$parent_dir"
 parent_real=$(cd "$parent_dir" && pwd -P)
 (
   lock="$parent_real/.pennywright.lock"
-  mkdir "$lock" 2>/dev/null || { echo "Another setup is running; restart classification." >&2; exit 1; }
+  mkdir "$lock" 2>/dev/null || { echo "Setup lock $lock exists — ask the user to confirm no setup is running, remove $lock, and retry recovery." >&2; exit 1; }
   trap 'rmdir "$lock" 2>/dev/null || true' EXIT
   if [ ! -e "$kit_dst" ] && [ ! -L "$kit_dst" ]; then
     latest_bak=$(ls -dt "$kit_dst.bak."* 2>/dev/null | head -n 1)
