@@ -221,6 +221,24 @@ A7 and A8 for exactly that.
 
 ---
 
+## Docs site
+
+`docs/` is the site at [srinidevops.com/pennywright](https://srinidevops.com/pennywright/): plain HTML and one
+stylesheet, no build step. It is its own Cloudflare Pages project, `pennywright`, served at that path by the
+`srinidevops-router` Worker. Pages project settings:
+
+| Setting | Value |
+|---|---|
+| Production branch | `main` |
+| Build command | `mkdir -p dist/pennywright && cp -R docs/. dist/pennywright/ && cp cloudflare/_redirects cloudflare/_headers dist/` |
+| Output directory | `dist` |
+
+The files go under `dist/pennywright/` so every path is the same on the live site and on previews
+(`<branch>.pennywright.pages.dev/pennywright/`). Rollback: Cloudflare dashboard > Workers & Pages >
+pennywright > Deployments > Rollback.
+
+---
+
 ## Contributing
 
 Read [`AGENTS.md`](AGENTS.md) first — it is the repo's own rulebook, and this
