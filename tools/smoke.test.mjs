@@ -620,8 +620,8 @@ const auditFixture = (mutate) => {
     }
   } else {
     for (const entry of ['skills', 'agents', 'commands', 'codex', 'tools', 'scripts',
-      'hooks', 'reference', 'README.md', 'AGENTS.md', 'CONTRIBUTING.md',
-      'SECURITY.md', 'LICENSE', '.claude-plugin', 'rust-cli/Cargo.toml']) {
+      'hooks', 'reference', 'README.md', 'AGENTS.md', '.github/CONTRIBUTING.md',
+      '.github/SECURITY.md', 'LICENSE', '.claude-plugin', 'rust-cli/Cargo.toml']) {
       const dst = path.join(dir, entry);
       fs.mkdirSync(path.dirname(dst), { recursive: true });
       fs.cpSync(path.join(ROOT, entry), dst, { recursive: true });

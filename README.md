@@ -253,11 +253,11 @@ node --test tools/smoke.test.mjs          # 26 tests, no network, no dependencie
 python3 hooks/filter-tool-output.py --selftest
 ```
 
-Full contribution guide: [`CONTRIBUTING.md`](CONTRIBUTING.md).
+Full contribution guide: [`CONTRIBUTING.md`](.github/CONTRIBUTING.md).
 
 ## Security
 
-Please report vulnerabilities privately — see [`SECURITY.md`](SECURITY.md).
+Please report vulnerabilities privately — see [`SECURITY.md`](.github/SECURITY.md).
 
 ## License
 
