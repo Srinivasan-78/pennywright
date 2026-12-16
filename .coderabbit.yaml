@@ -151,7 +151,7 @@ knowledge_base:
     enabled: true
     filePatterns:
       - "AGENTS.md"
-      - "CONTRIBUTING.md"
+      - ".github/CONTRIBUTING.md"
       - "skills/penny/references/model-policy.md"
   learnings:
     scope: auto

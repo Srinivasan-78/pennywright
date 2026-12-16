@@ -9,7 +9,7 @@ on:
       - 'docs/**'
       - 'AGENTS.md'
       - 'README.md'
-      - 'CONTRIBUTING.md'
+      - '.github/CONTRIBUTING.md'
       - '.github/workflows/links.yml'
   push:
     branches: [main]
@@ -41,7 +41,7 @@ jobs:
             --offline
             --include-fragments
             --no-progress
-            'docs/**/*.html' README.md CONTRIBUTING.md AGENTS.md
+            'docs/**/*.html' README.md .github/CONTRIBUTING.md AGENTS.md
           fail: true
 
       # External links are someone else's uptime. A third-party outage must not
