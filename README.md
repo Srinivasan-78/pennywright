@@ -1,3 +1,5 @@
+<p align="center"><img src="https://raw.githubusercontent.com/Srinivasan-78/pennywright/main/.github/banner.png" alt="Pennywright. /penny takes your request and picks whether to build it, decide it or find it." width="100%" /></p>
+
 # Pennywright
 
 **A coding agent handed a vague request either interviews you to death or
